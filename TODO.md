@@ -11,7 +11,7 @@
 | 版本 | 主题 | 分支 | 状态 |
 |---|---|---|---|
 | v0.1 | 单机骨架 | `feature/v0.1-skeleton` | 已完成 |
-| v0.2 | 云端空间 | `feature/v0.2-cloud-space` | 未开始 |
+| v0.2 | 云端空间 | `feature/v0.2-cloud-space` | 进行中 |
 | v0.3 | 多人共治 | `feature/v0.3-governance` | 未开始 |
 | v0.4 | AI 造屏 | `feature/v0.4-ai-screen` | 未开始 |
 | v0.5 | 首次体验与模板 | `feature/v0.5-first-run` | 未开始 |
@@ -26,7 +26,7 @@
 - [x] 项目文档体系（README / PRODUCT / ARCHITECTURE / DESIGN / TESTING / DECISIONS）
 - [x] Git 仓库与分支约定
 - [ ] CI：lint + typecheck + test（v0.1）
-- [ ] `.env.example` 与密钥说明（v0.2）
+- [x] `.env.example` 与密钥说明（v0.2）
 - [ ] 真实空间试用 3 天并记录冲突案例（v0.3 之后）
 - [ ] 设计验收清单逐项检查（v0.5、v0.7）
 
@@ -70,21 +70,21 @@
 
 ### 清单
 
-- [ ] Worker 项目与 `wrangler.toml`
-- [ ] Durable Object `Room`：创建 / 加入 / 广播 / 持久化
-- [ ] 6 位配对码 + 二维码生成
-- [ ] 空间令牌鉴权（最小实现）
-- [ ] `CloudTransport`：WebSocket + 指数退避重连
-- [ ] 房间快照落库（SQLite）
+- [x] Worker 项目与 `wrangler.jsonc`
+- [x] Durable Object `Room`：创建 / 加入 / 广播 / 持久化
+- [x] 6 位配对码 + 二维码生成
+- [x] 空间令牌鉴权（最小实现）
+- [x] `CloudTransport`：WebSocket + 指数退避重连
+- [x] 房间快照落库（SQLite）
 - [ ] 部署到 Cloudflare（Pages + Workers）
-- [ ] `/health` 返回版本与时间
+- [x] `/health` 返回版本与时间
 
 ### 验收
 
-- [ ] 两台设备不同网络加入同一空间，双向同步 P95 < 500ms
-- [ ] 断线重连后状态自动恢复，无重复事件
-- [ ] 错误令牌被拒绝，不泄露房间信息
-- [ ] 公网链接可直接打开
+- [ ] 两台设备不同网络加入同一空间，双向同步 P95 < 500ms（已用双浏览器上下文 + 真实 Worker 验证功能；P95 待真机实测）
+- [x] 断线重连后状态自动恢复，无重复事件（Playwright 断网/恢复用例）
+- [x] 错误令牌被拒绝，不泄露房间信息（`/snapshot` 401 且响应不含空间名）
+- [ ] 公网链接可直接打开（待部署后验证）
 
 ### 本版本不做
 

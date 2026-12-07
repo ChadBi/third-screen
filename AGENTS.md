@@ -24,15 +24,17 @@
 - 一句话：把一句话，编译成一块属于这个空间的屏。
 - 形态：Web PWA；控制端用手机，显示端用旧手机/旧平板。
 - 技术栈：React 19 + TypeScript + Vite + Tailwind；Cloudflare Workers + Durable Objects。
-- 当前阶段：文档定稿，v0.1 未开始。
+- 当前阶段：v0.1 单机骨架已完成，v0.2 云端空间进行中。
 - 预期命令（v0.1 建立后必须可用）：
 
 ```bash
 pnpm dev
+pnpm dev:api
 pnpm build
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm test:e2e
 ```
 
 ---

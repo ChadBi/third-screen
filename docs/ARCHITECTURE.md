@@ -1,6 +1,6 @@
 # 第三块屏 · 技术架构
 
-> 状态：v0.1 规划稿 · 2026-12-07
+> 状态：v0.2 实现稿 · 2026-12-07
 > 与 `docs/PRODUCT.md` 配套；实现偏离本文档时，先更新文档或补一条 `docs/DECISIONS.md`。
 
 ---
@@ -146,8 +146,12 @@ export interface Transport {
 | `LocalTransport` | 同一浏览器多标签页 | `BroadcastChannel` + `localStorage` 快照 |
 | `P2PTransport` | 同 WiFi 已配对 | WebRTC DataChannel；信令借云端一次 |
 | `CloudTransport` | 有网 | DO WebSocket；断线指数退避重连 |
+| `Room` DO | 一 Space 一实例 | SQLite 持久化；WebSocket Hibernation |
+| `Registry` DO | 全局单实例 | 6 位配对码索引，10 分钟过期 |
 
 **协商顺序**：Local → P2P → Cloud。心跳 5 秒，连续 3 次失败降级；屏端任何情况下保留最后一帧。
+
+> v0.2 实际策略：有云端会话（扫码或配对码加入）时使用 `CloudTransport`，否则使用 `LocalTransport`。自动协商与心跳降级在 v0.6 补齐。
 
 ---
 
@@ -181,23 +185,52 @@ DOM + CSS 令牌
 
 ---
 
-## 8. 后端设计
+## 8. 后端设计（v0.2）
 
-### 8.1 Durable Object：`Room`
+### 8.1 路由
 
-- 路由：`GET /api/room/:id/ws`（升级 WebSocket）。
-- 存储：SQLite 表 `spaces`、`events`、`members`、`modes`。
-- 广播：收到事件 → 校验 → 落库 → 广播给同房间连接。
-- Hibernation：空闲时休眠，有消息自动唤醒，降低免费额度消耗。
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/health` | 返回 `version` 与 ISO 时间 |
+| POST | `/api/spaces` | 创建空间，返回 `spaceId`、`token`、6 位配对码 |
+| POST | `/api/spaces/join` | 用配对码换取 `spaceId` + `token` |
+| POST | `/api/rooms/:id/code` | 校验令牌后换发新的配对码 |
+| GET | `/api/rooms/:id/snapshot` | 校验令牌后返回房间快照 |
+| GET | `/api/rooms/:id/ws` | 校验令牌后升级 WebSocket |
 
-### 8.2 AI 代理
+令牌放在 `Authorization: Bearer` 或 `token` 查询参数；WebSocket 只能用查询参数。错误令牌统一返回 401，不区分房间是否存在。
+
+### 8.2 Durable Object
+
+- `Room`：一 Space 一 DO。SQLite 表：
+  - `meta(token)`：空间级令牌；
+  - `state(data)`：单行 JSON 快照 `{ space, spec, events }`；
+  - `seen(id, created_at)`：事件去重，保留 7 天。
+- 收到事件：解析帧 → zod 校验 → 拒绝 `private` → `seen` 去重 → 归并快照 → 落库 → 广播给所有连接（含发送端）。
+- 连接建立：先下发 `{ kind: 'snapshot', state }`，之后只推增量事件。
+- WebSocket Hibernation：`ctx.acceptWebSocket` + `webSocketMessage`；空闲休眠，有消息唤醒。
+- `Registry`：全局单实例，SQLite 表 `codes(code, space_id, token, expires_at)`。换码时删除该空间旧码；过期码在读写时清理。
+
+### 8.3 客户端协议
+
+```ts
+type ClientFrame = { kind: 'event'; event: SpaceEvent }
+type ServerFrame =
+  | { kind: 'snapshot'; state: RoomSnapshot }
+  | { kind: 'event'; event: SpaceEvent }
+  | { kind: 'error'; message: string }
+```
+
+`CloudTransport` 在断线时把事件放进最多 50 条的有界队列，重连成功后按序补发；客户端与服务端都用事件 `id` 去重。
+
+### 8.4 AI 代理
 
 - 路由：`POST /api/ai/compile`。
 - 鉴权：空间令牌 + 每空间每分钟限流。
 - 服务端持有模型密钥，前端永不可见。
 - 缓存：同空间同 prompt 的最近结果可直接复用（带版本号失效）。
 
-### 8.3 免费额度
+### 8.5 免费额度
 
 - Workers Free：10 万请求/天。
 - DO Free：仅 SQLite 后端可用。
@@ -213,7 +246,15 @@ DOM + CSS 令牌
 | API / WS | Cloudflare Workers + DO | 同一 Worker 提供 API 与 WebSocket |
 | 环境变量 | Wrangler secrets | 模型密钥、签名密钥 |
 
-要求：公网 HTTPS 可访问；`/health` 返回版本与时间；部署后自动跑一次冒烟测试。
+要求：公网 HTTPS 可访问；`/health` 返回版本与时间；部署后手动检查 `/health` 与双端连线。
+
+```bash
+pnpm exec wrangler login
+pnpm deploy:api
+VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm deploy:web
+```
+
+`public/_redirects` 已配置 SPA 回退，保证 `/display` 这类路径在 Pages 上直接打开。前端通过 `VITE_API_BASE` 指向 Worker；API 已开启 CORS。
 
 ---
 

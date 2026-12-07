@@ -4,6 +4,22 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
+### Added
+- Cloudflare Worker + `Room` / `Registry` Durable Objects，SQLite 持久化。
+- 创建空间、6 位配对码加入、10 分钟过期与换码。
+- 空间令牌鉴权；错误令牌统一 401，不泄露房间信息。
+- `CloudTransport`：WebSocket、快照下发、指数退避重连、有界补发队列。
+- 控制端云端面板：创建/加入、配对码、屏端链接二维码、连接状态。
+- 屏端断线提示，保留最后一帧。
+- `/health` 返回版本与时间；Pages SPA 回退。
+- 单测新增 13 条（房间归并、事件 Schema、重连工具）；E2E 新增云端双端同步、断线补发、错误令牌用例。
+
+### Notes
+- 云端部署需要 `wrangler login`；未设置 `VITE_API_BASE` 时默认同源。
+- 自动传输协商、设备级令牌、多用户规则留到 v0.3 / v0.6。
+
 ## [0.1.0] - 2026-12-07
 
 ### Added
