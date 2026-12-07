@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import type {
   EventPriority,
+  Mode,
+  ModeEvent,
   Presence,
   RuleSet,
   ScreenSpec,
@@ -8,7 +10,7 @@ import type {
   SpaceEvent,
   Visibility,
 } from '../core/model'
-import { MAX_EVENTS, reduceRoom } from '../core/room'
+import { MAX_EVENTS, createPresetMode, normalizeMode, reduceRoom } from '../core/room'
 import type { RoomSnapshot } from '../core/room'
 import { safeValidateScreenSpec, safeValidateSpaceEvent } from '../core/schema'
 import {
@@ -20,6 +22,7 @@ import {
 } from '../data/seed'
 import {
   clearCloudSession,
+  compilePromptRequest,
   createSpaceRequest,
   getApiBaseUrl,
   issuePairingCodeRequest,
@@ -27,6 +30,7 @@ import {
   resolveCloudSession,
   saveCloudSession,
 } from '../transport/api'
+import type { Intent } from '../ai/types'
 import type { CloudSession, PairingInfo } from '../transport/api'
 import { CloudTransport } from '../transport/cloud'
 import { LocalTransport } from '../transport/local'
@@ -43,9 +47,17 @@ export interface NoteOptions {
   wake?: boolean
 }
 
+export interface AiCandidate {
+  spec: ScreenSpec
+  title: string
+  prompt: string
+  intent: Intent
+}
+
 interface SpaceStore {
   space: Space | null
   spec: ScreenSpec | null
+  mode: Mode | null
   events: SpaceEvent[]
   privateEvents: SpaceEvent[]
   ready: boolean
@@ -55,11 +67,18 @@ interface SpaceStore {
   pairing: PairingInfo | null
   cloudBusy: boolean
   cloudError: string | null
+  aiBusy: boolean
+  aiError: string | null
+  aiNotice: string | null
+  aiCandidate: AiCandidate | null
   init: () => void
   sendNote: (text: string, options?: NoteOptions) => void
   setPresence: (memberId: string, presence: Presence, eta?: number) => void
   removeMember: (memberId: string) => void
   updateRules: (rules: RuleSet) => void
+  compilePrompt: (prompt: string) => Promise<void>
+  applyAiCandidate: () => void
+  undoMode: () => void
   createCloudSpace: (name: string) => Promise<void>
   joinCloudSpace: (code: string) => Promise<void>
   refreshPairingCode: () => Promise<void>
@@ -84,9 +103,22 @@ function loadSnapshot(spaceId: string): RoomSnapshot | null {
     const raw = localStorage.getItem(storageKey(spaceId))
     if (!raw) return null
 
-    const parsed = JSON.parse(raw) as { version?: number } & RoomSnapshot
+    const parsed = JSON.parse(raw) as {
+      version?: number
+      space?: Space
+      spec?: ScreenSpec
+      mode?: Mode | null
+      events?: SpaceEvent[]
+    }
     if (parsed.version !== SNAPSHOT_VERSION) return null
-    return { space: parsed.space, spec: parsed.spec, events: parsed.events }
+    if (!parsed.space || !parsed.spec || !Array.isArray(parsed.events)) return null
+
+    return {
+      space: parsed.space,
+      spec: parsed.spec,
+      mode: normalizeMode(parsed.mode, parsed.spec),
+      events: parsed.events,
+    }
   } catch {
     return null
   }
@@ -127,6 +159,7 @@ function errorMessage(error: unknown): string {
 export const useSpaceStore = create<SpaceStore>((set, get) => ({
   space: null,
   spec: null,
+  mode: null,
   events: [],
   privateEvents: [],
   ready: false,
@@ -136,6 +169,10 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
   pairing: null,
   cloudBusy: false,
   cloudError: null,
+  aiBusy: false,
+  aiError: null,
+  aiNotice: null,
+  aiCandidate: null,
 
   init: () => {
     if (get().ready) return
@@ -149,11 +186,12 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
 
     const space = cached?.space ?? baseSpace
     const spec = cached?.spec ?? createSeedSpec(space)
+    const mode = cached?.mode ?? createPresetMode(spec)
     const events = cached?.events ?? (session ? [] : createSeedEvents(now))
     const privateEvents = loadPrivateEvents(space.id)
 
-    set({ space, spec, events, privateEvents, ready: true, cloud: session })
-    persist({ space, spec, events })
+    set({ space, spec, mode, events, privateEvents, ready: true, cloud: session })
+    persist({ space, spec, mode, events })
 
     if (transport) return
 
@@ -174,10 +212,17 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
       const next: RoomSnapshot = {
         space: incoming.space,
         spec: validation.spec,
+        mode: normalizeMode(incoming.mode, validation.spec),
         events: incoming.events.filter((event) => safeValidateSpaceEvent(event)).slice(0, MAX_EVENTS),
       }
 
-      set({ space: next.space, spec: next.spec, events: next.events })
+      set({
+        space: next.space,
+        spec: next.spec,
+        mode: next.mode,
+        events: next.events,
+        aiCandidate: null,
+      })
       persist(next)
     })
 
@@ -190,13 +235,19 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
         const current: RoomSnapshot = {
           space: state.space,
           spec: state.spec,
+          mode: state.mode,
           events: state.events,
         }
         const next = reduceRoom(current, event)
         if (next === current) return state
 
         persist(next)
-        return { space: next.space, spec: next.spec, events: next.events }
+        return {
+          space: next.space,
+          spec: next.spec,
+          mode: next.mode,
+          events: next.events,
+        }
       })
     })
 
@@ -230,8 +281,9 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
     transport?.send(event)
 
     const spec = get().spec ?? createSeedSpec(space)
-    const next = reduceRoom({ space, spec, events }, event)
-    set({ space: next.space, spec: next.spec, events: next.events })
+    const mode = get().mode ?? createPresetMode(spec)
+    const next = reduceRoom({ space, spec, mode, events }, event)
+    set({ space: next.space, spec: next.spec, mode: next.mode, events: next.events })
     persist(next)
   },
 
@@ -252,8 +304,9 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
 
     transport?.send(event)
 
-    const next = reduceRoom({ space, spec, events }, event)
-    set({ space: next.space, spec: next.spec, events: next.events })
+    const mode = get().mode ?? createPresetMode(spec)
+    const next = reduceRoom({ space, spec, mode, events }, event)
+    set({ space: next.space, spec: next.spec, mode: next.mode, events: next.events })
     persist(next)
   },
 
@@ -278,8 +331,9 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
 
     transport?.send(event)
 
-    const next = reduceRoom({ space, spec, events }, event)
-    set({ space: next.space, spec: next.spec, events: next.events })
+    const mode = get().mode ?? createPresetMode(spec)
+    const next = reduceRoom({ space, spec, mode, events }, event)
+    set({ space: next.space, spec: next.spec, mode: next.mode, events: next.events })
     persist(next)
   },
 
@@ -303,8 +357,132 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
 
     transport?.send(event)
 
-    const next = reduceRoom({ space, spec, events }, event)
-    set({ space: next.space, spec: next.spec, events: next.events })
+    const mode = get().mode ?? createPresetMode(spec)
+    const next = reduceRoom({ space, spec, mode, events }, event)
+    set({ space: next.space, spec: next.spec, mode: next.mode, events: next.events })
+    persist(next)
+  },
+
+  compilePrompt: async (prompt) => {
+    const trimmed = prompt.trim()
+    const { cloud, spec, aiBusy } = get()
+
+    if (!trimmed) {
+      set({ aiError: '先写一句你想让屏显示什么', aiNotice: null })
+      return
+    }
+    if (!cloud) {
+      set({ aiError: 'AI 造屏需要先创建云端空间', aiNotice: null })
+      return
+    }
+    if (aiBusy) return
+
+    set({ aiBusy: true, aiError: null, aiNotice: null })
+    try {
+      const result = await compilePromptRequest(cloud, trimmed, spec ?? undefined)
+
+      if (result.intent === 'action') {
+        set({
+          aiCandidate: null,
+          aiNotice: result.message ?? '这是一条状态或动作，不生成新屏',
+        })
+        return
+      }
+
+      if (!result.spec) {
+        set({ aiError: '模型没有返回可用的屏' })
+        return
+      }
+
+      set({
+        aiCandidate: {
+          spec: result.spec,
+          title: result.title ?? result.spec.meta.title,
+          prompt: trimmed,
+          intent: result.intent,
+        },
+        aiNotice: result.cached ? '命中 10 分钟内缓存' : null,
+      })
+    } catch (error) {
+      set({ aiError: errorMessage(error) })
+    } finally {
+      set({ aiBusy: false })
+    }
+  },
+
+  applyAiCandidate: () => {
+    const { aiCandidate, space, spec, mode, events } = get()
+    if (!aiCandidate || !space) return
+
+    const currentSpec = spec ?? aiCandidate.spec
+    const currentMode = mode ?? createPresetMode(currentSpec)
+    const event: ModeEvent = {
+      id: createId(),
+      type: 'mode',
+      authorId: ME_ID,
+      createdAt: Date.now(),
+      priority: 'normal',
+      visibility: 'space',
+      payload: {
+        spec: aiCandidate.spec,
+        title: aiCandidate.title,
+        prompt: aiCandidate.prompt,
+        source: 'ai',
+      },
+    }
+
+    transport?.send(event)
+
+    const next = reduceRoom({ space, spec: currentSpec, mode: currentMode, events }, event)
+    set({
+      space: next.space,
+      spec: next.spec,
+      mode: next.mode,
+      events: next.events,
+      aiCandidate: null,
+      aiNotice: '已应用到屏端',
+    })
+    persist(next)
+  },
+
+  undoMode: () => {
+    const { space, spec, mode, events } = get()
+    if (!space) return
+
+    const currentSpec = spec ?? createSeedSpec(space)
+    const currentMode = mode ?? createPresetMode(currentSpec)
+    const previous = currentMode.history[0]
+
+    if (!previous) {
+      set({ aiError: '没有可撤销的上一版' })
+      return
+    }
+
+    const event: ModeEvent = {
+      id: createId(),
+      type: 'mode',
+      authorId: ME_ID,
+      createdAt: Date.now(),
+      priority: 'normal',
+      visibility: 'space',
+      payload: {
+        spec: previous,
+        title: currentMode.title,
+        source: 'manual',
+      },
+    }
+
+    transport?.send(event)
+
+    const next = reduceRoom({ space, spec: currentSpec, mode: currentMode, events }, event)
+    set({
+      space: next.space,
+      spec: next.spec,
+      mode: next.mode,
+      events: next.events,
+      aiCandidate: null,
+      aiNotice: '已撤销到上一版',
+    })
     persist(next)
   },
 

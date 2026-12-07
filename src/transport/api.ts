@@ -1,3 +1,7 @@
+import type { ScreenSpec } from '../core/model'
+import type { AiCompileResult, Intent } from '../ai/types'
+import { safeParseAiSpec } from '../ai/validate'
+
 const SESSION_KEY = 'third-screen:cloud:v1'
 const SPACE_ID_PATTERN = /^[a-z0-9]{8,32}$/
 
@@ -119,6 +123,58 @@ export async function joinSpaceRequest(code: string): Promise<CloudSession> {
   if (!session) throw new Error('云端返回的数据不合法')
 
   return session
+}
+
+function aiFailure(status: number): Error {
+  if (status === 400) return new Error('请换一句更具体的描述')
+  if (status === 401) return new Error('空间令牌无效')
+  if (status === 422) return new Error('模型返回的屏不合法，已保留上一版（本次已计入配额）')
+  if (status === 429) return new Error('本空间生成次数已达上限，请稍后再试')
+  if (status === 502) return new Error('模型服务异常，已保留上一版（本次已计入配额）')
+  if (status === 503) return new Error('AI 服务暂不可用')
+  if (status === 504) return new Error('模型超时，已保留上一版（本次已计入配额）')
+  return new Error('AI 造屏失败，请稍后重试')
+}
+
+function readIntent(value: unknown): Intent {
+  return value === 'action' || value === 'modify' ? value : 'build'
+}
+
+export async function compilePromptRequest(
+  session: CloudSession,
+  prompt: string,
+  currentSpec?: ScreenSpec,
+): Promise<AiCompileResult> {
+  const response = await postJson(
+    '/api/ai/compile',
+    { spaceId: session.spaceId, prompt, currentSpec },
+    session.token,
+  )
+  if (!response.ok) throw aiFailure(response.status)
+
+  const payload: unknown = await response.json()
+  if (!isRecord(payload)) throw new Error('云端返回的数据不合法')
+
+  const intent = readIntent(payload.intent)
+  const cached = payload.cached === true
+  const remaining = typeof payload.remaining === 'number' ? payload.remaining : undefined
+  const message = typeof payload.message === 'string' ? payload.message : undefined
+
+  if (payload.spec === null || intent === 'action') {
+    return { intent, spec: null, cached, remaining, message }
+  }
+
+  const validated = safeParseAiSpec(payload.spec)
+  if (!validated.ok) throw new Error('模型返回的屏不合法，已保留上一版')
+
+  return {
+    intent,
+    spec: validated.spec,
+    title: validated.spec.meta.title,
+    cached,
+    remaining,
+    message,
+  }
 }
 
 export async function issuePairingCodeRequest(session: CloudSession): Promise<PairingInfo> {

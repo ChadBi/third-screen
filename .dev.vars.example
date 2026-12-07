@@ -1,0 +1,6 @@
+# 复制为 .dev.vars 后填入真实值；.dev.vars 已被 .gitignore 忽略。
+AI_API_KEY=replace-with-real-key
+AI_BASE_URL=https://api-cn.wegoo.site/v1
+AI_MODEL=deepseek-v4.1-flash
+ENVIRONMENT=development
+AI_MOCK=0

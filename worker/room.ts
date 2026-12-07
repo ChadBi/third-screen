@@ -1,10 +1,18 @@
 import type { RoomSnapshot } from '../src/core/room'
-import { reduceRoom, isShareableEvent } from '../src/core/room'
+import { createPresetMode, isShareableEvent, normalizeMode, reduceRoom } from '../src/core/room'
+import type { SpaceEvent } from '../src/core/model'
 import { parseClientFrame } from '../src/core/protocol'
 import { safeValidateScreenSpec, spaceEventSchema } from '../src/core/schema'
+import { safeParseAiSpec } from '../src/ai/validate'
+import { checkQuota, parseAiLimits } from '../src/ai/limits'
 import { createSeedEvents, createSeedSpace, createSeedSpec } from '../src/data/seed'
 import { safeEqual } from './crypto'
+import type { Env } from './env'
 import { empty, json, readJson, unauthorized } from './http'
+
+const CACHE_TTL_MS = 10 * 60_000
+const MINUTE_MS = 60_000
+const DAY_MS = 24 * 60 * 60_000
 
 interface MetaRow {
   [key: string]: SqlStorageValue
@@ -28,9 +36,11 @@ interface InitPayload {
  */
 export class Room {
   private ctx: DurableObjectState
+  private env: Env
 
-  constructor(ctx: DurableObjectState) {
+  constructor(ctx: DurableObjectState, env: Env) {
     this.ctx = ctx
+    this.env = env
     ctx.blockConcurrencyWhile(async () => {
       ctx.storage.sql.exec(
         'CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
@@ -40,6 +50,12 @@ export class Room {
       )
       ctx.storage.sql.exec(
         'CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL)',
+      )
+      ctx.storage.sql.exec(
+        'CREATE TABLE IF NOT EXISTS ai_usage (id INTEGER PRIMARY KEY AUTOINCREMENT, used_at INTEGER NOT NULL)',
+      )
+      ctx.storage.sql.exec(
+        'CREATE TABLE IF NOT EXISTS ai_cache (key TEXT PRIMARY KEY, payload TEXT NOT NULL, expires_at INTEGER NOT NULL)',
       )
     })
   }
@@ -71,6 +87,14 @@ export class Room {
       return this.handleWebSocket(request)
     }
 
+    if (url.pathname === '/ai/prepare' && request.method === 'POST') {
+      return this.handleAiPrepare(request)
+    }
+
+    if (url.pathname === '/ai/complete' && request.method === 'POST') {
+      return this.handleAiComplete(request)
+    }
+
     return json({ error: 'not_found' }, 404)
   }
 
@@ -90,10 +114,20 @@ export class Room {
       return
     }
 
-    const event = parsed.data
+    let event: SpaceEvent = parsed.data
     if (!isShareableEvent(event)) {
       this.sendError(socket, 'private 内容不允许上云')
       return
+    }
+
+    // mode 事件必须再次过 AI 白名单，不能只信任编译响应的结果。
+    if (event.type === 'mode') {
+      const validated = safeParseAiSpec(event.payload.spec)
+      if (!validated.ok) {
+        this.sendError(socket, `屏幕不符合 AI 边界：${validated.error}`)
+        return
+      }
+      event = { ...event, payload: { ...event.payload, spec: validated.spec } }
     }
 
     const snapshot = this.loadSnapshot()
@@ -162,7 +196,7 @@ export class Room {
       return json({ error: 'seed_invalid' }, 500)
     }
 
-    const snapshot: RoomSnapshot = { space, spec, events }
+    const snapshot: RoomSnapshot = { space, spec, mode: createPresetMode(spec), events }
 
     this.ctx.storage.sql.exec('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', 'token', token)
     this.ctx.storage.sql.exec('INSERT OR REPLACE INTO state (id, data) VALUES (1, ?)', JSON.stringify(snapshot))
@@ -210,10 +244,83 @@ export class Room {
     if (!rows[0]) return null
 
     try {
-      return JSON.parse(rows[0].data) as RoomSnapshot
+      const parsed = JSON.parse(rows[0].data) as Omit<RoomSnapshot, 'mode'> & {
+        mode?: RoomSnapshot['mode']
+      }
+      return {
+        space: parsed.space,
+        spec: parsed.spec,
+        mode: normalizeMode(parsed.mode, parsed.spec),
+        events: parsed.events,
+      }
     } catch {
       return null
     }
+  }
+
+  private handleAiPrepare = async (request: Request): Promise<Response> => {
+    const payload = await readJson<{ key?: string }>(request)
+    const key = payload?.key?.trim() ?? ''
+    if (!key || key.length > 200) return json({ error: 'invalid_key' }, 400)
+
+    const now = Date.now()
+    this.ctx.storage.sql.exec('DELETE FROM ai_cache WHERE expires_at <= ?', now)
+    this.ctx.storage.sql.exec('DELETE FROM ai_usage WHERE used_at < ?', now - DAY_MS)
+
+    const cached = this.ctx.storage.sql
+      .exec<{ payload: string }>('SELECT payload FROM ai_cache WHERE key = ? AND expires_at > ?', key, now)
+      .toArray()[0]
+
+    if (cached) {
+      try {
+        return json({ status: 'cached', spec: JSON.parse(cached.payload) })
+      } catch {
+        this.ctx.storage.sql.exec('DELETE FROM ai_cache WHERE key = ?', key)
+      }
+    }
+
+    const limits = parseAiLimits(this.env)
+    const quota = this.ctx.storage.transactionSync(() => {
+      const minute = this.ctx.storage.sql
+        .exec<{ count: number }>('SELECT COUNT(*) AS count FROM ai_usage WHERE used_at > ?', now - MINUTE_MS)
+        .one().count
+      const day = this.ctx.storage.sql
+        .exec<{ count: number }>('SELECT COUNT(*) AS count FROM ai_usage WHERE used_at > ?', now - DAY_MS)
+        .one().count
+
+      const result = checkQuota(minute, day, limits)
+      if (!result.ok) return result
+
+      this.ctx.storage.sql.exec('INSERT INTO ai_usage (used_at) VALUES (?)', now)
+      return result
+    })
+
+    if (!quota.ok) {
+      return json({ error: 'rate_limited', reason: quota.reason }, 429)
+    }
+
+    return json({ status: 'ok', remaining: quota.remainingMinute })
+  }
+
+  private handleAiComplete = async (request: Request): Promise<Response> => {
+    const payload = await readJson<{ key?: string; spec?: unknown }>(request)
+    const key = payload?.key?.trim() ?? ''
+    if (!key || key.length > 200) return json({ error: 'invalid_key' }, 400)
+
+    const validated = safeParseAiSpec(payload?.spec)
+    if (!validated.ok) {
+      return json({ error: 'invalid_spec', message: validated.error }, 422)
+    }
+
+    const expiresAt = Date.now() + CACHE_TTL_MS
+    this.ctx.storage.sql.exec(
+      'INSERT INTO ai_cache (key, payload, expires_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET payload = excluded.payload, expires_at = excluded.expires_at',
+      key,
+      JSON.stringify(validated.spec),
+      expiresAt,
+    )
+
+    return json({ status: 'ok', expiresAt })
   }
 
   private hasSeen(id: string): boolean {

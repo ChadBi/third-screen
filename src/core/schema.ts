@@ -26,6 +26,30 @@ const widgetSchema = z
     visibility: z.enum(['space', 'present', 'private']),
   })
   .superRefine((widget, ctx) => {
+    if (widget.type === 'clock') {
+      const format = widget.props.format
+      if (format !== 'HH:mm' && format !== 'HH:mm:ss') {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'clock 只允许 HH:mm 或 HH:mm:ss',
+          path: ['props', 'format'],
+        })
+      }
+      return
+    }
+
+    if (widget.type === 'presence') {
+      const show = widget.props.show
+      if (show !== 'list' && show !== 'count') {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'presence 只允许 list 或 count',
+          path: ['props', 'show'],
+        })
+      }
+      return
+    }
+
     if (widget.type !== 'note') return
 
     const text = widget.props.text
@@ -98,8 +122,8 @@ export function validateScreenSpec(input: unknown): ScreenSpec {
   const spec = screenSpecSchema.parse(input)
   const accent = spec.theme.accent
 
-  if (accent && contrastRatio(accent, THEME_BG[spec.theme.mode]) < 3) {
-    throw new Error('强调色与背景对比度不足（最低 3:1）')
+  if (accent && contrastRatio(accent, THEME_BG[spec.theme.mode]) < 4.5) {
+    throw new Error('强调色与背景对比度不足（最低 4.5:1）')
   }
 
   return spec
@@ -162,6 +186,16 @@ export const spaceEventSchema = z.discriminatedUnion('type', [
         mainHoldMs: z.number().int().min(10_000).max(300_000),
         tickerIntervalMs: z.number().int().min(5_000).max(120_000),
       }),
+    }),
+  }),
+  z.object({
+    ...eventBase,
+    type: z.literal('mode'),
+    payload: z.object({
+      spec: screenSpecSchema,
+      title: z.string().trim().min(1).max(24).optional(),
+      prompt: z.string().trim().max(200).optional(),
+      source: z.enum(['ai', 'manual']),
     }),
   }),
 ])

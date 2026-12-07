@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { EventPriority, MessageEvent, Presence, RuleSet, Visibility } from '../core/model'
 import { ME_ID } from '../data/seed'
 import { useSpaceStore } from '../stores/spaceStore'
+import { AiPanel } from './AiPanel'
 import { CloudPanel } from './CloudPanel'
 
 const presenceOptions: Array<{ value: Presence; label: string; hint: string }> = [
@@ -125,6 +126,8 @@ export function ControlPage() {
       </header>
 
       <CloudPanel />
+
+      <AiPanel />
 
       <section className="rounded-3xl bg-[var(--surface)] p-5">
         <p className="text-xs tracking-[0.18em] text-[var(--muted)]">我的状态</p>
