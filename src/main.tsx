@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './app/App'
+import { ErrorBoundary } from './app/ErrorBoundary'
 
 // 只在生产环境注册：开发时避免 Service Worker 干扰 Vite HMR。
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -14,6 +15,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary scope="app">
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 )

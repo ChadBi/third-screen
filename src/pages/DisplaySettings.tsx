@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { describeOrientation } from '../core/device'
+import { clearLogs, readLogs } from '../platform/logger'
 import type { WakeLockState } from '../platform/wake-lock'
 import { useDeviceStore } from '../stores/deviceStore'
 import type { LowPowerPreference } from '../stores/deviceStore'
@@ -34,6 +36,13 @@ export function DisplaySettings({
   const reasons = useDeviceStore((state) => state.reasons)
   const networkLabel = useDeviceStore((state) => state.networkLabel)
   const setPreference = useDeviceStore((state) => state.setPreference)
+  const [logs, setLogs] = useState(() => readLogs())
+
+  const timeFormatter = new Intl.DateTimeFormat('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
 
   const viewport = capabilities?.viewport
   const orientation = viewport ? describeOrientation(viewport.width, viewport.height) : null
@@ -132,6 +141,38 @@ export function DisplaySettings({
             这台设备无法保持常亮。建议安装 Fully Kiosk Browser，开启全屏、常亮与开机自启。
           </p>
         ) : null}
+
+        <div className="mt-4 flex items-center justify-between">
+          <p className="text-xs tracking-[0.18em] text-[var(--muted)]">最近异常 · {logs.length}</p>
+          {logs.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                clearLogs()
+                setLogs([])
+              }}
+              className="text-[11px] text-[var(--muted)]"
+            >
+              清除记录
+            </button>
+          ) : null}
+        </div>
+
+        {logs.length === 0 ? (
+          <p className="mt-2 text-[11px] text-[var(--muted)]">暂无异常记录。</p>
+        ) : (
+          <ul className="mt-2 space-y-1">
+            {logs.slice(0, 3).map((log) => (
+              <li key={log.id} className="rounded-xl bg-[var(--bg)] px-3 py-2 text-[11px]">
+                <div className="flex items-baseline justify-between gap-2 text-[var(--muted)]">
+                  <span>{log.scope}</span>
+                  <span>{timeFormatter.format(log.at)}</span>
+                </div>
+                <p className="mt-0.5 break-words text-[var(--text)]">{log.message}</p>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   )

@@ -14,7 +14,7 @@ import { Room } from './room'
 
 export { Registry, Room }
 
-const VERSION = '0.6.0'
+const VERSION = '0.7.0'
 const SPACE_ID_PATTERN = /^[a-z0-9]{8,32}$/
 const ROOM_ROUTE = /^\/api\/rooms\/([a-z0-9]{8,32})\/(ws|snapshot|code)$/
 
@@ -278,41 +278,60 @@ async function handleRoomRoute(
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url)
-
-    if (request.method === 'OPTIONS') {
-      return empty(204)
+    try {
+      return await handleRequest(request, env)
+    } catch (error) {
+      // 结构化日志：Cloudflare 控制台可按 level/scope 过滤。
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          scope: 'worker',
+          method: request.method,
+          path: new URL(request.url).pathname,
+          message: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined,
+        }),
+      )
+      return json({ error: 'internal_error' }, 500)
     }
-
-    if (url.pathname === '/health') {
-      return json({ status: 'ok', version: VERSION, time: new Date().toISOString() })
-    }
-
-    if (url.pathname === '/api/spaces' && request.method === 'POST') {
-      return createSpace(request, env)
-    }
-
-    if (url.pathname === '/api/spaces/join' && request.method === 'POST') {
-      return joinSpace(request, env)
-    }
-
-    if (url.pathname === '/api/ai/compile' && request.method === 'POST') {
-      try {
-        return await handleAiCompile(request, env)
-      } catch {
-        return json({ error: 'internal_error' }, 500)
-      }
-    }
-
-    const match = ROOM_ROUTE.exec(url.pathname)
-    if (match && SPACE_ID_PATTERN.test(match[1])) {
-      try {
-        return await handleRoomRoute(request, env, match[1], match[2])
-      } catch {
-        return json({ error: 'internal_error' }, 500)
-      }
-    }
-
-    return json({ error: 'not_found' }, 404)
   },
+}
+
+async function handleRequest(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url)
+
+  if (request.method === 'OPTIONS') {
+    return empty(204)
+  }
+
+  if (url.pathname === '/health') {
+    return json({ status: 'ok', version: VERSION, time: new Date().toISOString() })
+  }
+
+  if (url.pathname === '/api/spaces' && request.method === 'POST') {
+    return createSpace(request, env)
+  }
+
+  if (url.pathname === '/api/spaces/join' && request.method === 'POST') {
+    return joinSpace(request, env)
+  }
+
+  if (url.pathname === '/api/ai/compile' && request.method === 'POST') {
+    try {
+      return await handleAiCompile(request, env)
+    } catch {
+      return json({ error: 'internal_error' }, 500)
+    }
+  }
+
+  const match = ROOM_ROUTE.exec(url.pathname)
+  if (match && SPACE_ID_PATTERN.test(match[1])) {
+    try {
+      return await handleRoomRoute(request, env, match[1], match[2])
+    } catch {
+      return json({ error: 'internal_error' }, 500)
+    }
+  }
+
+  return json({ error: 'not_found' }, 404)
 }

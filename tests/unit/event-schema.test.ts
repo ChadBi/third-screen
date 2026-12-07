@@ -85,6 +85,23 @@ describe('spaceEventSchema', () => {
     ).toBe(false)
   })
 
+  it('接受合法的清空事件，拒绝非法屏', () => {
+    const spec = {
+      version: '1.0',
+      meta: { title: '今天', tone: 'calm', refresh: 60 },
+      theme: { mode: 'dorm-night', fontScale: 1, density: 'normal' },
+      slots: { header: [], main: [], ticker: [], footer: [] },
+    }
+
+    expect(
+      safeValidateSpaceEvent({ ...base, type: 'reset', payload: { spec } }),
+    ).toBe(true)
+
+    expect(
+      safeValidateSpaceEvent({ ...base, type: 'reset', payload: { spec: { version: '2.0' } } }),
+    ).toBe(false)
+  })
+
   it('private 内容不允许上云', () => {
     const event = {
       ...base,

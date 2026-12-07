@@ -1,7 +1,7 @@
 {
   "name": "third-screen",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,6 +16,7 @@
     "test:prompts": "node scripts/run-prompts.mjs",
     "deploy:api": "wrangler deploy",
     "deploy:web": "pnpm build && wrangler pages deploy dist --project-name third-screen",
+    "smoke": "node scripts/smoke.mjs",
     "format": "prettier --write ."
   },
   "pnpm": {

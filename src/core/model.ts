@@ -163,6 +163,17 @@ export interface VoteEvent extends EventBase {
   }
 }
 
+/**
+ * 清空空间数据：只清事件、投票与屏内容，保留成员与规则。
+ * 携带新屏，保证所有端清空后落到同一块"今天"。
+ */
+export interface ResetEvent extends EventBase {
+  type: 'reset'
+  payload: {
+    spec: ScreenSpec
+  }
+}
+
 export type SpaceEvent =
   | MessageEvent
   | PresenceEvent
@@ -170,3 +181,4 @@ export type SpaceEvent =
   | RulesEvent
   | ModeEvent
   | VoteEvent
+  | ResetEvent

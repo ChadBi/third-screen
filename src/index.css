@@ -31,6 +31,20 @@ body,
   scroll-behavior: auto !important;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .display-root *,
+  .display-root *::before,
+  .display-root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 body {
   margin: 0;
   background: var(--bg);
