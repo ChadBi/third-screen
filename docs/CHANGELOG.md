@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-07
+
+### 封版
+- 冻结 v0.1–v0.9 全部能力：单机 / 云端同步、多人共治、AI 造屏、模板与 8 组件、旧设备低配与离线、错误边界、隐私清空、多端适配、空间导出。
+- 新增 `docs/RELEASE.md`：版本快照、部署步骤、回滚方案、交付清单与已知问题。
+- 前端版本通过 `__APP_VERSION__` 注入，与 Worker `/health`、`package.json` 同源。
+
+### 交付
+- 公网：https://third-screen.pages.dev ；Worker：https://third-screen.chadbi1978.workers.dev 。
+- 自动化：72 条单测、20 条 E2E、`pnpm smoke` 5 项。
+- 已知限制：P2P 未实现（D031）、实体旧机与 Lighthouse 未测、iOS 仅控制端、不提供导入、多屏联动未做。
+
 ## [0.9.0] - 2026-12-07
 
 ### Added

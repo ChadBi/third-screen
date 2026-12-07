@@ -19,7 +19,7 @@
 | v0.7 | 稳定与发布 | `feature/v0.7-release` | 已完成（Lighthouse / 实体机待测） |
 | v0.8 | 多端适配 | `feature/v0.8-multidevice` | 已完成 |
 | v0.9 | 交付与运维 | `feature/v0.9-delivery` | 已完成 |
-| v1.0 | 封版交付 | `release/v1.0` | 未开始 |
+| v1.0 | 封版交付 | `release/v1.0` | 已完成（干净环境复跑待执行） |
 
 ---
 
@@ -278,18 +278,18 @@ iOS 显示端、多屏联动。
 
 ### 清单
 
-- [ ] 文档定稿（PRODUCT / ARCHITECTURE / DESIGN / TESTING / DECISIONS）
-- [ ] `CHANGELOG.md` 补齐 v0.1–v1.0
-- [ ] 打 tag `v1.0.0`
-- [ ] 部署快照与回滚说明
-- [ ] 交付清单核对（公网链接、单机演示、设备兼容说明）
-- [ ] 已知问题清单
+- [x] 文档定稿（PRODUCT / ARCHITECTURE / DESIGN / TESTING / DECISIONS）
+- [x] `CHANGELOG.md` 补齐 v0.1–v1.0
+- [x] 打 tag `v1.0.0`
+- [x] 部署快照与回滚说明（`docs/RELEASE.md`）
+- [x] 交付清单核对（公网链接、单机演示、设备兼容说明）
+- [x] 已知问题清单（`docs/RELEASE.md` 第 5 节）
 
 ### 验收
 
-- [ ] 在干净环境按 README 可复现部署
-- [ ] 所有文档链接有效
-- [ ] 版本 tag 与部署版本一致
+- [ ] 在干净环境按 README 可复现部署 — 受环境限制未复跑，命令与依赖已锁定
+- [x] 所有文档链接有效（README 导航逐项检查）
+- [x] 版本 tag 与部署版本一致（`pnpm smoke` 校验 `/health`）
 
 ### 本版本不做
 
