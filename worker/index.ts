@@ -10,7 +10,7 @@ interface Env {
   REGISTRY: DurableObjectNamespace
 }
 
-const VERSION = '0.2.0'
+const VERSION = '0.3.0'
 const SPACE_ID_PATTERN = /^[a-z0-9]{8,32}$/
 const ROOM_ROUTE = /^\/api\/rooms\/([a-z0-9]{8,32})\/(ws|snapshot|code)$/
 

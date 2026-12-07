@@ -82,6 +82,8 @@
 6. **加入空间**：扫码 → 填名字 → 出现在成员列表；令牌错误时拒绝。
 
 > v0.2 已自动化 2 与 3：`tests/e2e/cloud.spec.ts` 通过真实 Worker + Durable Object 创建空间、双页面同步、断线补发、错误令牌 401。运行 `pnpm test:e2e` 会自动启动 `wrangler dev`。
+>
+> v0.3 新增 `tests/e2e/governance.spec.ts`：3 个客户端并发 30 条事件无丢失无重复、private 事件被拒绝、23:30 静默视图与紧急排队/叫醒突破。
 
 ---
 

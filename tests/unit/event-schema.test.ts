@@ -43,6 +43,48 @@ describe('spaceEventSchema', () => {
     ).toBe(false)
   })
 
+  it('接受成员移除与规则更新事件', () => {
+    expect(
+      safeValidateSpaceEvent({
+        ...base,
+        type: 'member',
+        payload: { memberId: 'm2', action: 'remove' },
+      }),
+    ).toBe(true)
+
+    expect(
+      safeValidateSpaceEvent({
+        ...base,
+        type: 'rules',
+        payload: {
+          rules: {
+            quietStart: '23:00',
+            quietEnd: '07:00',
+            mainHoldMs: 60_000,
+            tickerIntervalMs: 20_000,
+          },
+        },
+      }),
+    ).toBe(true)
+  })
+
+  it('拒绝非法规则时间', () => {
+    expect(
+      safeValidateSpaceEvent({
+        ...base,
+        type: 'rules',
+        payload: {
+          rules: {
+            quietStart: '25:00',
+            quietEnd: '07:00',
+            mainHoldMs: 60_000,
+            tickerIntervalMs: 20_000,
+          },
+        },
+      }),
+    ).toBe(false)
+  })
+
   it('private 内容不允许上云', () => {
     const event = {
       ...base,

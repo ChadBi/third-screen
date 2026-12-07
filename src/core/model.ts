@@ -115,6 +115,8 @@ export interface MessageEvent extends EventBase {
   type: 'message'
   payload: {
     text: string
+    /** 静默时段默认排队；勾选叫醒才允许突破。 */
+    wake?: boolean
   }
 }
 
@@ -127,4 +129,19 @@ export interface PresenceEvent extends EventBase {
   }
 }
 
-export type SpaceEvent = MessageEvent | PresenceEvent
+export interface MemberEvent extends EventBase {
+  type: 'member'
+  payload: {
+    memberId: string
+    action: 'remove'
+  }
+}
+
+export interface RulesEvent extends EventBase {
+  type: 'rules'
+  payload: {
+    rules: RuleSet
+  }
+}
+
+export type SpaceEvent = MessageEvent | PresenceEvent | MemberEvent | RulesEvent
