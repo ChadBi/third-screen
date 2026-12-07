@@ -4,7 +4,7 @@
  * 不缓存 /api 与 /health，避免把鉴权数据或健康检查写进缓存。
  */
 const CACHE = 'third-screen-v1'
-const SHELL = ['/', '/display', '/favicon.svg']
+const SHELL = ['/', '/display', '/favicon.svg', '/manifest.webmanifest']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-07
+
+### Added
+- PWA Manifest 与 iOS 全屏 meta：可安装到主屏，屏端独立窗口运行。
+- 控制端平板 / 桌面双列布局：`≥768px` 自动两列，手机仍单列。
+- 屏端刘海安全区：四槽内边距取 `4×fsu` 与 `safe-area-inset-*` 的较大值。
+- 新增布局 E2E：360px 手机、1280px 桌面、1024×768 平板与 Manifest 解析。
+
+### Changed
+- Service Worker 应用壳缓存加入 `manifest.webmanifest`。
+- `pnpm smoke` 增加 PWA Manifest 检查。
+- 版本号与 Worker `/health` 同步到 `0.8.0`。
+
 ## [0.7.0] - 2026-12-07
 
 ### Added

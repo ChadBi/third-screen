@@ -24,7 +24,9 @@ export function SlotLayout({ spec, space }: SlotLayoutProps) {
       style={{
         gridTemplateRows: '12fr 56fr 14fr 18fr',
         gap: 'calc(2.5 * var(--fsu))',
-        padding: 'calc(4 * var(--fsu))',
+        // 兼容刘海屏：在 3–4 个单位留白与安全区之间取较大值。
+        padding:
+          'max(calc(4 * var(--fsu)), env(safe-area-inset-top)) max(calc(4 * var(--fsu)), env(safe-area-inset-right)) max(calc(4 * var(--fsu)), env(safe-area-inset-bottom)) max(calc(4 * var(--fsu)), env(safe-area-inset-left))',
       }}
     >
       {SLOTS.map((slot) => {
