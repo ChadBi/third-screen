@@ -187,7 +187,8 @@ DOM + CSS 令牌
 
 - 渲染层不直接发请求：所有数据来自 store，数据源由 `DataSourceRegistry` 统一管理。
 - 未知组件类型 → 渲染占位卡片并上报错误，不整体崩溃。
-- 错误边界包住每个槽位，单槽失败不影响其他槽。
+- 每个槽位由 `ErrorBoundary` 单独包住，单槽失败不影响其他槽；整屏再包一层全局边界。
+- 前端错误只写本地环形日志（最近 20 条），不上传；Worker 异常打结构化 `console.error`。
 
 ---
 
@@ -265,9 +266,12 @@ type ServerFrame =
 pnpm exec wrangler login
 pnpm deploy:api
 VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm deploy:web
+pnpm smoke
 ```
 
 `public/_redirects` 已配置 SPA 回退，保证 `/display` 这类路径在 Pages 上直接打开。前端通过 `VITE_API_BASE` 指向 Worker；API 已开启 CORS。
+
+`deploy:web` 固定 `--branch main`，确保从功能分支执行时仍更新生产站点而不是生成预览别名。`pnpm smoke` 默认检查生产 Worker 与 Pages，也可用 `SMOKE_WORKER` / `SMOKE_WEB` 指向其它环境。
 
 ---
 

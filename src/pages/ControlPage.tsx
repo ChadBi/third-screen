@@ -49,11 +49,14 @@ export function ControlPage() {
   const events = useSpaceStore((state) => state.events)
   const privateEvents = useSpaceStore((state) => state.privateEvents)
   const online = useSpaceStore((state) => state.online)
+  const cloud = useSpaceStore((state) => state.cloud)
   const init = useSpaceStore((state) => state.init)
   const sendNote = useSpaceStore((state) => state.sendNote)
   const setPresence = useSpaceStore((state) => state.setPresence)
   const removeMember = useSpaceStore((state) => state.removeMember)
   const updateRules = useSpaceStore((state) => state.updateRules)
+  const clearSpaceData = useSpaceStore((state) => state.clearSpaceData)
+  const leaveCloud = useSpaceStore((state) => state.leaveCloud)
 
   const [draft, setDraft] = useState('')
   const [priority, setPriority] = useState<EventPriority>('normal')
@@ -61,6 +64,7 @@ export function ControlPage() {
   const [wake, setWake] = useState(false)
   const [etaMinutes, setEtaMinutes] = useState(60)
   const [showAll, setShowAll] = useState(false)
+  const [confirmClear, setConfirmClear] = useState(false)
   const [rulesEdit, setRulesEdit] = useState<{ base: RuleSet; draft: RuleSet } | null>(null)
 
   useEffect(() => {
@@ -384,6 +388,57 @@ export function ControlPage() {
           >
             保存规则
           </button>
+        </section>
+      ) : null}
+
+      {isOwner || cloud ? (
+        <section className="rounded-3xl bg-[var(--surface)] p-5">
+          <p className="text-xs tracking-[0.18em] text-[var(--muted)]">隐私与数据</p>
+          <p className="mt-2 text-[11px] leading-relaxed text-[var(--muted)]">
+            清空会删除所有人的留言、投票与屏历史，并回到"今天"；成员与规则保留。清空后不可恢复。
+          </p>
+
+          {isOwner ? (
+            confirmClear ? (
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearSpaceData()
+                    setConfirmClear(false)
+                  }}
+                  className="min-h-10 flex-1 rounded-full bg-[var(--danger)] text-sm font-medium text-[var(--bg)]"
+                >
+                  确认清空
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(false)}
+                  className="min-h-10 flex-1 rounded-full border border-[var(--bg)] text-sm text-[var(--muted)]"
+                >
+                  取消
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                className="mt-3 min-h-10 w-full rounded-full border border-[var(--danger)] text-sm text-[var(--danger)]"
+              >
+                清空空间数据
+              </button>
+            )
+          ) : null}
+
+          {cloud ? (
+            <button
+              type="button"
+              onClick={leaveCloud}
+              className="mt-2 min-h-10 w-full rounded-full border border-[var(--bg)] text-sm text-[var(--muted)]"
+            >
+              退出并清除本机状态
+            </button>
+          ) : null}
         </section>
       ) : null}
 

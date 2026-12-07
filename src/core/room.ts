@@ -1,4 +1,4 @@
-import type { Mode, ModeEvent, ScreenSpec, Space, SpaceEvent } from './model'
+import type { Mode, ModeEvent, ResetEvent, ScreenSpec, Space, SpaceEvent } from './model'
 import { safeValidateScreenSpec } from './schema'
 
 export const MAX_EVENTS = 50
@@ -114,6 +114,22 @@ export function applyMode(state: RoomSnapshot, event: ModeEvent): RoomSnapshot {
 }
 
 /**
+ * 清空：事件、投票与历史全部丢弃，只留这条 reset 事件；
+ * 成员、规则与空间身份保留，避免"清数据"等于"解散空间"。
+ */
+export function applyReset(state: RoomSnapshot, event: ResetEvent): RoomSnapshot {
+  const validated = safeValidateScreenSpec(event.payload.spec)
+  if (!validated.ok) return state
+
+  return {
+    space: state.space,
+    spec: validated.spec,
+    mode: createPresetMode(validated.spec),
+    events: [event],
+  }
+}
+
+/**
  * 事件归并成快照：按 event.id 去重，保证断线重连补发不会产生重复留言。
  * 屏上展示由 `scheduler` 从事件实时推导，不再改写 Schema（快层不写死进慢层）。
  */
@@ -121,6 +137,7 @@ export function reduceRoom(state: RoomSnapshot, event: SpaceEvent): RoomSnapshot
   if (state.events.some((item) => item.id === event.id)) return state
 
   if (event.type === 'mode') return applyMode(state, event)
+  if (event.type === 'reset') return applyReset(state, event)
 
   const space = applyEventToSpace(state.space, event)
   const events = [event, ...state.events].slice(0, MAX_EVENTS)

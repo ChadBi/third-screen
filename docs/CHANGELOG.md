@@ -4,6 +4,25 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-07
+
+### Added
+- 全局错误边界与四槽独立错误边界：单槽失败只显示占位，不整屏白屏。
+- 本地错误日志：最近 20 条写 localStorage，屏端设置里可查看与清除，不上传。
+- 隐私面板：`reset` 事件清空留言 / 投票 / 屏历史并同步所有端回到"今天"；成员与规则保留。
+- 「退出并清除本机状态」：删除本机快照与私有留言后退出云端空间。
+- Worker 结构化异常日志（level / scope / path / stack）。
+- `scripts/smoke.mjs` 与 `pnpm smoke`：一条命令检查 `/health` 版本、控制端、屏端与 Service Worker。
+- 键盘 `focus-visible` 焦点样式与 `prefers-reduced-motion` 支持。
+
+### Changed
+- `deploy:web` 固定 `--branch main`，避免从功能分支部署时生产站点不更新。
+
+### Verified
+- 生产 Worker `/health` = `0.7.0`；Pages 控制端 / 屏端 / `sw.js` 冒烟通过。
+- 应用壳 gzip 125.17 KB（预算 ≤ 200 KB）。
+- 72 条单测、14 条 E2E 全绿。
+
 ## [0.6.0] - 2026-12-07
 
 ### Added

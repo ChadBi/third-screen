@@ -347,6 +347,13 @@ export const spaceEventSchema = z.discriminatedUnion('type', [
       choice: z.string().trim().min(1).max(20),
     }),
   }),
+  z.object({
+    ...eventBase,
+    type: z.literal('reset'),
+    payload: z.object({
+      spec: screenSpecSchema,
+    }),
+  }),
 ])
 
 export function safeValidateSpaceEvent(input: unknown): input is SpaceEvent {

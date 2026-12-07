@@ -130,14 +130,17 @@ export class Room {
       return
     }
 
-    // mode 事件必须再次过 AI 白名单，不能只信任编译响应的结果。
-    if (event.type === 'mode') {
+    // mode / reset 都携带完整屏，必须再次过 AI 白名单，不能只信任客户端。
+    if (event.type === 'mode' || event.type === 'reset') {
       const validated = safeParseAiSpec(event.payload.spec)
       if (!validated.ok) {
         this.sendError(socket, `屏幕不符合 AI 边界：${validated.error}`)
         return
       }
-      event = { ...event, payload: { ...event.payload, spec: validated.spec } }
+      event =
+        event.type === 'mode'
+          ? { ...event, payload: { ...event.payload, spec: validated.spec } }
+          : { ...event, payload: { spec: validated.spec } }
     }
 
     const snapshot = this.loadSnapshot()

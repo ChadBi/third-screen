@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { MessageEvent, PresenceEvent, RuleSet } from '../../src/core/model'
+import type { MessageEvent, PresenceEvent, RuleSet, SpaceEvent } from '../../src/core/model'
 import { MAX_EVENTS, createPresetMode, reduceRoom } from '../../src/core/room'
 import type { RoomSnapshot } from '../../src/core/room'
 import { createSeedSpace, createSeedSpec } from '../../src/data/seed'
@@ -97,6 +97,40 @@ describe('reduceRoom', () => {
     })
 
     expect(next.space.rules).toEqual(rules)
+  })
+
+  it('reset 事件清空留言与投票，保留成员与规则', () => {
+    let snapshot = seedSnapshot()
+    snapshot = reduceRoom(snapshot, message('e-1', '清空前的留言'))
+    snapshot = reduceRoom(snapshot, {
+      id: 'v-1',
+      type: 'vote',
+      authorId: 'm2',
+      createdAt: 1_700_000_000_000,
+      priority: 'normal',
+      visibility: 'space',
+      payload: { pollId: 'poll-1', choice: 'A' },
+    })
+
+    const nextSpec = { ...snapshot.spec, meta: { ...snapshot.spec.meta, title: '清空后的今天' } }
+    const reset: SpaceEvent = {
+      id: 'reset-1',
+      type: 'reset',
+      authorId: 'm1',
+      createdAt: 1_700_000_100_000,
+      priority: 'normal',
+      visibility: 'space',
+      payload: { spec: nextSpec },
+    }
+
+    const next = reduceRoom(snapshot, reset)
+
+    expect(next.events).toHaveLength(1)
+    expect(next.events[0]?.id).toBe('reset-1')
+    expect(next.spec.meta.title).toBe('清空后的今天')
+    expect(next.mode?.history).toEqual([])
+    expect(next.space.members).toEqual(snapshot.space.members)
+    expect(next.space.rules).toEqual(snapshot.space.rules)
   })
 
   it('相同 id 的事件只归并一次', () => {

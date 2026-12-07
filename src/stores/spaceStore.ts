@@ -4,6 +4,7 @@ import type {
   Mode,
   ModeEvent,
   Presence,
+  ResetEvent,
   RuleSet,
   ScreenSpec,
   Space,
@@ -90,6 +91,7 @@ interface SpaceStore {
   cycleMainWidget: () => void
   cycleSentence: () => void
   sendVote: (pollId: string, choice: string) => void
+  clearSpaceData: () => void
   createCloudSpace: (name: string) => Promise<void>
   joinCloudSpace: (code: string) => Promise<void>
   refreshPairingCode: () => Promise<void>
@@ -161,6 +163,12 @@ function loadPrivateEvents(spaceId: string): SpaceEvent[] {
 function persistPrivateEvents(spaceId: string, events: SpaceEvent[]): void {
   if (IS_DISPLAY) return
   localStorage.setItem(privateStorageKey(spaceId), JSON.stringify(events))
+}
+
+/** 退出或清空时把本机快照与私有留言一起删掉，避免残留。 */
+function clearLocalSpace(spaceId: string): void {
+  localStorage.removeItem(storageKey(spaceId))
+  localStorage.removeItem(privateStorageKey(spaceId))
 }
 
 function errorMessage(error: unknown): string {
@@ -689,6 +697,42 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
     persist(next)
   },
 
+  clearSpaceData: () => {
+    const { space, spec, mode, events } = get()
+    if (!space) return
+
+    const currentSpec = spec ?? createSeedSpec(space)
+    const todaySpec = buildTodaySpec(space, Date.now()).spec
+    const event: ResetEvent = {
+      id: createId(),
+      type: 'reset',
+      authorId: ME_ID,
+      createdAt: Date.now(),
+      priority: 'normal',
+      visibility: 'space',
+      payload: { spec: todaySpec },
+    }
+
+    transport?.send(event)
+
+    const next = reduceRoom(
+      { space, spec: currentSpec, mode: mode ?? createPresetMode(currentSpec), events },
+      event,
+    )
+
+    set({
+      space: next.space,
+      spec: next.spec,
+      mode: next.mode,
+      events: next.events,
+      privateEvents: [],
+      aiCandidate: null,
+      aiNotice: '空间数据已清空',
+    })
+    persist(next)
+    persistPrivateEvents(space.id, [])
+  },
+
   createCloudSpace: async (name) => {
     set({ cloudBusy: true, cloudError: null })
     try {
@@ -733,6 +777,8 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
   },
 
   leaveCloud: () => {
+    const { space } = get()
+    if (space) clearLocalSpace(space.id)
     clearCloudSession()
     window.location.assign('/')
   },

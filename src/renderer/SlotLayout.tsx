@@ -1,5 +1,6 @@
 import { SLOTS } from '../core/model'
 import type { ScreenSpec, Slot, Space } from '../core/model'
+import { ErrorBoundary } from '../app/ErrorBoundary'
 import { WidgetHost } from './WidgetHost'
 
 const slotAlignment: Record<Slot, string> = {
@@ -40,9 +41,21 @@ export function SlotLayout({ spec, space }: SlotLayoutProps) {
             className={`flex min-h-0 flex-col overflow-hidden ${slotAlignment[slot]}`}
             style={{ gap: 'calc(1.5 * var(--fsu))' }}
           >
-            {widgets.map((widget) => (
-              <WidgetHost key={widget.id} widget={widget} space={space} />
-            ))}
+            <ErrorBoundary
+              scope={`slot:${slot}`}
+              fallback={() => (
+                <div
+                  className="flex h-full items-center justify-center rounded-2xl border border-dashed border-[var(--muted)] text-center text-[var(--muted)] opacity-60"
+                  style={{ fontSize: 'calc(2.4 * var(--fsu) * var(--font-scale, 1))' }}
+                >
+                  该区域暂时不可用
+                </div>
+              )}
+            >
+              {widgets.map((widget) => (
+                <WidgetHost key={widget.id} widget={widget} space={space} />
+              ))}
+            </ErrorBoundary>
           </section>
         )
       })}
