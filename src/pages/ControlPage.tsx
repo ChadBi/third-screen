@@ -56,6 +56,7 @@ export function ControlPage() {
   const removeMember = useSpaceStore((state) => state.removeMember)
   const updateRules = useSpaceStore((state) => state.updateRules)
   const clearSpaceData = useSpaceStore((state) => state.clearSpaceData)
+  const exportSpaceData = useSpaceStore((state) => state.exportSpaceData)
   const leaveCloud = useSpaceStore((state) => state.leaveCloud)
 
   const [draft, setDraft] = useState('')
@@ -399,6 +400,14 @@ export function ControlPage() {
             清空会删除所有人的留言、投票与屏历史，并回到"今天"；成员与规则保留。清空后不可恢复。
           </p>
 
+          <button
+            type="button"
+            onClick={exportSpaceData}
+            className="mt-3 min-h-10 w-full rounded-full border border-[var(--bg)] text-sm text-[var(--text)]"
+          >
+            导出空间数据（JSON）
+          </button>
+
           {isOwner ? (
             confirmClear ? (
               <div className="mt-3 flex gap-2">
@@ -445,8 +454,11 @@ export function ControlPage() {
 
       </div>
 
-      <footer className="mt-5 text-xs leading-relaxed text-[var(--muted)]">
-        在旧手机上打开 <span className="text-[var(--text)]">/display</span> 并全屏，就是第三块屏。
+      <footer className="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs leading-relaxed text-[var(--muted)]">
+        <span>
+          在旧手机上打开 <span className="text-[var(--text)]">/display</span> 并全屏，就是第三块屏。
+        </span>
+        <span>v{__APP_VERSION__} · {cloud ? '云端' : '单机'}</span>
       </footer>
     </div>
   )

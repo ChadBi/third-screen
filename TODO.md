@@ -18,7 +18,7 @@
 | v0.6 | 旧设备与局域网 | `feature/v0.6-device-lan` | 已完成（P2P 搁置，见 D031） |
 | v0.7 | 稳定与发布 | `feature/v0.7-release` | 已完成（Lighthouse / 实体机待测） |
 | v0.8 | 多端适配 | `feature/v0.8-multidevice` | 已完成 |
-| v0.9 | 交付与运维 | `feature/v0.9-delivery` | 未开始 |
+| v0.9 | 交付与运维 | `feature/v0.9-delivery` | 已完成 |
 | v1.0 | 封版交付 | `release/v1.0` | 未开始 |
 
 ---
@@ -257,14 +257,14 @@ iOS 显示端、多屏联动。
 
 ### 清单
 
-- [ ] 导出空间数据（JSON 下载，不含 private 留言）
-- [ ] 控制端显示应用版本与当前传输方式
-- [ ] 冒烟脚本与 E2E 覆盖导出
+- [x] 导出空间数据（JSON 下载，不含 private 留言）
+- [x] 控制端显示应用版本与当前传输方式
+- [x] 冒烟脚本与 E2E 覆盖导出
 
 ### 验收
 
-- [ ] 导出的 JSON 能被解析，且不含 private 内容
-- [ ] 控制端可见版本号，与 `/health` 一致
+- [x] 导出的 JSON 能被解析，且不含 private 内容（E2E `delivery.spec.ts`）
+- [x] 控制端可见版本号，与 `/health` 一致（构建注入 `__APP_VERSION__`）
 
 ### 本版本不做
 

@@ -92,6 +92,7 @@ interface SpaceStore {
   cycleSentence: () => void
   sendVote: (pollId: string, choice: string) => void
   clearSpaceData: () => void
+  exportSpaceData: () => void
   createCloudSpace: (name: string) => Promise<void>
   joinCloudSpace: (code: string) => Promise<void>
   refreshPairingCode: () => Promise<void>
@@ -731,6 +732,31 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
     })
     persist(next)
     persistPrivateEvents(space.id, [])
+  },
+
+  exportSpaceData: () => {
+    const { space, spec, mode, events } = get()
+    if (!space || !spec) return
+
+    const payload = {
+      version: 1,
+      app: __APP_VERSION__,
+      exportedAt: new Date().toISOString(),
+      space,
+      spec,
+      mode,
+      events,
+    }
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `third-screen-${space.id}.json`
+    anchor.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   },
 
   createCloudSpace: async (name) => {

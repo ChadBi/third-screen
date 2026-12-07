@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-07
+
+### Added
+- 导出空间数据：控制端下载 JSON（空间、屏、Mode 与公共事件），不含 private 留言。
+- 控制端页脚显示应用版本与当前传输方式（单机 / 云端）。
+- 屏端设置显示应用版本。
+- 新增 `delivery.spec.ts`：版本展示、导出文件名与内容不含 private。
+- 构建时通过 `__APP_VERSION__` 注入版本，前端与 `package.json` 同源。
+
+### Changed
+- 版本号与 Worker `/health` 同步到 `0.9.0`。
+
 ## [0.8.0] - 2026-12-07
 
 ### Added
