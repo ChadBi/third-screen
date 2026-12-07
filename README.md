@@ -1,0 +1,76 @@
+# 第三块屏
+
+> 把一句话，编译成一块属于这个空间的屏。
+
+用闲置的旧手机/旧平板，做成一块多人共用的空间屏：今天当门牌，明天当倒计时，后天当照片墙。核心不是"看板"，而是 **一句话造屏** 与 **多成员共治**。
+
+**当前状态**：设计阶段（v0.1 未开始）。
+
+---
+
+## 文档导航
+
+| 文档 | 内容 |
+|---|---|
+| [docs/PRODUCT.md](docs/PRODUCT.md) | 产品形态、范围、核心流程与评分规则 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 技术选型、目录结构、传输抽象、部署 |
+| [docs/DESIGN.md](docs/DESIGN.md) | 视觉系统、四槽布局、组件与无障碍规范 |
+| [docs/TESTING.md](docs/TESTING.md) | 测试分层、设备矩阵、20 条 prompt 回归集 |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | 关键决策与理由 |
+| [TODO.md](TODO.md) | 按版本拆分的执行清单与验收标准 |
+| [AGENTS.md](AGENTS.md) | Git 工作流、代码红线、协作约束 |
+| [第三块屏-项目简报.md](第三块屏-项目简报.md) | 调研过程与背景资料（历史文档） |
+
+---
+
+## 快速开始
+
+项目骨架将在 v0.1 建立，预期命令：
+
+```bash
+pnpm install
+pnpm dev
+pnpm test
+pnpm lint
+pnpm typecheck
+```
+
+---
+
+## 分支与提交
+
+- `main`：可发布状态，只接受来自 `develop` 的合并。
+- `develop`：集成分支。
+- `feature/*`、`fix/*`、`docs/*`、`chore/*`：每个任务一条分支，禁止直接改 `main` / `develop`。
+
+提交信息使用 Conventional Commits，例如：
+
+```
+feat(renderer): 支持四槽位布局
+fix(transport): 修复断网后重复重连
+```
+
+完整约束见 [AGENTS.md](AGENTS.md)。
+
+---
+
+## 目录结构（规划）
+
+```
+.
+├── docs/               # 产品、架构、设计、测试、决策文档
+├── src/                # 前端源码（v0.1 建立）
+├── worker/             # Cloudflare Worker + Durable Object（v0.2 建立）
+├── tests/              # 单测与 E2E
+├── TODO.md
+├── AGENTS.md
+└── README.md
+```
+
+---
+
+## 边界
+
+- 不采集摄像头画面，不做人脸识别。
+- 数据最小化上云，可一键清空。
+- 屏幕端只承诺 Android 8 及以上 + Chrome；iOS 仅作控制端。

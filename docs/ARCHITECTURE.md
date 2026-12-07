@@ -1,0 +1,266 @@
+# 第三块屏 · 技术架构
+
+> 状态：v0.1 规划稿 · 2026-12-07
+> 与 `docs/PRODUCT.md` 配套；实现偏离本文档时，先更新文档或补一条 `docs/DECISIONS.md`。
+
+---
+
+## 1. 技术选型
+
+| 层 | 选型 | 理由 |
+|---|---|---|
+| 前端框架 | React 19 + TypeScript | 组件化渲染 Schema；生态成熟 |
+| 构建 | Vite | 快；产物适合静态托管 |
+| 样式 | Tailwind CSS + CSS 变量令牌 | 令牌制样式，禁止任意 CSS |
+| 状态 | Zustand | 轻量，适合房间状态与本地 UI 状态分离 |
+| 校验 | zod | 同一套 Schema 前后端复用 |
+| 后端 | Cloudflare Workers + Durable Objects（SQLite） | 一 Space = 一 DO，天然匹配领域模型；免费版可用 |
+| 实时 | WebSocket（DO WebSocket Hibernation） | 低延迟、断线可恢复、空闲不计费 |
+| AI | Worker 内代理调用大模型 | 不暴露密钥；可统一限流与缓存 |
+| 测试 | Vitest + Testing Library + Playwright | 单测 + 双标签页 E2E |
+| 包管理 | pnpm（Node 20+） | 快、锁文件稳定 |
+
+> 备选：Supabase Realtime。已排除，原因是免费项目 7 天不活跃会暂停，公网体验链接存在白屏风险。
+
+---
+
+## 2. 目录结构（规划）
+
+```
+.
+├── docs/
+├── src/
+│   ├── app/                 # 入口、路由、全局 Provider
+│   ├── core/                # 领域模型与纯逻辑
+│   │   ├── model.ts         # Space / Member / Mode / Widget / Event / Rule
+│   │   ├── schema.ts        # zod Schema 与校验
+│   │   ├── scoring.ts       # 冲突评分与轮播调度
+│   │   └── merge.ts         # LWW + Lamport 状态合并
+│   ├── renderer/            # Schema -> UI
+│   │   ├── SlotLayout.tsx   # header / main / ticker / footer
+│   │   └── WidgetHost.tsx   # 白名单组件分发
+│   ├── widgets/             # 8 个组件的实现
+│   ├── transport/           # 传输抽象与三种实现
+│   │   ├── types.ts
+│   │   ├── local.ts
+│   │   ├── p2p.ts
+│   │   └── cloud.ts
+│   ├── ai/                  # 意图解析、prompt 组织、修复与回退
+│   ├── stores/              # Zustand
+│   ├── styles/              # 令牌与全局样式
+│   └── pages/               # 控制端 / 显示端 / 加入空间
+├── worker/
+│   ├── index.ts             # API 路由、静态资源
+│   ├── room.ts              # Durable Object：房间状态与广播
+│   └── ai.ts                # 模型代理、限流、缓存
+├── tests/
+│   ├── unit/
+│   ├── e2e/
+│   └── prompts/             # 20 条回归 prompt
+├── TODO.md
+├── AGENTS.md
+└── README.md
+```
+
+---
+
+## 3. 运行时拓扑
+
+```
+┌──────────────┐         WebSocket          ┌──────────────────────┐
+│  控制端/手机   │ ◄────────────────────────► │ Cloudflare Worker     │
+│  (PWA)        │                            │  └─ Durable Object    │
+└──────────────┘                            │      Space 房间状态    │
+        ▲                                    └──────────────────────┘
+        │ WebRTC DataChannel（同 WiFi，配对后）          ▲
+        ▼                                              │
+┌──────────────┐          HTTPS / 静态资源              │
+│  显示端/旧机   │ ◄───────────────────────────────────┘
+│  (PWA)        │
+└──────────────┘
+```
+
+- 单机模式：两端都是同一浏览器的两个标签页，走 `BroadcastChannel`。
+- 局域网模式：配对时经云端交换一次信令，之后数据走 DataChannel；断网仍可同步。
+- 云端模式：所有端连同一个 DO，DO 负责广播与持久化。
+
+---
+
+## 4. 领域模型
+
+```ts
+// 与 docs/PRODUCT.md 第 6 节一一对应
+type SpaceType = 'dorm' | 'home' | 'desk' | 'shop' | 'class';
+
+interface Space {
+  id: string;
+  name: string;
+  type: SpaceType;
+  members: Member[];
+  screens: Screen[];
+  rules: RuleSet;
+  theme: ThemeTokens;
+  createdAt: number;
+}
+
+interface Member {
+  id: string;
+  name: string;
+  avatar?: string;
+  role: 'owner' | 'member' | 'guest';
+  presence: 'here' | 'away' | 'sleeping';
+  eta?: number;              // 预计回来时间（时间戳）
+  sharePresence: boolean;
+  fairnessCredit: number;    // 用于轮播公平性
+}
+
+interface Mode {
+  id: string;
+  title: string;
+  prompt?: string;
+  spec: ScreenSpec;          // 受约束的 Schema
+  source: 'preset' | 'ai' | 'manual';
+  lifecycle: 'permanent' | 'scheduled' | 'ttl';
+  version: number;
+  history: ScreenSpec[];     // 最多保留 10 版
+}
+```
+
+---
+
+## 5. 传输抽象
+
+```ts
+export interface Transport {
+  connect(spaceId: string): Promise<void>;
+  subscribe(handler: (event: SpaceEvent) => void): () => void;
+  send(event: SpaceEvent): void;
+  status(): 'connecting' | 'online' | 'degraded' | 'offline';
+  close(): void;
+}
+```
+
+| 实现 | 依据 | 要点 |
+|---|---|---|
+| `LocalTransport` | 同一浏览器多标签页 | `BroadcastChannel` + `localStorage` 快照 |
+| `P2PTransport` | 同 WiFi 已配对 | WebRTC DataChannel；信令借云端一次 |
+| `CloudTransport` | 有网 | DO WebSocket；断线指数退避重连 |
+
+**协商顺序**：Local → P2P → Cloud。心跳 5 秒，连续 3 次失败降级；屏端任何情况下保留最后一帧。
+
+---
+
+## 6. 状态合并
+
+- 每个字段带 `updatedAt` + `lamport`，按字段做 LWW。
+- 事件日志仅追加，不原地修改；快照由事件归并得出。
+- 时钟以服务端为准，客户端只负责展示；避免旧设备时间不准导致状态错乱。
+- 冲突不丢数据：被覆盖的留言进入空间"历史"，可回看。
+
+---
+
+## 7. 渲染管线
+
+```
+ScreenSpec (JSON)
+   │ zod 校验（白名单 / 槽位 / 预算 / 字号 / 对比度）
+   ▼
+SlotLayout（header / main / ticker / footer）
+   │ 按 type 分发
+   ▼
+WidgetHost → 8 个组件之一
+   │ 数据源订阅
+   ▼
+DOM + CSS 令牌
+```
+
+- 渲染层不直接发请求：所有数据来自 store，数据源由 `DataSourceRegistry` 统一管理。
+- 未知组件类型 → 渲染占位卡片并上报错误，不整体崩溃。
+- 错误边界包住每个槽位，单槽失败不影响其他槽。
+
+---
+
+## 8. 后端设计
+
+### 8.1 Durable Object：`Room`
+
+- 路由：`GET /api/room/:id/ws`（升级 WebSocket）。
+- 存储：SQLite 表 `spaces`、`events`、`members`、`modes`。
+- 广播：收到事件 → 校验 → 落库 → 广播给同房间连接。
+- Hibernation：空闲时休眠，有消息自动唤醒，降低免费额度消耗。
+
+### 8.2 AI 代理
+
+- 路由：`POST /api/ai/compile`。
+- 鉴权：空间令牌 + 每空间每分钟限流。
+- 服务端持有模型密钥，前端永不可见。
+- 缓存：同空间同 prompt 的最近结果可直接复用（带版本号失效）。
+
+### 8.3 免费额度
+
+- Workers Free：10 万请求/天。
+- DO Free：仅 SQLite 后端可用。
+- 不依赖任何"会因不活跃而暂停"的免费服务。
+
+---
+
+## 9. 部署
+
+| 部分 | 平台 | 说明 |
+|---|---|---|
+| 前端 | Cloudflare Pages | 静态资源 + 自定义域名可选 |
+| API / WS | Cloudflare Workers + DO | 同一 Worker 提供 API 与 WebSocket |
+| 环境变量 | Wrangler secrets | 模型密钥、签名密钥 |
+
+要求：公网 HTTPS 可访问；`/health` 返回版本与时间；部署后自动跑一次冒烟测试。
+
+---
+
+## 10. 兼容与降级
+
+| 设备 | 承诺 |
+|---|---|
+| Android 8–9 | Chrome 138 及以下仍完整支持 Service Worker / BroadcastChannel / Wake Lock |
+| Android 10+ | 最新 Chrome |
+| iOS 16.4+ | 可作为控制端；显示端不承诺 |
+| 桌面 | Chrome / Edge / Safari 最新版 |
+
+降级策略：
+
+1. 能力探测：`navigator.wakeLock`、`ResizeObserver`、`Battery API`、网络类型。
+2. 无 Wake Lock → 提示用 Fully Kiosk Browser（全屏 + 常亮 + 开机自启）。
+3. 低配模式：关闭动效、降低刷新频率、静态化 ticker。
+4. 离线：Service Worker 缓存应用壳；IndexedDB 保存最后一帧 Schema。
+5. 低电量：降低亮度、关闭过渡、暂停非必要轮询。
+
+---
+
+## 11. 性能预算
+
+| 指标 | 目标 |
+|---|---|
+| 首屏应用壳（gzip） | ≤ 200 KB |
+| 旧机首次可交互 | ≤ 5 s（4G） |
+| 帧率 | ≥ 30 fps（低配模式 ≥ 20 fps） |
+| 同步延迟 P95 | ≤ 500 ms（同区域） |
+| 内存占用 | ≤ 200 MB |
+| 单次 AI 生成 | ≤ 5 s，超时进入过渡态 |
+
+---
+
+## 12. 安全与隐私
+
+- 不采集摄像头、麦克风常驻监听、人脸与声纹。
+- 展示数据最小化：只同步渲染所需的字段。
+- 空间令牌可随时重置；成员可退出并清除自己的状态。
+- 可见性 `private` 的内容永不下发到显示端。
+- AI 请求脱敏：不上传成员真实姓名以外的身份信息，不传设备标识。
+
+---
+
+## 13. 待定
+
+1. P2P 信令是否完全依赖云端；是否需要离线二维码签名方案。
+2. 多块屏是否共享同一 `Mode`，还是每屏独立。
+3. 自定义数据源的安全模型（域名白名单 / 只读代理）。
+4. 是否需要本地小模型作为离线造屏兜底。
