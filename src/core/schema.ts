@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { contrastRatio } from './contrast'
 import { SLOTS, THEME_MODES, WIDGET_TYPES } from './model'
-import type { ScreenSpec, Slot } from './model'
+import type { ScreenSpec, Slot, SpaceEvent } from './model'
 import { THEME_BG } from './tokens'
 
 /** 每个槽位的组件数量上限，见 docs/DESIGN.md 第 3.2 节 */
@@ -116,3 +116,36 @@ export function safeValidateScreenSpec(input: unknown): ValidationResult {
     return { ok: false, error: error instanceof Error ? error.message : 'Schema 校验失败' }
   }
 }
+
+const eventBase = {
+  id: z.string().min(1).max(80),
+  authorId: z.string().min(1).max(80),
+  createdAt: z.number().int().nonnegative(),
+  priority: z.enum(['urgent', 'normal', 'ambient']),
+  visibility: z.enum(['space', 'present', 'private']),
+}
+
+/** 客户端事件必须先在 Worker 侧校验，非法事件不得进入房间状态。 */
+export const spaceEventSchema = z.discriminatedUnion('type', [
+  z.object({
+    ...eventBase,
+    type: z.literal('message'),
+    payload: z.object({
+      text: z.string().trim().min(1).max(200),
+    }),
+  }),
+  z.object({
+    ...eventBase,
+    type: z.literal('presence'),
+    payload: z.object({
+      memberId: z.string().min(1).max(80),
+      presence: z.enum(['here', 'away', 'sleeping']),
+      eta: z.number().int().nonnegative().optional(),
+    }),
+  }),
+])
+
+export function safeValidateSpaceEvent(input: unknown): input is SpaceEvent {
+  return spaceEventSchema.safeParse(input).success
+}
+
