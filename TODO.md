@@ -10,7 +10,7 @@
 
 | 版本 | 主题 | 分支 | 状态 |
 |---|---|---|---|
-| v0.1 | 单机骨架 | `feature/v0.1-skeleton` | 未开始 |
+| v0.1 | 单机骨架 | `feature/v0.1-skeleton` | 已完成 |
 | v0.2 | 云端空间 | `feature/v0.2-cloud-space` | 未开始 |
 | v0.3 | 多人共治 | `feature/v0.3-governance` | 未开始 |
 | v0.4 | AI 造屏 | `feature/v0.4-ai-screen` | 未开始 |
@@ -38,25 +38,25 @@
 
 ### 清单
 
-- [ ] 初始化 pnpm + Vite + React 19 + TypeScript（strict）
-- [ ] ESLint + Prettier + Vitest + Playwright 配置
-- [ ] Tailwind 与 CSS 令牌（`--bg / --text / --accent / ...`）
-- [ ] `core/model.ts`：Space / Member / Screen / Mode / Widget / Event / Rule
-- [ ] `core/schema.ts`：zod Schema 与校验函数
-- [ ] `core/scoring.ts`：评分与轮播调度（纯函数）
-- [ ] `renderer/SlotLayout`：header / main / ticker / footer
-- [ ] 组件：`clock`、`note`、`presence`
-- [ ] `LocalTransport`：BroadcastChannel + localStorage 快照
-- [ ] 页面：`/control`（手机端）与 `/display`（屏端）
-- [ ] Seed 数据：一个宿舍空间、4 名成员
-- [ ] 单测：模型校验、评分基础用例
+- [x] 初始化 pnpm + Vite + React 19 + TypeScript（strict）
+- [x] oxlint + Prettier + Vitest + Playwright 配置
+- [x] Tailwind 与 CSS 令牌（`--bg / --text / --accent / ...`）
+- [x] `core/model.ts`：Space / Member / Screen / Mode / Widget / Event / Rule
+- [x] `core/schema.ts`：zod Schema 与校验函数
+- [x] `core/scoring.ts`：评分与轮播调度（纯函数）
+- [x] `renderer/SlotLayout`：header / main / ticker / footer
+- [x] 组件：`clock`、`note`、`presence`
+- [x] `LocalTransport`：BroadcastChannel + localStorage 快照
+- [x] 页面：`/control`（手机端）与 `/display`（屏端）
+- [x] Seed 数据：一个宿舍空间、4 名成员
+- [x] 单测：模型校验、评分基础用例
 
 ### 验收
 
-- [ ] `pnpm dev` 后两个标签页可分别打开控制端与屏端
-- [ ] 控制端发一条留言，屏端 1 秒内出现
-- [ ] 刷新屏端，保留最后一帧内容
-- [ ] `pnpm lint && pnpm typecheck && pnpm test` 全绿
+- [x] `pnpm dev` 后两个标签页可分别打开控制端与屏端
+- [x] 控制端发一条留言，屏端 1 秒内出现（Playwright 验证）
+- [x] 刷新屏端，保留最后一帧内容（Playwright 验证）
+- [x] `pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e` 全绿
 
 ### 本版本不做
 

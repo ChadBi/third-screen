@@ -1,0 +1,35 @@
+:root {
+  color-scheme: dark;
+
+  --bg: #0b0e13;
+  --surface: #141a23;
+  --text: #e8edf5;
+  --muted: #8b96a8;
+  --accent: #7dd3fc;
+
+  --danger: #f87171;
+  --warn: #fbbf24;
+  --success: #4ade80;
+
+  --font-scale: 1;
+}
+
+[data-theme='home-warm'] {
+  color-scheme: light;
+
+  --bg: #f6f1e7;
+  --surface: #fffbf3;
+  --text: #2b2620;
+  --muted: #7a6f63;
+  --accent: #e08a4b;
+}
+
+[data-theme='desk-cool'] {
+  color-scheme: dark;
+
+  --bg: #0f1210;
+  --surface: #171c19;
+  --text: #e6efe8;
+  --muted: #8a9a90;
+  --accent: #a3e635;
+}

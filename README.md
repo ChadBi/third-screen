@@ -26,15 +26,18 @@
 
 ## 快速开始
 
-项目骨架将在 v0.1 建立，预期命令：
-
 ```bash
 pnpm install
-pnpm dev
-pnpm test
+pnpm dev          # 控制端 http://localhost:5173/
+                  # 屏端   http://localhost:5173/display（另开标签页）
+pnpm test         # 单元测试
+pnpm test:e2e     # Playwright 双标签页同步测试（首次需 pnpm exec playwright install chromium）
 pnpm lint
 pnpm typecheck
+pnpm build
 ```
+
+当前版本 v0.1：单机骨架，支持双标签页实时同步与刷新恢复。组件 `clock` / `presence` / `note` 已实现，其余组件显示占位。
 
 ---
 

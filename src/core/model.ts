@@ -1,0 +1,130 @@
+/**
+ * 领域模型：与 docs/PRODUCT.md 第 6 节一一对应。
+ * 这里只放纯类型与常量，不依赖 React 或浏览器 API。
+ */
+
+export const SPACE_TYPES = ['dorm', 'home', 'desk', 'shop', 'class'] as const
+export type SpaceType = (typeof SPACE_TYPES)[number]
+
+export const THEME_MODES = ['dorm-night', 'home-warm', 'desk-cool'] as const
+export type ThemeMode = (typeof THEME_MODES)[number]
+
+export interface ThemeTokens {
+  mode: ThemeMode
+  accent?: string
+  fontScale: number
+  density: 'low' | 'normal'
+}
+
+export const SLOTS = ['header', 'main', 'ticker', 'footer'] as const
+export type Slot = (typeof SLOTS)[number]
+
+export const WIDGET_TYPES = [
+  'clock',
+  'countdown',
+  'presence',
+  'note',
+  'list',
+  'image',
+  'metric',
+  'vote',
+] as const
+export type WidgetType = (typeof WIDGET_TYPES)[number]
+
+export type Visibility = 'space' | 'present' | 'private'
+export type WidgetPropValue = string | number | boolean
+
+export interface Widget {
+  id: string
+  type: WidgetType
+  slot: Slot
+  props: Record<string, WidgetPropValue>
+  visibility: Visibility
+}
+
+export interface ScreenSpec {
+  version: '1.0'
+  meta: {
+    title: string
+    tone: 'calm' | 'bright' | 'warm'
+    refresh: number
+  }
+  theme: ThemeTokens
+  slots: Record<Slot, Widget[]>
+}
+
+export type Presence = 'here' | 'away' | 'sleeping'
+
+export interface Member {
+  id: string
+  name: string
+  avatar?: string
+  role: 'owner' | 'member' | 'guest'
+  presence: Presence
+  eta?: number
+  sharePresence: boolean
+  fairnessCredit: number
+}
+
+export interface RuleSet {
+  quietStart: string
+  quietEnd: string
+  mainHoldMs: number
+  tickerIntervalMs: number
+}
+
+export interface ScreenRef {
+  id: string
+  name: string
+  orientation: 'portrait' | 'landscape'
+}
+
+export interface Space {
+  id: string
+  name: string
+  type: SpaceType
+  members: Member[]
+  screens: ScreenRef[]
+  rules: RuleSet
+  theme: ThemeTokens
+  createdAt: number
+}
+
+export interface Mode {
+  id: string
+  title: string
+  prompt?: string
+  spec: ScreenSpec
+  source: 'preset' | 'ai' | 'manual'
+  lifecycle: 'permanent' | 'scheduled' | 'ttl'
+  version: number
+  history: ScreenSpec[]
+}
+
+export type EventPriority = 'urgent' | 'normal' | 'ambient'
+
+interface EventBase {
+  id: string
+  authorId: string
+  createdAt: number
+  priority: EventPriority
+  visibility: Visibility
+}
+
+export interface MessageEvent extends EventBase {
+  type: 'message'
+  payload: {
+    text: string
+  }
+}
+
+export interface PresenceEvent extends EventBase {
+  type: 'presence'
+  payload: {
+    memberId: string
+    presence: Presence
+    eta?: number
+  }
+}
+
+export type SpaceEvent = MessageEvent | PresenceEvent
