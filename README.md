@@ -4,7 +4,7 @@
 
 用闲置的旧手机/旧平板，做成一块多人共用的空间屏：今天当门牌，明天当倒计时，后天当照片墙。核心不是"看板"，而是 **一句话造屏** 与 **多成员共治**。
 
-**当前状态**：v0.6 旧设备与离线降级（v0.1 单机骨架、v0.2 云端空间、v0.3 多人共治、v0.4 AI 造屏、v0.5 首次体验与模板已完成）。
+**当前状态**：v0.7 稳定与发布（v0.1 单机骨架、v0.2 云端空间、v0.3 多人共治、v0.4 AI 造屏、v0.5 首次体验与模板、v0.6 旧设备与离线降级已完成）。
 
 ---
 
@@ -36,12 +36,13 @@ pnpm dev          # 终端 2：控制端 http://localhost:5173/
 pnpm test         # 单元测试
 pnpm test:e2e     # Playwright；会自动启动 Vite 与 wrangler dev
 pnpm test:prompts # 20 条 prompt 回归；需先启动 pnpm dev:api
+pnpm smoke        # 部署后冒烟：/health 版本、控制端、屏端、Service Worker
 pnpm lint
 pnpm typecheck
 pnpm build
 ```
 
-当前版本 v0.6：在 v0.5 的模板与 8 组件基础上，增加设备能力探测、低配模式、屏端设置面板、Wake Lock 常亮与 Service Worker 离线缓存；云端同步加入 5 秒心跳与降级状态。AI 需要 Worker 与云端空间，不启动 Worker 时仍可完整体验单机双标签页模式。
+当前版本 v0.7：错误边界与本地日志、跨端清空空间数据、部署后一条命令冒烟；应用壳 gzip 约 125 KB。AI 需要 Worker 与云端空间，不启动 Worker 时仍可完整体验单机双标签页模式。
 
 ### AI 配置
 
