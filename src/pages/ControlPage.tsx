@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { MessageEvent, Presence } from '../core/model'
 import { ME_ID } from '../data/seed'
 import { useSpaceStore } from '../stores/spaceStore'
+import { CloudPanel } from './CloudPanel'
 
 const presenceOptions: Array<{ value: Presence; label: string; hint: string }> = [
   { value: 'here', label: '在', hint: '我回来了' },
@@ -72,6 +73,8 @@ export function ControlPage() {
           打开屏端
         </a>
       </header>
+
+      <CloudPanel />
 
       <section className="rounded-3xl bg-[var(--surface)] p-5">
         <p className="text-xs tracking-[0.18em] text-[var(--muted)]">我的状态</p>

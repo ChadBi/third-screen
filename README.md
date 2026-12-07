@@ -4,7 +4,7 @@
 
 用闲置的旧手机/旧平板，做成一块多人共用的空间屏：今天当门牌，明天当倒计时，后天当照片墙。核心不是"看板"，而是 **一句话造屏** 与 **多成员共治**。
 
-**当前状态**：设计阶段（v0.1 未开始）。
+**当前状态**：v0.2 云端空间（v0.1 单机骨架已完成）。
 
 ---
 
@@ -28,16 +28,46 @@
 
 ```bash
 pnpm install
-pnpm dev          # 控制端 http://localhost:5173/
-                  # 屏端   http://localhost:5173/display（另开标签页）
+
+pnpm dev:api      # 终端 1：Worker + Durable Object（http://127.0.0.1:8787）
+pnpm dev          # 终端 2：控制端 http://localhost:5173/
+                  #        屏端   http://localhost:5173/display（另开标签页）
+
 pnpm test         # 单元测试
-pnpm test:e2e     # Playwright 双标签页同步测试（首次需 pnpm exec playwright install chromium）
+pnpm test:e2e     # Playwright；会自动启动 Vite 与 wrangler dev
 pnpm lint
 pnpm typecheck
 pnpm build
 ```
 
-当前版本 v0.1：单机骨架，支持双标签页实时同步与刷新恢复。组件 `clock` / `presence` / `note` 已实现，其余组件显示占位。
+当前版本 v0.2：在 v0.1 单机骨架之上增加云端房间——创建/加入空间、6 位配对码与二维码、Worker + Durable Object 实时同步、断线重连补发。不启动 Worker 时仍可完整体验单机双标签页模式。
+
+线上地址：
+
+- 前端：https://third-screen.pages.dev
+- Worker：https://third-screen.chadbi1978.workers.dev （`/health` 返回版本与时间）
+
+### 部署
+
+```bash
+# 1. 登录（只需一次）
+pnpm exec wrangler login
+
+# 2. 部署 Worker，得到 https://third-screen.<subdomain>.workers.dev
+pnpm deploy:api
+
+# 3. 带上 Worker 地址构建并部署前端到 Pages
+VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm deploy:web
+```
+
+PowerShell 写法：
+
+```powershell
+$env:VITE_API_BASE = "https://third-screen.<subdomain>.workers.dev"
+pnpm deploy:web
+```
+
+部署后检查 `https://third-screen.<subdomain>.workers.dev/health` 返回版本与时间。
 
 ---
 

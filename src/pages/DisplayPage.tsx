@@ -11,6 +11,8 @@ type ThemeVars = CSSProperties & {
 export function DisplayPage() {
   const space = useSpaceStore((state) => state.space)
   const spec = useSpaceStore((state) => state.spec)
+  const cloud = useSpaceStore((state) => state.cloud)
+  const status = useSpaceStore((state) => state.status)
   const init = useSpaceStore((state) => state.init)
 
   useEffect(() => {
@@ -30,9 +32,15 @@ export function DisplayPage() {
     <main
       data-theme={spec.theme.mode}
       style={style}
-      className="h-[100dvh] w-full select-none overflow-hidden bg-[var(--bg)] text-[var(--text)]"
+      className="relative h-[100dvh] w-full select-none overflow-hidden bg-[var(--bg)] text-[var(--text)]"
     >
       <SlotLayout spec={spec} space={space} />
+
+      {cloud && status !== 'online' ? (
+        <div className="pointer-events-none absolute right-4 top-4 z-10 rounded-full bg-[var(--surface)] px-3 py-1 text-[11px] text-[var(--muted)]">
+          {status === 'connecting' ? '正在连接云端' : '云端已断开 · 保留最后一帧'}
+        </div>
+      ) : null}
     </main>
   )
 }
