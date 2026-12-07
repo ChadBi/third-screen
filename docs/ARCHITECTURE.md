@@ -199,6 +199,7 @@ DOM + CSS 令牌
 | POST | `/api/rooms/:id/code` | 校验令牌后换发新的配对码 |
 | GET | `/api/rooms/:id/snapshot` | 校验令牌后返回房间快照 |
 | GET | `/api/rooms/:id/ws` | 校验令牌后升级 WebSocket |
+| POST | `/api/ai/compile` | 校验令牌与配额后编译一句话，返回 ScreenSpec |
 
 令牌放在 `Authorization: Bearer` 或 `token` 查询参数；WebSocket 只能用查询参数。错误令牌统一返回 401，不区分房间是否存在。
 
@@ -206,8 +207,10 @@ DOM + CSS 令牌
 
 - `Room`：一 Space 一 DO。SQLite 表：
   - `meta(token)`：空间级令牌；
-  - `state(data)`：单行 JSON 快照 `{ space, spec, events }`；
-  - `seen(id, created_at)`：事件去重，保留 7 天。
+  - `state(data)`：单行 JSON 快照 `{ space, spec, mode, events }`；
+  - `seen(id, created_at)`：事件去重，保留 7 天；
+  - `ai_usage(id, used_at)`：AI 调用计数，支撑 20 次/分钟、500 次/天；
+  - `ai_cache(key, payload, expires_at)`：同空间同 prompt 的 10 分钟结果缓存。
 - 收到事件：解析帧 → zod 校验 → 拒绝 `private` → `seen` 去重 → 归并快照 → 落库 → 广播给所有连接（含发送端）。
 - 连接建立：先下发 `{ kind: 'snapshot', state }`，之后只推增量事件。
 - WebSocket Hibernation：`ctx.acceptWebSocket` + `webSocketMessage`；空闲休眠，有消息唤醒。
@@ -227,10 +230,14 @@ type ServerFrame =
 
 ### 8.4 AI 代理
 
-- 路由：`POST /api/ai/compile`。
-- 鉴权：空间令牌 + 每空间每分钟限流。
-- 服务端持有模型密钥，前端永不可见。
-- 缓存：同空间同 prompt 的最近结果可直接复用（带版本号失效）。
+- 路由：`POST /api/ai/compile`；Worker 编排模型调用，`Room` DO 只做毫秒级配额与缓存。
+- 鉴权：空间令牌；`/ai/prepare` 在 SQLite 事务内检查 20 次/分钟、500 次/天，超限 429 且不调用模型。
+- 服务端持有模型密钥：`AI_API_KEY` 只进 secret / `.dev.vars`，`AI_BASE_URL` / `AI_MODEL` 走普通 vars。
+- 意图分流：`build` / `action` / `modify`；动作类直接返回提示，不调用模型。
+- 输出边界：AI 白名单仅 `clock` / `note` / `presence`；zod + 对比度 4.5:1；失败修复一次，仍失败返回 422 并保留上一版。
+- 缓存键：`spaceId + 白名单版本 + prompt 哈希`；modify 额外带当前 spec 哈希；TTL 10 分钟，命中不计模型调用。
+- Mode：以 `mode` 事件落库并广播，保留最近 10 版；旧快照缺少 `mode` 时补 preset 版本。
+- 超时：服务端 45 秒（供应商实测），客户端 5 秒后显示“模型仍在生成”过渡态（D026）。
 
 ### 8.5 免费额度
 
@@ -288,7 +295,7 @@ VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm deploy:web
 | 帧率 | ≥ 30 fps（低配模式 ≥ 20 fps） |
 | 同步延迟 P95 | ≤ 500 ms（同区域） |
 | 内存占用 | ≤ 200 MB |
-| 单次 AI 生成 | ≤ 5 s，超时进入过渡态 |
+| 单次 AI 生成 | 服务端 ≤ 45 s；5 s 后显示过渡态 |
 
 ---
 
