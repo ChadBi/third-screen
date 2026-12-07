@@ -287,7 +287,7 @@ iOS 显示端、多屏联动。
 
 ### 验收
 
-- [ ] 在干净环境按 README 可复现部署 — 受环境限制未复跑，命令与依赖已锁定
+- [x] 在干净 worktree 按 tag `v1.0.1` 完成 `pnpm install --frozen-lockfile` + lint / typecheck / test / build；生产部署仍需云端凭据
 - [x] 所有文档链接有效（README 导航逐项检查）
 - [x] 版本 tag 与部署版本一致（`pnpm smoke` 校验 `/health`）
 

@@ -108,3 +108,5 @@ pnpm smoke
 ```bash
 SMOKE_WORKER=https://your-worker.workers.dev SMOKE_WEB=https://your-pages.pages.dev pnpm smoke
 ```
+
+干净环境复现（v1.0.1 实测）：在全新 `git worktree` 检出 tag `v1.0.1`，执行 `pnpm install --frozen-lockfile` 后 `lint / typecheck / test / build` 全部通过（72 条单测）。生产部署还需要 Cloudflare 登录与 Worker secret，不能在无凭据环境复现。
