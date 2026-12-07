@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-08
+
+### Fixed
+- 控制端根节点改为 `<main>`，补齐地标（Lighthouse 无障碍从 98 提升到 100）。
+- 新增 `public/robots.txt`，避免 SPA 回退把 robots 请求返回成 HTML（SEO 91 → 100）。
+- `pnpm smoke` 增加 `robots.txt` 检查。
+
+### Verified
+- 生产 Lighthouse（移动端模拟）：性能 99 / 无障碍 100 / 最佳实践 100 / SEO 100。
+- FCP 1.1s、LCP 1.1s、TBT 90ms、CLS 0。
+- 72 条单测、20 条 E2E、6 项冒烟全绿。
+
 ## [1.0.0] - 2026-12-07
 
 ### 封版
