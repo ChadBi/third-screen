@@ -24,7 +24,7 @@
 - 一句话：把一句话，编译成一块属于这个空间的屏。
 - 形态：Web PWA；控制端用手机，显示端用旧手机/旧平板。
 - 技术栈：React 19 + TypeScript + Vite + Tailwind；Cloudflare Workers + Durable Objects。
-- 当前阶段：v0.8 多端适配已完成；v0.9 交付与运维进行中。
+- 当前阶段：v0.9 交付与运维已完成；v1.0 封版交付进行中。
 - 预期命令（v0.1 建立后必须可用）：
 
 ```bash

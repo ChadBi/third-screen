@@ -316,6 +316,7 @@ PWA：`public/manifest.webmanifest` 提供安装信息（`display=standalone`）
 - 展示数据最小化：只同步渲染所需的字段。
 - 空间令牌可随时重置；成员可退出并清除自己的状态。
 - 可见性 `private` 的内容永不下发到显示端。
+- 数据可带走：控制端导出 JSON 只含空间、屏、Mode 与公共事件，不含 private 留言。
 - AI 请求脱敏：不上传成员真实姓名以外的身份信息，不传设备标识。
 
 ---

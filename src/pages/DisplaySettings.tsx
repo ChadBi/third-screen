@@ -59,6 +59,7 @@ export function DisplaySettings({
           <div>
             <p className="text-[11px] tracking-[0.28em] text-[var(--muted)]">DISPLAY</p>
             <h2 className="mt-1 text-xl font-medium">屏端设置</h2>
+            <p className="mt-1 text-[11px] text-[var(--muted)]">v{__APP_VERSION__}</p>
           </div>
           <button
             type="button"
