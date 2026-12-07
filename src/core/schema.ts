@@ -132,6 +132,7 @@ export const spaceEventSchema = z.discriminatedUnion('type', [
     type: z.literal('message'),
     payload: z.object({
       text: z.string().trim().min(1).max(200),
+      wake: z.boolean().optional(),
     }),
   }),
   z.object({
@@ -141,6 +142,26 @@ export const spaceEventSchema = z.discriminatedUnion('type', [
       memberId: z.string().min(1).max(80),
       presence: z.enum(['here', 'away', 'sleeping']),
       eta: z.number().int().nonnegative().optional(),
+    }),
+  }),
+  z.object({
+    ...eventBase,
+    type: z.literal('member'),
+    payload: z.object({
+      memberId: z.string().min(1).max(80),
+      action: z.literal('remove'),
+    }),
+  }),
+  z.object({
+    ...eventBase,
+    type: z.literal('rules'),
+    payload: z.object({
+      rules: z.object({
+        quietStart: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, '安静开始时间格式应为 HH:mm'),
+        quietEnd: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, '安静结束时间格式应为 HH:mm'),
+        mainHoldMs: z.number().int().min(10_000).max(300_000),
+        tickerIntervalMs: z.number().int().min(5_000).max(120_000),
+      }),
     }),
   }),
 ])
