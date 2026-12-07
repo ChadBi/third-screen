@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useDeviceStore } from '../stores/deviceStore'
 
 const timeFormatter = new Intl.DateTimeFormat('zh-CN', {
   hour: '2-digit',
@@ -14,11 +15,14 @@ const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
 
 export function ClockWidget() {
   const [now, setNow] = useState(() => new Date())
+  // 低配模式下时钟降频到分钟级，减少旧机重绘。
+  const lowPower = useDeviceStore((state) => state.lowPower)
+  const refreshMs = lowPower ? 60_000 : 15_000
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 15_000)
+    const timer = window.setInterval(() => setNow(new Date()), refreshMs)
     return () => window.clearInterval(timer)
-  }, [])
+  }, [refreshMs])
 
   return (
     <div className="flex flex-wrap items-baseline gap-x-[2vw] gap-y-[0.6vw]">

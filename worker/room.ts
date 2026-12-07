@@ -108,6 +108,16 @@ export class Room {
       return
     }
 
+    // 心跳只用于探测链路，不落库、不广播。
+    if (frame.kind === 'ping') {
+      try {
+        socket.send(JSON.stringify({ kind: 'pong', at: frame.at }))
+      } catch {
+        // 连接已断开，交给 close 处理
+      }
+      return
+    }
+
     const parsed = spaceEventSchema.safeParse(frame.event)
     if (!parsed.success) {
       this.sendError(socket, '事件内容不合法')

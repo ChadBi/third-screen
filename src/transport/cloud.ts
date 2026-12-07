@@ -10,6 +10,9 @@ type StatusHandler = (status: TransportStatus) => void
 const MAX_OUTBOX = 50
 const BASE_DELAY_MS = 500
 const MAX_DELAY_MS = 15_000
+const HEARTBEAT_MS = 5_000
+const MISSED_FOR_DEGRADED = 3
+const MISSED_FOR_RECONNECT = 6
 
 export interface CloudTransportOptions {
   token: string
@@ -56,6 +59,9 @@ export class CloudTransport implements Transport {
   private outbox: SpaceEvent[] = []
   private onlineHandler: (() => void) | null = null
   private offlineHandler: (() => void) | null = null
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null
+  private pendingPingAt: number | null = null
+  private missedPings = 0
 
   constructor(options: CloudTransportOptions) {
     this.token = options.token
@@ -124,6 +130,7 @@ export class CloudTransport implements Transport {
   close(): void {
     this.closed = true
     this.clearTimer()
+    this.stopHeartbeat()
 
     if (this.onlineHandler && typeof window !== 'undefined') {
       window.removeEventListener('online', this.onlineHandler)
@@ -168,6 +175,7 @@ export class CloudTransport implements Transport {
       this.attempt = 0
       this.setStatus('online')
       this.flush()
+      this.startHeartbeat()
     }
 
     socket.onmessage = (message) => {
@@ -180,6 +188,7 @@ export class CloudTransport implements Transport {
 
     socket.onclose = () => {
       if (this.socket === socket) this.socket = null
+      this.stopHeartbeat()
       if (this.closed) return
 
       this.setStatus('offline')
@@ -193,6 +202,13 @@ export class CloudTransport implements Transport {
 
     const frame = parseServerFrame(data)
     if (!frame) return
+
+    if (frame.kind === 'pong') {
+      this.pendingPingAt = null
+      this.missedPings = 0
+      if (this.currentStatus === 'degraded') this.setStatus('online')
+      return
+    }
 
     if (frame.kind === 'snapshot') {
       for (const handler of this.snapshotHandlers) handler(frame.state)
@@ -231,6 +247,46 @@ export class CloudTransport implements Transport {
     if (this.timer !== null) {
       clearTimeout(this.timer)
       this.timer = null
+    }
+  }
+
+  /**
+   * 心跳：连续 3 次没有 pong 标记为 degraded（屏幕继续显示最后一帧），
+   * 连续 6 次主动断开交给重连逻辑，避免"假在线"。
+   */
+  private startHeartbeat(): void {
+    this.stopHeartbeat()
+    this.heartbeatTimer = setInterval(() => this.beat(), HEARTBEAT_MS)
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeatTimer !== null) {
+      clearInterval(this.heartbeatTimer)
+      this.heartbeatTimer = null
+    }
+    this.pendingPingAt = null
+    this.missedPings = 0
+  }
+
+  private beat(): void {
+    const socket = this.socket
+    if (!socket || socket.readyState !== WebSocket.OPEN) return
+
+    if (this.pendingPingAt !== null) {
+      this.missedPings += 1
+      if (this.missedPings >= MISSED_FOR_DEGRADED) this.setStatus('degraded')
+      if (this.missedPings >= MISSED_FOR_RECONNECT) {
+        socket.close()
+      }
+      return
+    }
+
+    const at = Date.now()
+    this.pendingPingAt = at
+    try {
+      socket.send(JSON.stringify({ kind: 'ping', at }))
+    } catch {
+      // 发送失败由 onclose 接管
     }
   }
 
