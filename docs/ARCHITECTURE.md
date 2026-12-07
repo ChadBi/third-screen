@@ -35,6 +35,9 @@
 │   │   ├── model.ts         # Space / Member / Mode / Widget / Event / Rule
 │   │   ├── schema.ts        # zod Schema 与校验
 │   │   ├── scoring.ts       # 冲突评分与轮播调度
+│   │   ├── templates.ts     # 3 个首发模板
+│   │   ├── today.ts         # 首次打开的"今天"生成器
+│   │   ├── votes.ts         # 投票聚合
 │   │   └── merge.ts         # LWW + Lamport 状态合并
 │   ├── renderer/            # Schema -> UI
 │   │   ├── SlotLayout.tsx   # header / main / ticker / footer
@@ -159,7 +162,7 @@ export interface Transport {
 
 - 每个字段带 `updatedAt` + `lamport`，按字段做 LWW。
 - 事件日志仅追加，不原地修改；快照由事件归并得出。
-- 事件类型：`message` / `presence` / `member`（移除）/ `rules`（改规则）。
+- 事件类型：`message` / `presence` / `member`（移除）/ `rules`（改规则）/ `mode`（换屏）/ `vote`（投票）。
 - 快层展示由 `core/scheduler.ts` 从事件实时推导：评分排序、可见性过滤、ticker 轮播、静默状态；Schema 只保存慢层。
 - 时钟以服务端为准，客户端只负责展示；避免旧设备时间不准导致状态错乱。静默时段按设备本地时间判断。
 - 冲突不丢数据：被覆盖的留言进入空间"历史"，可回看。
@@ -234,7 +237,7 @@ type ServerFrame =
 - 鉴权：空间令牌；`/ai/prepare` 在 SQLite 事务内检查 20 次/分钟、500 次/天，超限 429 且不调用模型。
 - 服务端持有模型密钥：`AI_API_KEY` 只进 secret / `.dev.vars`，`AI_BASE_URL` / `AI_MODEL` 走普通 vars。
 - 意图分流：`build` / `action` / `modify`；动作类直接返回提示，不调用模型。
-- 输出边界：AI 白名单仅 `clock` / `note` / `presence`；zod + 对比度 4.5:1；失败修复一次，仍失败返回 422 并保留上一版。
+- 输出边界：AI 白名单为 8 个组件（`clock` / `countdown` / `presence` / `note` / `list` / `image` / `metric` / `vote`），逐组件校验 props；zod + 对比度 4.5:1；失败修复一次，仍失败返回 422 并保留上一版。
 - 缓存键：`spaceId + 白名单版本 + prompt 哈希`；modify 额外带当前 spec 哈希；TTL 10 分钟，命中不计模型调用。
 - Mode：以 `mode` 事件落库并广播，保留最近 10 版；旧快照缺少 `mode` 时补 preset 版本。
 - 超时：服务端 45 秒（供应商实测），客户端 5 秒后显示“模型仍在生成”过渡态（D026）。

@@ -1,11 +1,12 @@
-import type { Slot, ThemeTokens, Visibility, WidgetPropValue } from '../core/model'
+import { WIDGET_TYPES } from '../core/model'
+import type { Slot, ThemeTokens, Visibility, WidgetPropValue, WidgetType } from '../core/model'
 
-/** AI 只能生成已落地的三个组件，其余组件在 v0.5 前只渲染占位。 */
-export const AI_WIDGET_TYPES = ['clock', 'note', 'presence'] as const
-export type AiWidgetType = (typeof AI_WIDGET_TYPES)[number]
+/** v0.5 起 8 个组件全部落地，AI 白名单与手动 Schema 保持一致。 */
+export const AI_WIDGET_TYPES = WIDGET_TYPES
+export type AiWidgetType = WidgetType
 
 /** 白名单变更时必须递增，缓存键会带上这个版本。 */
-export const AI_WHITELIST_VERSION = 'ai-v1'
+export const AI_WHITELIST_VERSION = 'ai-v2'
 
 export type Intent = 'build' | 'action' | 'modify'
 

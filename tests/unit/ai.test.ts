@@ -73,22 +73,39 @@ describe('AI 专用校验', () => {
     expect(result.spec.slots.main[0]?.type).toBe('note')
   })
 
-  it('拒绝五个未实现组件', () => {
-    const forbidden: WidgetType[] = ['countdown', 'list', 'image', 'metric', 'vote']
+  it('接受 v0.5 的五个新组件（props 合法时）', () => {
+    const cases: Array<{ type: WidgetType; props: Record<string, string | number> }> = [
+      { type: 'countdown', props: { label: '距离周末', target: '2026-12-31' } },
+      { type: 'list', props: { title: '值日', items: '周一 我\n周二 小北' } },
+      { type: 'image', props: { src: 'https://example.com/a.jpg', caption: '合照' } },
+      { type: 'metric', props: { label: '专注', value: '25', unit: '分钟' } },
+      { type: 'vote', props: { question: '晚饭吃什么', options: '面\n饭' } },
+    ]
 
-    for (const type of forbidden) {
-      const spec = createSeedSpec()
-      spec.slots.main = [
-        {
-          id: `w-${type}`,
-          type,
-          slot: 'main',
-          props: {},
-          visibility: 'space',
-        },
+    for (const item of cases) {
+      const draft = validDraft()
+      draft.slots.main = [
+        { type: item.type as never, props: item.props as never, visibility: 'space' },
       ]
-      const result = safeParseAiSpec(spec)
-      expect(result.ok).toBe(false)
+      expect(safeParseAiSpec(draft).ok, item.type).toBe(true)
+    }
+  })
+
+  it('拒绝新组件的非法 props', () => {
+    const invalid: Array<{ type: WidgetType; props: Record<string, string> }> = [
+      { type: 'countdown', props: { label: '倒计时', target: '明天' } },
+      { type: 'list', props: { items: '' } },
+      { type: 'image', props: { src: 'http://example.com/a.jpg' } },
+      { type: 'metric', props: { label: '', value: '1' } },
+      { type: 'vote', props: { question: '单选', options: '只有一个' } },
+    ]
+
+    for (const item of invalid) {
+      const draft = validDraft()
+      draft.slots.main = [
+        { type: item.type as never, props: item.props as never, visibility: 'space' },
+      ]
+      expect(safeParseAiSpec(draft).ok, item.type).toBe(false)
     }
   })
 

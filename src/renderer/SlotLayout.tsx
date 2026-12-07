@@ -19,8 +19,12 @@ export function SlotLayout({ spec, space }: SlotLayoutProps) {
 
   return (
     <div
-      className="grid h-full w-full gap-[2.5vw] p-[4vw]"
-      style={{ gridTemplateRows: '12% 56% 14% 18%' }}
+      className="grid h-full w-full"
+      style={{
+        gridTemplateRows: '12fr 56fr 14fr 18fr',
+        gap: 'calc(2.5 * var(--fsu))',
+        padding: 'calc(4 * var(--fsu))',
+      }}
     >
       {SLOTS.map((slot) => {
         const widgets = spec.slots[slot].filter((widget) => {
@@ -33,7 +37,8 @@ export function SlotLayout({ spec, space }: SlotLayoutProps) {
           <section
             key={slot}
             data-slot={slot}
-            className={`flex min-h-0 flex-col gap-[1.5vw] overflow-hidden ${slotAlignment[slot]}`}
+            className={`flex min-h-0 flex-col overflow-hidden ${slotAlignment[slot]}`}
+            style={{ gap: 'calc(1.5 * var(--fsu))' }}
           >
             {widgets.map((widget) => (
               <WidgetHost key={widget.id} widget={widget} space={space} />

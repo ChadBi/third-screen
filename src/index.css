@@ -7,6 +7,18 @@ body,
   height: 100%;
 }
 
+/*
+ * --fsu 是"屏上 1 个单位"：竖屏按宽度缩放，横屏时被 0.9vh 截住，
+ * 避免 1280×720 上 11vw 的字直接顶穿 header。
+ */
+:root {
+  --fsu: 1vw;
+}
+
+.display-root {
+  --fsu: min(1vw, 0.9vh);
+}
+
 body {
   margin: 0;
   background: var(--bg);

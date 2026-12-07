@@ -61,7 +61,7 @@ export function DisplayPage() {
     <main
       data-theme={liveSpec.theme.mode}
       style={style}
-      className="relative h-[100dvh] w-full select-none overflow-hidden bg-[var(--bg)] text-[var(--text)]"
+      className="display-root relative h-[100dvh] w-full select-none overflow-hidden bg-[var(--bg)] text-[var(--text)]"
     >
       {quiet?.active ? (
         <QuietView quiet={quiet} />
@@ -80,22 +80,25 @@ export function DisplayPage() {
 
 function QuietView({ quiet }: { quiet: NonNullable<ReturnType<typeof getQuietState>> }) {
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-[3vw] px-[8vw] text-center opacity-60">
+    <div
+      className="flex h-full w-full flex-col items-center justify-center text-center opacity-60"
+      style={{ gap: 'calc(3 * var(--fsu))', paddingInline: 'calc(8 * var(--fsu))' }}
+    >
       <p
         className="tracking-[0.32em] text-[var(--muted)]"
-        style={{ fontSize: 'calc(2.8vw * var(--font-scale, 1))' }}
+        style={{ fontSize: 'calc(2.8 * var(--fsu) * var(--font-scale, 1))' }}
       >
         安静时段
       </p>
 
-      <p className="font-medium" style={{ fontSize: 'calc(6vw * var(--font-scale, 1))' }}>
+      <p className="font-medium" style={{ fontSize: 'calc(6 * var(--fsu) * var(--font-scale, 1))' }}>
         {quiet.sleeping} 人在睡
       </p>
 
       {quiet.queuedUrgent > 0 ? (
         <p
           className="text-[var(--warn)]"
-          style={{ fontSize: 'calc(2.8vw * var(--font-scale, 1))' }}
+          style={{ fontSize: 'calc(2.8 * var(--fsu) * var(--font-scale, 1))' }}
         >
           {quiet.queuedUrgent} 条紧急留言排队中
         </p>
@@ -104,7 +107,7 @@ function QuietView({ quiet }: { quiet: NonNullable<ReturnType<typeof getQuietSta
       {quiet.wakeMessage ? (
         <p
           className="max-w-[80%] text-[var(--text)]"
-          style={{ fontSize: 'calc(4.4vw * var(--font-scale, 1))' }}
+          style={{ fontSize: 'calc(4.4 * var(--fsu) * var(--font-scale, 1))' }}
         >
           {quiet.wakeMessage.payload.text.slice(0, 30)}
         </p>
