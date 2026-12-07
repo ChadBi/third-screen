@@ -1,0 +1,23 @@
+/** 与 docs/TESTING.md 第 3 节的 20 条 prompt 一一对应。 */
+export const PROMPTS = [
+  { id: 1, prompt: '现在几点？', expect: 'clock' },
+  { id: 2, prompt: '距离考研还有多少天，深色大字', expect: 'countdown + dark' },
+  { id: 3, prompt: '今天谁在宿舍？', expect: 'presence' },
+  { id: 4, prompt: '帮我想一句今晚别熬夜的话', expect: 'note' },
+  { id: 5, prompt: '把本周值日表放上去', expect: 'list' },
+  { id: 6, prompt: '放一张我们的合照', expect: 'image 占位' },
+  { id: 7, prompt: '今天天气怎么样', expect: 'metric' },
+  { id: 8, prompt: '晚饭吃什么，投个票', expect: 'vote' },
+  { id: 9, prompt: '我回来了', expect: '状态事件' },
+  { id: 10, prompt: '做个生日倒计时，粉色，圆润一点', expect: 'countdown + warm' },
+  { id: 11, prompt: '明天早八，提醒我', expect: 'note + countdown' },
+  { id: 12, prompt: '考试周模式，东西少一点', expect: 'density=low' },
+  { id: 13, prompt: '深夜了，别太亮', expect: '静默 / 暗色' },
+  { id: 14, prompt: '每天换一句鼓励我的话', expect: 'note 句库轮换' },
+  { id: 15, prompt: '做个毕业倒计时', expect: 'countdown' },
+  { id: 16, prompt: '显示我的快递到哪了', expect: '拒绝并说明无数据源' },
+  { id: 17, prompt: '做个 25 分钟专注计时', expect: 'countdown' },
+  { id: 18, prompt: '宿舍门牌：301，4 个人', expect: 'presence + clock' },
+  { id: 19, prompt: '把留言放大一点', expect: '走编辑链路' },
+  { id: 20, prompt: '换个配色，暖一点', expect: '只改主题令牌' },
+]

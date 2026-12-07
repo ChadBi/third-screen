@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { MessageEvent, PresenceEvent, RuleSet } from '../../src/core/model'
-import { MAX_EVENTS, reduceRoom } from '../../src/core/room'
+import { MAX_EVENTS, createPresetMode, reduceRoom } from '../../src/core/room'
 import type { RoomSnapshot } from '../../src/core/room'
 import { createSeedSpace, createSeedSpec } from '../../src/data/seed'
 
 function seedSnapshot(): RoomSnapshot {
   const space = createSeedSpace(1_700_000_000_000)
-  return { space, spec: createSeedSpec(space), events: [] }
+  const spec = createSeedSpec(space)
+  return { space, spec, mode: createPresetMode(spec), events: [] }
 }
 
 function message(id: string, text: string): MessageEvent {
