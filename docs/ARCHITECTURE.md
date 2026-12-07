@@ -46,9 +46,10 @@
 │   │   ├── p2p.ts
 │   │   └── cloud.ts
 │   ├── ai/                  # 意图解析、prompt 组织、修复与回退
+│   ├── data/                # seed 与本地快照
 │   ├── stores/              # Zustand
-│   ├── styles/              # 令牌与全局样式
-│   └── pages/               # 控制端 / 显示端 / 加入空间
+│   ├── pages/               # 控制端 / 显示端
+│   └── styles/              # 令牌与全局样式
 ├── worker/
 │   ├── index.ts             # API 路由、静态资源
 │   ├── room.ts              # Durable Object：房间状态与广播
