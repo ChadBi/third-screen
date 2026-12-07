@@ -154,7 +154,8 @@ export interface Transport {
 
 **协商顺序**：Local → P2P → Cloud。心跳 5 秒，连续 3 次失败降级；屏端任何情况下保留最后一帧。
 
-> v0.2 实际策略：有云端会话（扫码或配对码加入）时使用 `CloudTransport`，否则使用 `LocalTransport`。自动协商与心跳降级在 v0.6 补齐。
+> v0.2 实际策略：有云端会话（扫码或配对码加入）时使用 `CloudTransport`，否则使用 `LocalTransport`。
+> v0.6 已补心跳（`ping` / `pong`）与 `degraded` 状态；完整 P2P 信令与 DataChannel 延后（D031），因此当前协商实际为 Local → Cloud。
 
 ---
 
@@ -281,11 +282,12 @@ VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm deploy:web
 
 降级策略：
 
-1. 能力探测：`navigator.wakeLock`、`ResizeObserver`、`Battery API`、网络类型。
+1. 能力探测：`navigator.wakeLock`、`ResizeObserver`、`Battery API`、网络类型，结果进入 `deviceStore`。
 2. 无 Wake Lock → 提示用 Fully Kiosk Browser（全屏 + 常亮 + 开机自启）。
-3. 低配模式：关闭动效、降低刷新频率、静态化 ticker。
-4. 离线：Service Worker 缓存应用壳；IndexedDB 保存最后一帧 Schema。
+3. 低配模式：内存 ≤ 2GB、CPU ≤ 4 核、慢网（2g/3g）、省流量、低电量（≤ 20% 且未充电）任一命中即开启；关闭动效、停 ticker 轮播、时钟降频到 60 秒。屏端可手动覆盖为强制 / 关闭。
+4. 离线：Service Worker（`public/sw.js`，仅生产注册）缓存应用壳；最后一帧由 localStorage 快照保留。
 5. 低电量：降低亮度、关闭过渡、暂停非必要轮询。
+6. 心跳：WebSocket 每 5 秒发应用层 `ping`，连续 3 次无 `pong` 标记 `degraded`，连续 6 次主动断开重连。
 
 ---
 

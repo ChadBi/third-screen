@@ -15,7 +15,7 @@
 | v0.3 | 多人共治 | `feature/v0.3-governance` | 已完成 |
 | v0.4 | AI 造屏 | `feature/v0.4-ai-screen` | 已完成 |
 | v0.5 | 首次体验与模板 | `feature/v0.5-first-run` | 已完成 |
-| v0.6 | 旧设备与局域网 | `feature/v0.6-device-lan` | 未开始 |
+| v0.6 | 旧设备与局域网 | `feature/v0.6-device-lan` | 已完成（P2P 搁置，见 D031） |
 | v0.7 | 稳定与发布 | `feature/v0.7-release` | 未开始 |
 | v1.0 | 封版交付 | `release/v1.0` | 未开始 |
 
@@ -179,20 +179,20 @@ AI 造屏、语音、投票（投票在 v0.5 补）。
 
 ### 清单
 
-- [ ] 能力探测：Wake Lock / 分辨率 / 网络 / 电量
-- [ ] 低配模式：关动效、降帧、静态 ticker
-- [ ] Service Worker 离线缓存 + 最后一帧保留
-- [ ] Wake Lock 失败时引导使用 Fully Kiosk Browser
-- [ ] `P2PTransport`：WebRTC DataChannel（配对借云端信令）
-- [ ] 传输协商：Local → P2P → Cloud，心跳降级
-- [ ] 设备矩阵测试记录（Android 8 / 10 / 14 / iOS / 桌面）
+- [x] 能力探测：Wake Lock / 分辨率 / 网络 / 电量
+- [x] 低配模式：关动效、降帧、静态 ticker
+- [x] Service Worker 离线缓存 + 最后一帧保留
+- [x] Wake Lock 失败时引导使用 Fully Kiosk Browser
+- [ ] `P2PTransport`：WebRTC DataChannel（配对借云端信令）— 已搁置（D031）
+- [x] 传输协商：Local → Cloud，心跳 5 秒、连续 3 次失败降级（P2P 段未接）
+- [ ] 设备矩阵测试记录（Android 8 / 10 / 14 / iOS / 桌面）— 自动覆盖桌面 Chromium，实体机并入 v0.7
 
 ### 验收
 
-- [ ] Android 8 旧机连续 2 小时不熄屏、不崩溃
-- [ ] 断网后保留最后一帧，恢复后增量补齐且无重复
-- [ ] 同 WiFi 下 P2P 延迟不高于云端
-- [ ] 低配模式下 ≥ 20 fps
+- [ ] Android 8 旧机连续 2 小时不熄屏、不崩溃（实体机待测，并入 v0.7 设备矩阵）
+- [x] 断网后保留最后一帧，恢复后增量补齐且无重复（E2E `device.spec.ts` + `cloud.spec.ts`）
+- [ ] 同 WiFi 下 P2P 延迟不高于云端（P2P 搁置，见 D031）
+- [ ] 低配模式下 ≥ 20 fps（实体机待测，并入 v0.7 性能报告）
 
 ### 本版本不做
 
