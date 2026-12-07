@@ -4,6 +4,24 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
+### Added
+- 设备能力探测：Wake Lock、BroadcastChannel、Service Worker、WebRTC、内存、CPU、网络类型、电量与分辨率。
+- 低配模式：内存 / CPU / 慢网 / 省流量 / 低电量自动判定，也可在屏端手动强制或关闭；关闭动效、停 ticker 轮播、时钟降频。
+- 屏端设置面板：显示本机能力、低配三档、常亮状态；小圆点按钮进入，不干扰主画面。
+- Wake Lock：可见时保持常亮，切回前台自动续；不支持或被拒绝时提示使用 Fully Kiosk Browser。
+- Service Worker 离线缓存：生产环境缓存应用壳，断网仍可打开；最后一帧继续由本地快照保留。
+- 云端心跳：WebSocket 每 5 秒 ping，连续 3 次无 pong 进入 `degraded`，连续 6 次主动重连。
+- 新增 7 条设备单测与 2 条 E2E（屏端设置 / 断网保留最后一帧）。
+
+### Changed
+- 屏端断线提示区分「连接不稳定」与「已断开」。
+- `package.json`、Worker `/health`、E2E 版本断言同步到 `0.6.0`。
+
+### Deferred
+- 完整 WebRTC P2P DataChannel 与「同 WiFi 零云端」链路延后（D031）；当前传输仍为有云端会话走 Cloud、否则走 Local。
+
 ## [0.5.0] - 2026-12-07
 
 ### Added

@@ -14,7 +14,7 @@ import { Room } from './room'
 
 export { Registry, Room }
 
-const VERSION = '0.5.0'
+const VERSION = '0.6.0'
 const SPACE_ID_PATTERN = /^[a-z0-9]{8,32}$/
 const ROOM_ROUTE = /^\/api\/rooms\/([a-z0-9]{8,32})\/(ws|snapshot|code)$/
 

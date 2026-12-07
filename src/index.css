@@ -19,6 +19,18 @@ body,
   --fsu: min(1vw, 0.9vh);
 }
 
+/*
+ * 低配模式：关掉所有动效与过渡，减少旧机的合成层与重绘。
+ * 背景色与布局保持不变，避免"省电就变丑"。
+ */
+.display-root[data-low-power='true'] *,
+.display-root[data-low-power='true'] *::before,
+.display-root[data-low-power='true'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
 body {
   margin: 0;
   background: var(--bg);
