@@ -11,7 +11,7 @@ test('云端双端同步、断线补发与错误令牌拒绝', async ({ context,
   expect(health.ok()).toBeTruthy()
 
   const healthBody = (await health.json()) as { version: string; time: string }
-  expect(healthBody.version).toBe('0.2.0')
+  expect(healthBody.version).toBe('0.3.0')
   expect(Number.isNaN(Date.parse(healthBody.time))).toBe(false)
 
   const created = await request.post('/api/spaces', { data: { name: '云端测试空间' } })
