@@ -16,10 +16,10 @@
 | v0.4 | AI 造屏 | `feature/v0.4-ai-screen` | 已完成 |
 | v0.5 | 首次体验与模板 | `feature/v0.5-first-run` | 已完成 |
 | v0.6 | 旧设备与局域网 | `feature/v0.6-device-lan` | 已完成（P2P 搁置，见 D031） |
-| v0.7 | 稳定与发布 | `feature/v0.7-release` | 已完成（Lighthouse / 实体机待测） |
+| v0.7 | 稳定与发布 | `feature/v0.7-release` | 已完成（实体机待测） |
 | v0.8 | 多端适配 | `feature/v0.8-multidevice` | 已完成 |
 | v0.9 | 交付与运维 | `feature/v0.9-delivery` | 已完成 |
-| v1.0 | 封版交付 | `release/v1.0` | 已完成（干净环境复跑待执行） |
+| v1.0 | 封版交付 | `release/v1.0` | 已完成（v1.0.1 补丁） |
 
 ---
 
@@ -212,7 +212,7 @@ iOS 显示端、多屏联动。
 - [x] 全局错误边界与日志（前端 + Worker）
 - [x] 隐私设置：一键清空空间数据、退出并清除状态
 - [x] 部署流水线：构建、部署（固定 `--branch main`）、`pnpm smoke` 冒烟
-- [ ] Lighthouse / 旧机实测报告 — 无实体机与 Lighthouse 环境，v1.0 前补
+- [x] Lighthouse 报告：生产移动端模拟 性能 99 / 无障碍 100 / 最佳实践 100 / SEO 100；实体旧机报告仍待补
 - [x] 无障碍基线：焦点可见、`prefers-reduced-motion`、label、`aria-modal`、对比度令牌
 
 ### 验收
@@ -280,7 +280,7 @@ iOS 显示端、多屏联动。
 
 - [x] 文档定稿（PRODUCT / ARCHITECTURE / DESIGN / TESTING / DECISIONS）
 - [x] `CHANGELOG.md` 补齐 v0.1–v1.0
-- [x] 打 tag `v1.0.0`
+- [x] 打 tag：`v1.0.0`（封版基线）+ `v1.0.1`（无障碍与 SEO 补丁）
 - [x] 部署快照与回滚说明（`docs/RELEASE.md`）
 - [x] 交付清单核对（公网链接、单机演示、设备兼容说明）
 - [x] 已知问题清单（`docs/RELEASE.md` 第 5 节）

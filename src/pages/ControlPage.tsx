@@ -107,7 +107,7 @@ export function ControlPage() {
   }
 
   return (
-    <div className="mx-auto min-h-[100dvh] w-full max-w-md px-5 pb-8 pt-6 md:max-w-5xl">
+    <main className="mx-auto min-h-[100dvh] w-full max-w-md px-5 pb-8 pt-6 md:max-w-5xl">
       <header className="flex items-start justify-between gap-4">
         <div>
           <p className="text-[11px] tracking-[0.28em] text-[var(--muted)]">CONTROL</p>
@@ -460,6 +460,6 @@ export function ControlPage() {
         </span>
         <span>v{__APP_VERSION__} · {cloud ? '云端' : '单机'}</span>
       </footer>
-    </div>
+    </main>
   )
 }
