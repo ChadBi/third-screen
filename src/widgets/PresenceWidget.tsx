@@ -1,4 +1,4 @@
-import type { Presence, Space } from '../core/model'
+import type { Presence, Space, WidgetPropValue } from '../core/model'
 
 const presenceLabel: Record<Presence, string> = {
   here: '在',
@@ -25,30 +25,64 @@ function describe(member: Space['members'][number]): string {
   return presenceLabel[member.presence]
 }
 
-export function PresenceWidget({ space }: { space: Space }) {
+interface PresenceWidgetProps {
+  space: Space
+  props: Record<string, WidgetPropValue>
+}
+
+export function PresenceWidget({ space, props }: PresenceWidgetProps) {
   const hereCount = space.members.filter((member) => member.presence === 'here').length
 
+  if (props.show === 'count') {
+    return (
+      <div className="flex h-full flex-col justify-center">
+        <p
+          className="text-[var(--muted)]"
+          style={{ fontSize: 'calc(2.6 * var(--fsu) * var(--font-scale, 1))' }}
+        >
+          现在
+        </p>
+        <div className="mt-[0.8vw] flex items-baseline gap-[1vw]">
+          <span
+            className="font-light tracking-[-0.03em]"
+            style={{ fontSize: 'calc(8 * var(--fsu) * var(--font-scale, 1))', lineHeight: 1 }}
+          >
+            {hereCount}
+          </span>
+          <span
+            className="text-[var(--muted)]"
+            style={{ fontSize: 'calc(3 * var(--fsu) * var(--font-scale, 1))' }}
+          >
+            / {space.members.length} 人在
+          </span>
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="flex h-full flex-col justify-center">
+    <div className="flex h-full min-h-0 flex-col justify-center">
       <p
         className="text-[var(--muted)]"
-        style={{ fontSize: 'calc(2.8vw * var(--font-scale, 1))' }}
+        style={{ fontSize: 'calc(2.8 * var(--fsu) * var(--font-scale, 1))' }}
       >
         现在 {hereCount}/{space.members.length} 人在
       </p>
 
-      <ul className="mt-[3vw] grid grid-cols-2 gap-x-[3vw] gap-y-[2.6vw]">
+      <ul className="mt-[2vw] grid grid-cols-2 gap-x-[3vw] gap-y-[2vw]">
         {space.members.map((member) => (
-          <li key={member.id} className="flex items-center gap-[1.6vw]">
+          <li key={member.id} className="flex items-center gap-[1.4vw]">
             <span
-              className="inline-block size-[1.6vw] min-h-2 min-w-2 rounded-full"
+              className="inline-block size-[1.6vw] min-h-2 min-w-2 shrink-0 rounded-full"
               style={{ background: presenceColor[member.presence] }}
               aria-hidden="true"
             />
-            <span style={{ fontSize: 'calc(4.2vw * var(--font-scale, 1))' }}>{member.name}</span>
+            <span style={{ fontSize: 'calc(4.2 * var(--fsu) * var(--font-scale, 1))' }}>
+              {member.name}
+            </span>
             <span
               className="text-[var(--muted)]"
-              style={{ fontSize: 'calc(2.4vw * var(--font-scale, 1))' }}
+              style={{ fontSize: 'calc(2.4 * var(--fsu) * var(--font-scale, 1))' }}
             >
               {describe(member)}
             </span>

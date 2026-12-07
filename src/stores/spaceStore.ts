@@ -9,10 +9,15 @@ import type {
   Space,
   SpaceEvent,
   Visibility,
+  VoteEvent,
+  Widget,
 } from '../core/model'
 import { MAX_EVENTS, createPresetMode, normalizeMode, reduceRoom } from '../core/room'
 import type { RoomSnapshot } from '../core/room'
 import { safeValidateScreenSpec, safeValidateSpaceEvent } from '../core/schema'
+import { TEMPLATES, buildTemplateSpec, templateForSpaceType } from '../core/templates'
+import type { TemplateId } from '../core/templates'
+import { buildTodaySpec } from '../core/today'
 import {
   createSeedEvents,
   createSeedSpace,
@@ -71,6 +76,7 @@ interface SpaceStore {
   aiError: string | null
   aiNotice: string | null
   aiCandidate: AiCandidate | null
+  todayNotice: string | null
   init: () => void
   sendNote: (text: string, options?: NoteOptions) => void
   setPresence: (memberId: string, presence: Presence, eta?: number) => void
@@ -79,6 +85,11 @@ interface SpaceStore {
   compilePrompt: (prompt: string) => Promise<void>
   applyAiCandidate: () => void
   undoMode: () => void
+  applyTemplate: (id: TemplateId) => void
+  cycleTheme: () => void
+  cycleMainWidget: () => void
+  cycleSentence: () => void
+  sendVote: (pollId: string, choice: string) => void
   createCloudSpace: (name: string) => Promise<void>
   joinCloudSpace: (code: string) => Promise<void>
   refreshPairingCode: () => Promise<void>
@@ -156,6 +167,93 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '操作失败，请稍后重试'
 }
 
+/** 三快捷微调里的"换一句话"使用本地句库，离线也能用。 */
+const SENTENCE_BANK: Record<TemplateId, string[]> = {
+  dorm: ['今晚谁最后一个走？记得关窗', '今天也要好好吃饭', '有事就说，别憋着'],
+  home: ['出门记得带钥匙', '回来先喝口水', '灯为你留着'],
+  desk: ['先做最重要的一件事', '把手机放远一点', '一次只做一件事'],
+}
+
+function templateIdOf(space: Space): TemplateId {
+  return templateForSpaceType(space.type).id
+}
+
+function nextTargetDate(days = 30): string {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+type StoreSet = (partial: Partial<SpaceStore>) => void
+
+/** 模板、配色、组件、句子四类微调都收敛到这里，保证同步与历史行为一致。 */
+function commitMode(
+  get: () => SpaceStore,
+  set: StoreSet,
+  spec: ScreenSpec,
+  title: string,
+  notice: string,
+): void {
+  const { space, spec: currentSpec, mode, events } = get()
+  if (!space) return
+
+  const event: ModeEvent = {
+    id: createId(),
+    type: 'mode',
+    authorId: ME_ID,
+    createdAt: Date.now(),
+    priority: 'normal',
+    visibility: 'space',
+    payload: { spec, title: title.slice(0, 24), source: 'manual' },
+  }
+
+  transport?.send(event)
+
+  const baseSpec = currentSpec ?? spec
+  const next = reduceRoom(
+    { space, spec: baseSpec, mode: mode ?? createPresetMode(baseSpec), events },
+    event,
+  )
+  set({
+    space: next.space,
+    spec: next.spec,
+    mode: next.mode,
+    events: next.events,
+    aiCandidate: null,
+    todayNotice: notice,
+  })
+  persist(next)
+}
+
+const MAIN_VARIANTS = ['presence', 'countdown', 'note', 'list', 'metric'] as const
+type MainVariant = (typeof MAIN_VARIANTS)[number]
+
+function mainWidgetFor(type: MainVariant): Widget {
+  const base = {
+    id: `w-main-${type}`,
+    slot: 'main' as const,
+    visibility: 'space' as const,
+  }
+
+  if (type === 'presence') return { ...base, type, props: { show: 'list' } }
+  if (type === 'countdown') {
+    return { ...base, type, props: { label: '下一个节点', target: nextTargetDate(30) } }
+  }
+  if (type === 'note') {
+    return { ...base, type, props: { text: '换一句想在屏上看到的话' } }
+  }
+  if (type === 'list') {
+    return {
+      ...base,
+      type,
+      props: { title: '今天', items: '第一件事\n第二件事\n第三件事' },
+    }
+  }
+  return { ...base, type, props: { label: '今天完成', value: '0', unit: '件' } }
+}
+
 export const useSpaceStore = create<SpaceStore>((set, get) => ({
   space: null,
   spec: null,
@@ -173,6 +271,7 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
   aiError: null,
   aiNotice: null,
   aiCandidate: null,
+  todayNotice: null,
 
   init: () => {
     if (get().ready) return
@@ -185,8 +284,10 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
       : createSeedSpace(now)
 
     const space = cached?.space ?? baseSpace
-    const spec = cached?.spec ?? createSeedSpec(space)
-    const mode = cached?.mode ?? createPresetMode(spec)
+    // 本地缓存可能来自旧版本；校验失败就回退到"今天"，保证首屏永远有内容。
+    const cachedSpec = cached?.spec && safeValidateScreenSpec(cached.spec).ok ? cached.spec : null
+    const spec = cachedSpec ?? buildTodaySpec(space, now).spec
+    const mode = cachedSpec ? (cached?.mode ?? createPresetMode(spec)) : createPresetMode(spec)
     const events = cached?.events ?? (session ? [] : createSeedEvents(now))
     const privateEvents = loadPrivateEvents(space.id)
 
@@ -483,6 +584,108 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
       aiCandidate: null,
       aiNotice: '已撤销到上一版',
     })
+    persist(next)
+  },
+
+  applyTemplate: (id) => {
+    const { space } = get()
+    if (!space) return
+
+    const template = TEMPLATES.find((item) => item.id === id) ?? TEMPLATES[0]
+    commitMode(get, set, buildTemplateSpec(id, space), template.name, `已切换到「${template.name}」`)
+  },
+
+  cycleTheme: () => {
+    const { space, spec } = get()
+    if (!space || !spec) return
+
+    const index = TEMPLATES.findIndex((item) => item.theme.mode === spec.theme.mode)
+    const next = TEMPLATES[(index + 1) % TEMPLATES.length]
+    const nextSpec: ScreenSpec = {
+      ...spec,
+      theme: { ...spec.theme, mode: next.theme.mode, accent: next.theme.accent },
+    }
+
+    commitMode(get, set, nextSpec, spec.meta.title, `配色已换成「${next.name}」`)
+  },
+
+  cycleMainWidget: () => {
+    const { space, spec } = get()
+    if (!space || !spec) return
+
+    const primary = spec.slots.main[0]
+    const current = MAIN_VARIANTS.findIndex((item) => item === primary?.type)
+    const nextType = MAIN_VARIANTS[(current + 1) % MAIN_VARIANTS.length]
+
+    const main =
+      nextType === 'presence'
+        ? [mainWidgetFor('presence')]
+        : [
+            mainWidgetFor(nextType),
+            {
+              id: 'w-main-presence-count',
+              type: 'presence' as const,
+              slot: 'main' as const,
+              props: { show: 'count' },
+              visibility: 'space' as const,
+            },
+          ]
+
+    const nextSpec: ScreenSpec = { ...spec, slots: { ...spec.slots, main } }
+    commitMode(get, set, nextSpec, spec.meta.title, `主内容已换成 ${nextType}`)
+  },
+
+  cycleSentence: () => {
+    const { space, spec } = get()
+    if (!space || !spec) return
+
+    const bank = SENTENCE_BANK[templateIdOf(space)]
+    const tickerNote = spec.slots.ticker.find((widget) => widget.type === 'note')
+    const currentText = typeof tickerNote?.props.text === 'string' ? tickerNote.props.text : ''
+    const index = bank.indexOf(currentText)
+    const text = bank[(index + 1) % bank.length]
+
+    const ticker = tickerNote
+      ? spec.slots.ticker.map((widget) =>
+          widget.id === tickerNote.id ? { ...widget, props: { ...widget.props, text } } : widget,
+        )
+      : [
+          ...spec.slots.ticker,
+          {
+            id: 'w-ticker-sentence',
+            type: 'note' as const,
+            slot: 'ticker' as const,
+            props: { text },
+            visibility: 'space' as const,
+          },
+        ]
+
+    const nextSpec: ScreenSpec = { ...spec, slots: { ...spec.slots, ticker } }
+    commitMode(get, set, nextSpec, spec.meta.title, '已换一句')
+  },
+
+  sendVote: (pollId, choice) => {
+    const { space, spec, mode, events } = get()
+    if (!space) return
+
+    const event: VoteEvent = {
+      id: createId(),
+      type: 'vote',
+      authorId: ME_ID,
+      createdAt: Date.now(),
+      priority: 'normal',
+      visibility: 'space',
+      payload: { pollId, choice },
+    }
+
+    transport?.send(event)
+
+    const currentSpec = spec ?? createSeedSpec(space)
+    const next = reduceRoom(
+      { space, spec: currentSpec, mode: mode ?? createPresetMode(currentSpec), events },
+      event,
+    )
+    set({ space: next.space, spec: next.spec, mode: next.mode, events: next.events })
     persist(next)
   },
 

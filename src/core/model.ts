@@ -154,4 +154,19 @@ export interface ModeEvent extends EventBase {
   }
 }
 
-export type SpaceEvent = MessageEvent | PresenceEvent | MemberEvent | RulesEvent | ModeEvent
+/** 投票只追加事件，计数由渲染层从事件实时汇总（与快层同一原则）。 */
+export interface VoteEvent extends EventBase {
+  type: 'vote'
+  payload: {
+    pollId: string
+    choice: string
+  }
+}
+
+export type SpaceEvent =
+  | MessageEvent
+  | PresenceEvent
+  | MemberEvent
+  | RulesEvent
+  | ModeEvent
+  | VoteEvent

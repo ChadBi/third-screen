@@ -21,16 +21,19 @@ export function ClockWidget() {
   }, [])
 
   return (
-    <div className="flex items-baseline gap-[2vw]">
+    <div className="flex flex-wrap items-baseline gap-x-[2vw] gap-y-[0.6vw]">
       <span
         className="font-light tracking-[-0.04em]"
-        style={{ fontSize: 'calc(11vw * var(--font-scale, 1))', lineHeight: 1 }}
+        style={{
+          fontSize: 'calc(11 * var(--fsu) * var(--font-scale, 1))',
+          lineHeight: 1,
+        }}
       >
         {timeFormatter.format(now)}
       </span>
       <span
         className="text-[var(--muted)]"
-        style={{ fontSize: 'calc(2.8vw * var(--font-scale, 1))' }}
+        style={{ fontSize: 'calc(2.8 * var(--fsu) * var(--font-scale, 1))' }}
       >
         {dateFormatter.format(now)}
       </span>
