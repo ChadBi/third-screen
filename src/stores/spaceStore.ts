@@ -1,5 +1,8 @@
 import { create } from 'zustand'
 import type { Presence, ScreenSpec, Space, SpaceEvent } from '../core/model'
+import { MAX_EVENTS, reduceRoom } from '../core/room'
+import type { RoomSnapshot } from '../core/room'
+import { safeValidateScreenSpec, safeValidateSpaceEvent } from '../core/schema'
 import {
   createSeedEvents,
   createSeedSpace,
@@ -7,19 +10,21 @@ import {
   DEFAULT_SPACE_ID,
   ME_ID,
 } from '../data/seed'
+import {
+  clearCloudSession,
+  createSpaceRequest,
+  getApiBaseUrl,
+  issuePairingCodeRequest,
+  joinSpaceRequest,
+  resolveCloudSession,
+  saveCloudSession,
+} from '../transport/api'
+import type { CloudSession, PairingInfo } from '../transport/api'
+import { CloudTransport } from '../transport/cloud'
 import { LocalTransport } from '../transport/local'
-import type { Transport } from '../transport/types'
+import type { Transport, TransportStatus } from '../transport/types'
 
 const SNAPSHOT_VERSION = 1
-const STORAGE_KEY = `third-screen:snapshot:v${SNAPSHOT_VERSION}:${DEFAULT_SPACE_ID}`
-const MAX_EVENTS = 50
-
-interface Snapshot {
-  version: number
-  space: Space
-  spec: ScreenSpec
-  events: SpaceEvent[]
-}
 
 interface SpaceStore {
   space: Space | null
@@ -27,9 +32,18 @@ interface SpaceStore {
   events: SpaceEvent[]
   ready: boolean
   online: boolean
+  status: TransportStatus
+  cloud: CloudSession | null
+  pairing: PairingInfo | null
+  cloudBusy: boolean
+  cloudError: string | null
   init: () => void
   sendNote: (text: string) => void
   setPresence: (memberId: string, presence: Presence) => void
+  createCloudSpace: (name: string) => Promise<void>
+  joinCloudSpace: (code: string) => Promise<void>
+  refreshPairingCode: () => Promise<void>
+  leaveCloud: () => void
 }
 
 let transport: Transport | null = null
@@ -41,79 +55,30 @@ function createId(): string {
   return `e-${Date.now()}-${Math.random().toString(16).slice(2)}`
 }
 
-function loadSnapshot(): Snapshot | null {
+function storageKey(spaceId: string): string {
+  return `third-screen:snapshot:v${SNAPSHOT_VERSION}:${spaceId}`
+}
+
+function loadSnapshot(spaceId: string): RoomSnapshot | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(storageKey(spaceId))
     if (!raw) return null
 
-    const parsed = JSON.parse(raw) as Snapshot
+    const parsed = JSON.parse(raw) as { version?: number } & RoomSnapshot
     if (parsed.version !== SNAPSHOT_VERSION) return null
-    return parsed
+    return { space: parsed.space, spec: parsed.spec, events: parsed.events }
   } catch {
     return null
   }
 }
 
-function persist(state: { space: Space | null; spec: ScreenSpec | null; events: SpaceEvent[] }): void {
-  if (!state.space || !state.spec) return
-
-  const snapshot: Snapshot = {
-    version: SNAPSHOT_VERSION,
-    space: state.space,
-    spec: state.spec,
-    events: state.events,
-  }
-
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot))
+function persist(snapshot: RoomSnapshot): void {
+  const payload = { version: SNAPSHOT_VERSION, ...snapshot }
+  localStorage.setItem(storageKey(snapshot.space.id), JSON.stringify(payload))
 }
 
-function applyEvent(space: Space, event: SpaceEvent): Space {
-  if (event.type !== 'presence') return space
-
-  return {
-    ...space,
-    members: space.members.map((member) =>
-      member.id === event.payload.memberId
-        ? { ...member, presence: event.payload.presence, eta: event.payload.eta }
-        : member,
-    ),
-  }
-}
-
-/** 最新留言上屏：写到 ticker 槽，最多 24 字，避免撑破布局。 */
-function applyMessageToSpec(spec: ScreenSpec, text: string): ScreenSpec {
-  const ticker = spec.slots.ticker
-  const index = ticker.findIndex((widget) => widget.type === 'note')
-  const nextText = text.slice(0, 24)
-
-  if (index === -1) {
-    return {
-      ...spec,
-      slots: {
-        ...spec.slots,
-        ticker: [
-          ...ticker,
-          {
-            id: `w-live-${Date.now()}`,
-            type: 'note',
-            slot: 'ticker',
-            props: { text: nextText },
-            visibility: 'space',
-          },
-        ],
-      },
-    }
-  }
-
-  return {
-    ...spec,
-    slots: {
-      ...spec.slots,
-      ticker: ticker.map((widget, current) =>
-        current === index ? { ...widget, props: { ...widget.props, text: nextText } } : widget,
-      ),
-    },
-  }
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : '操作失败，请稍后重试'
 }
 
 export const useSpaceStore = create<SpaceStore>((set, get) => ({
@@ -122,46 +87,83 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
   events: [],
   ready: false,
   online: false,
+  status: 'offline',
+  cloud: null,
+  pairing: null,
+  cloudBusy: false,
+  cloudError: null,
 
   init: () => {
     if (get().ready) return
 
-    const snapshot = loadSnapshot()
     const now = Date.now()
-    const space = snapshot?.space ?? createSeedSpace(now)
-    const spec = snapshot?.spec ?? createSeedSpec(space)
-    const events = snapshot?.events ?? createSeedEvents(now)
+    const session = resolveCloudSession()
+    const cached = loadSnapshot(session?.spaceId ?? DEFAULT_SPACE_ID)
+    const baseSpace = session
+      ? { ...createSeedSpace(now), id: session.spaceId, name: '共享空间' }
+      : createSeedSpace(now)
 
-    set({ space, spec, events, ready: true })
+    const space = cached?.space ?? baseSpace
+    const spec = cached?.spec ?? createSeedSpec(space)
+    const events = cached?.events ?? (session ? [] : createSeedEvents(now))
+
+    set({ space, spec, events, ready: true, cloud: session })
     persist({ space, spec, events })
 
     if (transport) return
 
-    transport = new LocalTransport()
+    transport = session
+      ? new CloudTransport({ token: session.token, baseUrl: getApiBaseUrl() })
+      : new LocalTransport()
+
+    transport.subscribeStatus((status) => {
+      set({ status, online: status === 'online' })
+    })
+
+    transport.subscribeSnapshot((incoming) => {
+      if (session && incoming.space.id !== session.spaceId) return
+
+      const validation = safeValidateScreenSpec(incoming.spec)
+      if (!validation.ok) return
+
+      const next: RoomSnapshot = {
+        space: incoming.space,
+        spec: validation.spec,
+        events: incoming.events.filter((event) => safeValidateSpaceEvent(event)).slice(0, MAX_EVENTS),
+      }
+
+      set({ space: next.space, spec: next.spec, events: next.events })
+      persist(next)
+    })
+
     transport.subscribe((event) => {
+      if (!safeValidateSpaceEvent(event)) return
+
       set((state) => {
         if (!state.space || !state.spec) return state
 
-        const nextSpace = applyEvent(state.space, event)
-        const nextSpec =
-          event.type === 'message' ? applyMessageToSpec(state.spec, event.payload.text) : state.spec
-        const nextEvents = [event, ...state.events].slice(0, MAX_EVENTS)
-        persist({ space: nextSpace, spec: nextSpec, events: nextEvents })
+        const current: RoomSnapshot = {
+          space: state.space,
+          spec: state.spec,
+          events: state.events,
+        }
+        const next = reduceRoom(current, event)
+        if (next === current) return state
 
-        return { space: nextSpace, spec: nextSpec, events: nextEvents }
+        persist(next)
+        return { space: next.space, spec: next.spec, events: next.events }
       })
     })
 
-    void transport.connect(space.id).then(() => {
-      set({ online: transport?.status() === 'online' })
-    })
+    void transport.connect(space.id)
   },
 
   sendNote: (text) => {
     const trimmed = text.trim()
-    const { space, spec, events } = get()
+    const { space, events } = get()
     if (!trimmed || !space) return
 
+    const spec = get().spec ?? createSeedSpec(space)
     const event: SpaceEvent = {
       id: createId(),
       type: 'message',
@@ -173,16 +175,18 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
     }
 
     transport?.send(event)
-    const nextEvents = [event, ...events].slice(0, MAX_EVENTS)
-    const nextSpec = applyMessageToSpec(spec ?? createSeedSpec(space), trimmed)
-    set({ spec: nextSpec, events: nextEvents })
-    persist({ space, spec: nextSpec, events: nextEvents })
+
+    const current: RoomSnapshot = { space, spec, events }
+    const next = reduceRoom(current, event)
+    set({ spec: next.spec, events: next.events })
+    persist(next)
   },
 
   setPresence: (memberId, presence) => {
-    const { space, spec, events } = get()
+    const { space, events } = get()
     if (!space) return
 
+    const spec = get().spec ?? createSeedSpec(space)
     const event: SpaceEvent = {
       id: createId(),
       type: 'presence',
@@ -194,8 +198,58 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
     }
 
     transport?.send(event)
-    const nextSpace = applyEvent(space, event)
-    set({ space: nextSpace })
-    persist({ space: nextSpace, spec, events })
+
+    const current: RoomSnapshot = { space, spec, events }
+    const next = reduceRoom(current, event)
+    set({ space: next.space, spec: next.spec, events: next.events })
+    persist(next)
+  },
+
+  createCloudSpace: async (name) => {
+    set({ cloudBusy: true, cloudError: null })
+    try {
+      const session = await createSpaceRequest(name)
+      saveCloudSession(session)
+      window.location.assign('/')
+    } catch (error) {
+      set({ cloudError: errorMessage(error), cloudBusy: false })
+    }
+  },
+
+  joinCloudSpace: async (code) => {
+    const trimmed = code.trim()
+    if (!/^\d{6}$/.test(trimmed)) {
+      set({ cloudError: '请输入 6 位配对码' })
+      return
+    }
+
+    set({ cloudBusy: true, cloudError: null })
+    try {
+      const session = await joinSpaceRequest(trimmed)
+      saveCloudSession(session)
+      window.location.assign('/')
+    } catch (error) {
+      set({ cloudError: errorMessage(error), cloudBusy: false })
+    }
+  },
+
+  refreshPairingCode: async () => {
+    const { cloud } = get()
+    if (!cloud) return
+
+    set({ cloudBusy: true, cloudError: null })
+    try {
+      const pairing = await issuePairingCodeRequest(cloud)
+      set({ pairing })
+    } catch (error) {
+      set({ cloudError: errorMessage(error) })
+    } finally {
+      set({ cloudBusy: false })
+    }
+  },
+
+  leaveCloud: () => {
+    clearCloudSession()
+    window.location.assign('/')
   },
 }))

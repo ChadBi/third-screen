@@ -1,7 +1,10 @@
 import type { SpaceEvent } from '../core/model'
-import type { Transport, TransportStatus } from './types'
+import type { RoomSnapshot } from '../core/room'
+import type { Transport, TransportStatus, Unsubscribe } from './types'
 
 type Handler = (event: SpaceEvent) => void
+type SnapshotHandler = (snapshot: RoomSnapshot) => void
+type StatusHandler = (status: TransportStatus) => void
 
 function busKey(spaceId: string): string {
   return `third-screen:bus:${spaceId}`
@@ -14,13 +17,15 @@ function busKey(spaceId: string): string {
 export class LocalTransport implements Transport {
   private channel: BroadcastChannel | null = null
   private handlers = new Set<Handler>()
+  private snapshotHandlers = new Set<SnapshotHandler>()
+  private statusHandlers = new Set<StatusHandler>()
   private spaceId = ''
   private currentStatus: TransportStatus = 'offline'
   private storageHandler: ((event: StorageEvent) => void) | null = null
 
   async connect(spaceId: string): Promise<void> {
     this.spaceId = spaceId
-    this.currentStatus = 'connecting'
+    this.setStatus('connecting')
 
     if (typeof BroadcastChannel !== 'undefined') {
       this.channel = new BroadcastChannel(`third-screen:${spaceId}`)
@@ -39,13 +44,29 @@ export class LocalTransport implements Transport {
       window.addEventListener('storage', this.storageHandler)
     }
 
-    this.currentStatus = 'online'
+    this.setStatus('online')
   }
 
-  subscribe(handler: Handler): () => void {
+  subscribe(handler: Handler): Unsubscribe {
     this.handlers.add(handler)
     return () => {
       this.handlers.delete(handler)
+    }
+  }
+
+  /** 单机模式的快照由 store 从 localStorage 读取，这里保持接口一致。 */
+  subscribeSnapshot(handler: SnapshotHandler): Unsubscribe {
+    this.snapshotHandlers.add(handler)
+    return () => {
+      this.snapshotHandlers.delete(handler)
+    }
+  }
+
+  subscribeStatus(handler: StatusHandler): Unsubscribe {
+    this.statusHandlers.add(handler)
+    handler(this.currentStatus)
+    return () => {
+      this.statusHandlers.delete(handler)
     }
   }
 
@@ -72,7 +93,15 @@ export class LocalTransport implements Transport {
     }
 
     this.handlers.clear()
-    this.currentStatus = 'offline'
+    this.snapshotHandlers.clear()
+    this.statusHandlers.clear()
+    this.setStatus('offline')
+  }
+
+  private setStatus(next: TransportStatus): void {
+    if (this.currentStatus === next) return
+    this.currentStatus = next
+    for (const handler of this.statusHandlers) handler(next)
   }
 
   private emit(event: SpaceEvent): void {
