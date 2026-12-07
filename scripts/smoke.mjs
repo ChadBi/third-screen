@@ -70,6 +70,14 @@ await check('PWA Manifest', async () => {
   pass('PWA Manifest')
 })
 
+await check('robots.txt', async () => {
+  const response = await fetch(`${web}/robots.txt`)
+  if (!response.ok) return fail('robots.txt', `HTTP ${response.status}`)
+  const text = await response.text()
+  if (!text.includes('User-agent:')) return fail('robots.txt', '不是合法的 robots 文件')
+  pass('robots.txt')
+})
+
 if (failed > 0) {
   console.error(`\n${failed} 项失败`)
   process.exit(1)

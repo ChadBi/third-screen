@@ -123,7 +123,9 @@
 | 降级 | 连续 3 次心跳失败 | 5 秒内进入降级态 |
 | AI | 20 条 prompt × 3 轮 | 通过率与可接受率达标 |
 
-> v0.7 实测：应用壳 gzip 125.17 KB（预算 ≤ 200 KB）；单测 72 条、E2E 14 条全绿；生产 `pnpm smoke` 四项通过（`/health` 0.7.0 / 控制端 / 屏端 / Service Worker）。帧率与首屏 Lighthouse 需实体机与 Lighthouse 环境，v1.0 前补测，未测前不宣称达标。
+> v0.7 实测：应用壳 gzip 125.47 KB（预算 ≤ 200 KB）；单测 72 条、E2E 20 条全绿；生产 `pnpm smoke` 6 项通过（`/health` 1.0.1 / 控制端 / 屏端 / Service Worker / Manifest / robots.txt）。
+>
+> v1.0.1 生产 Lighthouse（移动端模拟）：性能 99 / 无障碍 100 / 最佳实践 100 / SEO 100；FCP 1.1s、LCP 1.1s、TBT 90ms、CLS 0。实体旧机长稳仍未实测，未测前不宣称设备矩阵全部通过。
 
 ---
 
