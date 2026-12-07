@@ -4,7 +4,7 @@
 
 用闲置的旧手机/旧平板，做成一块多人共用的空间屏：今天当门牌，明天当倒计时，后天当照片墙。核心不是"看板"，而是 **一句话造屏** 与 **多成员共治**。
 
-**当前状态**：设计阶段（v0.1 未开始）。
+**当前状态**：v1.0 封版交付（v0.1–v0.9：骨架、云端、共治、AI、模板、旧设备、稳定发布、多端适配、交付运维）。
 
 ---
 
@@ -17,6 +17,8 @@
 | [docs/DESIGN.md](docs/DESIGN.md) | 视觉系统、四槽布局、组件与无障碍规范 |
 | [docs/TESTING.md](docs/TESTING.md) | 测试分层、设备矩阵、20 条 prompt 回归集 |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | 关键决策与理由 |
+| [docs/CHANGELOG.md](docs/CHANGELOG.md) | 版本变更记录 |
+| [docs/RELEASE.md](docs/RELEASE.md) | v1.0 交付快照、部署、回滚与已知问题 |
 | [TODO.md](TODO.md) | 按版本拆分的执行清单与验收标准 |
 | [AGENTS.md](AGENTS.md) | Git 工作流、代码红线、协作约束 |
 | [第三块屏-项目简报.md](第三块屏-项目简报.md) | 调研过程与背景资料（历史文档） |
@@ -25,15 +27,62 @@
 
 ## 快速开始
 
-项目骨架将在 v0.1 建立，预期命令：
-
 ```bash
 pnpm install
-pnpm dev
-pnpm test
+
+pnpm dev:api      # 终端 1：Worker + Durable Object（http://127.0.0.1:8787）
+pnpm dev          # 终端 2：控制端 http://localhost:5173/
+                  #        屏端   http://localhost:5173/display（另开标签页）
+
+pnpm test         # 单元测试
+pnpm test:e2e     # Playwright；会自动启动 Vite 与 wrangler dev
+pnpm test:prompts # 20 条 prompt 回归；需先启动 pnpm dev:api
+pnpm smoke        # 部署后冒烟：/health 版本、控制端、屏端、Service Worker
 pnpm lint
 pnpm typecheck
+pnpm build
 ```
+
+当前版本 v1.0：功能已冻结。控制端可导出空间数据、查看版本与传输方式；屏端可安装为 PWA、低配运行、断网保留最后一帧。AI 需要 Worker 与云端空间，不启动 Worker 时仍可完整体验单机双标签页模式。交付与回滚见 [docs/RELEASE.md](docs/RELEASE.md)。
+
+### AI 配置
+
+```bash
+# 本地：复制模板并填入真实 Key（.dev.vars 已被 .gitignore 忽略）
+cp .dev.vars.example .dev.vars
+
+# 生产：Key 只进 Worker secret，不要写进仓库
+pnpm exec wrangler secret put AI_API_KEY
+```
+
+`AI_BASE_URL` / `AI_MODEL` / `ENVIRONMENT` 在 `wrangler.jsonc` 的 vars 中维护。
+
+线上地址：
+
+- 前端：https://third-screen.pages.dev
+- Worker：https://third-screen.chadbi1978.workers.dev （`/health` 返回版本与时间）
+
+### 部署
+
+```bash
+# 1. 登录（只需一次）
+pnpm exec wrangler login
+
+# 2. 部署 Worker，得到 https://third-screen.<subdomain>.workers.dev
+pnpm deploy:api
+
+# 3. 带上 Worker 地址构建并部署前端到 Pages
+VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm deploy:web
+```
+
+PowerShell 写法：
+
+```powershell
+$env:VITE_API_BASE = "https://third-screen.<subdomain>.workers.dev"
+pnpm deploy:web
+```
+
+部署后检查 `https://third-screen.<subdomain>.workers.dev/health` 返回版本与时间。
 
 ---
 

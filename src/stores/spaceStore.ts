@@ -1,0 +1,811 @@
+import { create } from 'zustand'
+import type {
+  EventPriority,
+  Mode,
+  ModeEvent,
+  Presence,
+  ResetEvent,
+  RuleSet,
+  ScreenSpec,
+  Space,
+  SpaceEvent,
+  Visibility,
+  VoteEvent,
+  Widget,
+} from '../core/model'
+import { MAX_EVENTS, createPresetMode, normalizeMode, reduceRoom } from '../core/room'
+import type { RoomSnapshot } from '../core/room'
+import { safeValidateScreenSpec, safeValidateSpaceEvent } from '../core/schema'
+import { TEMPLATES, buildTemplateSpec, templateForSpaceType } from '../core/templates'
+import type { TemplateId } from '../core/templates'
+import { buildTodaySpec } from '../core/today'
+import {
+  createSeedEvents,
+  createSeedSpace,
+  createSeedSpec,
+  DEFAULT_SPACE_ID,
+  ME_ID,
+} from '../data/seed'
+import {
+  clearCloudSession,
+  compilePromptRequest,
+  createSpaceRequest,
+  getApiBaseUrl,
+  issuePairingCodeRequest,
+  joinSpaceRequest,
+  resolveCloudSession,
+  saveCloudSession,
+} from '../transport/api'
+import type { Intent } from '../ai/types'
+import type { CloudSession, PairingInfo } from '../transport/api'
+import { CloudTransport } from '../transport/cloud'
+import { LocalTransport } from '../transport/local'
+import type { Transport, TransportStatus } from '../transport/types'
+
+const SNAPSHOT_VERSION = 1
+const IS_DISPLAY =
+  typeof window !== 'undefined' &&
+  window.location.pathname.replace(/\/+$/, '').endsWith('/display')
+
+export interface NoteOptions {
+  priority: EventPriority
+  visibility: Visibility
+  wake?: boolean
+}
+
+export interface AiCandidate {
+  spec: ScreenSpec
+  title: string
+  prompt: string
+  intent: Intent
+}
+
+interface SpaceStore {
+  space: Space | null
+  spec: ScreenSpec | null
+  mode: Mode | null
+  events: SpaceEvent[]
+  privateEvents: SpaceEvent[]
+  ready: boolean
+  online: boolean
+  status: TransportStatus
+  cloud: CloudSession | null
+  pairing: PairingInfo | null
+  cloudBusy: boolean
+  cloudError: string | null
+  aiBusy: boolean
+  aiError: string | null
+  aiNotice: string | null
+  aiCandidate: AiCandidate | null
+  todayNotice: string | null
+  init: () => void
+  sendNote: (text: string, options?: NoteOptions) => void
+  setPresence: (memberId: string, presence: Presence, eta?: number) => void
+  removeMember: (memberId: string) => void
+  updateRules: (rules: RuleSet) => void
+  compilePrompt: (prompt: string) => Promise<void>
+  applyAiCandidate: () => void
+  undoMode: () => void
+  applyTemplate: (id: TemplateId) => void
+  cycleTheme: () => void
+  cycleMainWidget: () => void
+  cycleSentence: () => void
+  sendVote: (pollId: string, choice: string) => void
+  clearSpaceData: () => void
+  exportSpaceData: () => void
+  createCloudSpace: (name: string) => Promise<void>
+  joinCloudSpace: (code: string) => Promise<void>
+  refreshPairingCode: () => Promise<void>
+  leaveCloud: () => void
+}
+
+let transport: Transport | null = null
+
+function createId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `e-${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
+
+function storageKey(spaceId: string): string {
+  return `third-screen:snapshot:v${SNAPSHOT_VERSION}:${spaceId}`
+}
+
+function loadSnapshot(spaceId: string): RoomSnapshot | null {
+  try {
+    const raw = localStorage.getItem(storageKey(spaceId))
+    if (!raw) return null
+
+    const parsed = JSON.parse(raw) as {
+      version?: number
+      space?: Space
+      spec?: ScreenSpec
+      mode?: Mode | null
+      events?: SpaceEvent[]
+    }
+    if (parsed.version !== SNAPSHOT_VERSION) return null
+    if (!parsed.space || !parsed.spec || !Array.isArray(parsed.events)) return null
+
+    return {
+      space: parsed.space,
+      spec: parsed.spec,
+      mode: normalizeMode(parsed.mode, parsed.spec),
+      events: parsed.events,
+    }
+  } catch {
+    return null
+  }
+}
+
+function persist(snapshot: RoomSnapshot): void {
+  const payload = { version: SNAPSHOT_VERSION, ...snapshot }
+  localStorage.setItem(storageKey(snapshot.space.id), JSON.stringify(payload))
+}
+
+function privateStorageKey(spaceId: string): string {
+  return `third-screen:private:v1:${spaceId}`
+}
+
+function loadPrivateEvents(spaceId: string): SpaceEvent[] {
+  if (IS_DISPLAY) return []
+
+  try {
+    const raw = localStorage.getItem(privateStorageKey(spaceId))
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((event) => safeValidateSpaceEvent(event)).slice(0, MAX_EVENTS)
+  } catch {
+    return []
+  }
+}
+
+function persistPrivateEvents(spaceId: string, events: SpaceEvent[]): void {
+  if (IS_DISPLAY) return
+  localStorage.setItem(privateStorageKey(spaceId), JSON.stringify(events))
+}
+
+/** 退出或清空时把本机快照与私有留言一起删掉，避免残留。 */
+function clearLocalSpace(spaceId: string): void {
+  localStorage.removeItem(storageKey(spaceId))
+  localStorage.removeItem(privateStorageKey(spaceId))
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : '操作失败，请稍后重试'
+}
+
+/** 三快捷微调里的"换一句话"使用本地句库，离线也能用。 */
+const SENTENCE_BANK: Record<TemplateId, string[]> = {
+  dorm: ['今晚谁最后一个走？记得关窗', '今天也要好好吃饭', '有事就说，别憋着'],
+  home: ['出门记得带钥匙', '回来先喝口水', '灯为你留着'],
+  desk: ['先做最重要的一件事', '把手机放远一点', '一次只做一件事'],
+}
+
+function templateIdOf(space: Space): TemplateId {
+  return templateForSpaceType(space.type).id
+}
+
+function nextTargetDate(days = 30): string {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+type StoreSet = (partial: Partial<SpaceStore>) => void
+
+/** 模板、配色、组件、句子四类微调都收敛到这里，保证同步与历史行为一致。 */
+function commitMode(
+  get: () => SpaceStore,
+  set: StoreSet,
+  spec: ScreenSpec,
+  title: string,
+  notice: string,
+): void {
+  const { space, spec: currentSpec, mode, events } = get()
+  if (!space) return
+
+  const event: ModeEvent = {
+    id: createId(),
+    type: 'mode',
+    authorId: ME_ID,
+    createdAt: Date.now(),
+    priority: 'normal',
+    visibility: 'space',
+    payload: { spec, title: title.slice(0, 24), source: 'manual' },
+  }
+
+  transport?.send(event)
+
+  const baseSpec = currentSpec ?? spec
+  const next = reduceRoom(
+    { space, spec: baseSpec, mode: mode ?? createPresetMode(baseSpec), events },
+    event,
+  )
+  set({
+    space: next.space,
+    spec: next.spec,
+    mode: next.mode,
+    events: next.events,
+    aiCandidate: null,
+    todayNotice: notice,
+  })
+  persist(next)
+}
+
+const MAIN_VARIANTS = ['presence', 'countdown', 'note', 'list', 'metric'] as const
+type MainVariant = (typeof MAIN_VARIANTS)[number]
+
+function mainWidgetFor(type: MainVariant): Widget {
+  const base = {
+    id: `w-main-${type}`,
+    slot: 'main' as const,
+    visibility: 'space' as const,
+  }
+
+  if (type === 'presence') return { ...base, type, props: { show: 'list' } }
+  if (type === 'countdown') {
+    return { ...base, type, props: { label: '下一个节点', target: nextTargetDate(30) } }
+  }
+  if (type === 'note') {
+    return { ...base, type, props: { text: '换一句想在屏上看到的话' } }
+  }
+  if (type === 'list') {
+    return {
+      ...base,
+      type,
+      props: { title: '今天', items: '第一件事\n第二件事\n第三件事' },
+    }
+  }
+  return { ...base, type, props: { label: '今天完成', value: '0', unit: '件' } }
+}
+
+export const useSpaceStore = create<SpaceStore>((set, get) => ({
+  space: null,
+  spec: null,
+  mode: null,
+  events: [],
+  privateEvents: [],
+  ready: false,
+  online: false,
+  status: 'offline',
+  cloud: null,
+  pairing: null,
+  cloudBusy: false,
+  cloudError: null,
+  aiBusy: false,
+  aiError: null,
+  aiNotice: null,
+  aiCandidate: null,
+  todayNotice: null,
+
+  init: () => {
+    if (get().ready) return
+
+    const now = Date.now()
+    const session = resolveCloudSession()
+    const cached = loadSnapshot(session?.spaceId ?? DEFAULT_SPACE_ID)
+    const baseSpace = session
+      ? { ...createSeedSpace(now), id: session.spaceId, name: '共享空间' }
+      : createSeedSpace(now)
+
+    const space = cached?.space ?? baseSpace
+    // 本地缓存可能来自旧版本；校验失败就回退到"今天"，保证首屏永远有内容。
+    const cachedSpec = cached?.spec && safeValidateScreenSpec(cached.spec).ok ? cached.spec : null
+    const spec = cachedSpec ?? buildTodaySpec(space, now).spec
+    const mode = cachedSpec ? (cached?.mode ?? createPresetMode(spec)) : createPresetMode(spec)
+    const events = cached?.events ?? (session ? [] : createSeedEvents(now))
+    const privateEvents = loadPrivateEvents(space.id)
+
+    set({ space, spec, mode, events, privateEvents, ready: true, cloud: session })
+    persist({ space, spec, mode, events })
+
+    if (transport) return
+
+    transport = session
+      ? new CloudTransport({ token: session.token, baseUrl: getApiBaseUrl() })
+      : new LocalTransport()
+
+    transport.subscribeStatus((status) => {
+      set({ status, online: status === 'online' })
+    })
+
+    transport.subscribeSnapshot((incoming) => {
+      if (session && incoming.space.id !== session.spaceId) return
+
+      const validation = safeValidateScreenSpec(incoming.spec)
+      if (!validation.ok) return
+
+      const next: RoomSnapshot = {
+        space: incoming.space,
+        spec: validation.spec,
+        mode: normalizeMode(incoming.mode, validation.spec),
+        events: incoming.events.filter((event) => safeValidateSpaceEvent(event)).slice(0, MAX_EVENTS),
+      }
+
+      set({
+        space: next.space,
+        spec: next.spec,
+        mode: next.mode,
+        events: next.events,
+        aiCandidate: null,
+      })
+      persist(next)
+    })
+
+    transport.subscribe((event) => {
+      if (!safeValidateSpaceEvent(event)) return
+
+      set((state) => {
+        if (!state.space || !state.spec) return state
+
+        const current: RoomSnapshot = {
+          space: state.space,
+          spec: state.spec,
+          mode: state.mode,
+          events: state.events,
+        }
+        const next = reduceRoom(current, event)
+        if (next === current) return state
+
+        persist(next)
+        return {
+          space: next.space,
+          spec: next.spec,
+          mode: next.mode,
+          events: next.events,
+        }
+      })
+    })
+
+    void transport.connect(space.id)
+  },
+
+  sendNote: (text, options) => {
+    const trimmed = text.trim()
+    const { space, events, privateEvents } = get()
+    if (!trimmed || !space) return
+
+    const priority = options?.priority ?? 'normal'
+    const visibility = options?.visibility ?? 'space'
+    const event: SpaceEvent = {
+      id: createId(),
+      type: 'message',
+      authorId: ME_ID,
+      createdAt: Date.now(),
+      priority,
+      visibility,
+      payload: { text: trimmed, wake: priority === 'urgent' ? options?.wake === true : undefined },
+    }
+
+    if (visibility === 'private') {
+      const nextPrivate = [event, ...privateEvents].slice(0, MAX_EVENTS)
+      set({ privateEvents: nextPrivate })
+      persistPrivateEvents(space.id, nextPrivate)
+      return
+    }
+
+    transport?.send(event)
+
+    const spec = get().spec ?? createSeedSpec(space)
+    const mode = get().mode ?? createPresetMode(spec)
+    const next = reduceRoom({ space, spec, mode, events }, event)
+    set({ space: next.space, spec: next.spec, mode: next.mode, events: next.events })
+    persist(next)
+  },
+
+  setPresence: (memberId, presence, eta) => {
+    const { space, events } = get()
+    if (!space) return
+
+    const spec = get().spec ?? createSeedSpec(space)
+    const event: SpaceEvent = {
+      id: createId(),
+      type: 'presence',
+      authorId: ME_ID,
+      createdAt: Date.now(),
+      priority: 'normal',
+      visibility: 'space',
+      payload: { memberId, presence, eta: presence === 'away' ? eta : undefined },
+    }
+
+    transport?.send(event)
+
+    const mode = get().mode ?? createPresetMode(spec)
+    const next = reduceRoom({ space, spec, mode, events }, event)
+    set({ space: next.space, spec: next.spec, mode: next.mode, events: next.events })
+    persist(next)
+  },
+
+  removeMember: (memberId) => {
+    const { space, events } = get()
+    if (!space) return
+
+    const me = space.members.find((member) => member.id === ME_ID)
+    if (me?.role !== 'owner') return
+    if (memberId === ME_ID) return
+
+    const spec = get().spec ?? createSeedSpec(space)
+    const event: SpaceEvent = {
+      id: createId(),
+      type: 'member',
+      authorId: ME_ID,
+      createdAt: Date.now(),
+      priority: 'normal',
+      visibility: 'space',
+      payload: { memberId, action: 'remove' },
+    }
+
+    transport?.send(event)
+
+    const mode = get().mode ?? createPresetMode(spec)
+    const next = reduceRoom({ space, spec, mode, events }, event)
+    set({ space: next.space, spec: next.spec, mode: next.mode, events: next.events })
+    persist(next)
+  },
+
+  updateRules: (rules) => {
+    const { space, events } = get()
+    if (!space) return
+
+    const me = space.members.find((member) => member.id === ME_ID)
+    if (me?.role !== 'owner') return
+
+    const spec = get().spec ?? createSeedSpec(space)
+    const event: SpaceEvent = {
+      id: createId(),
+      type: 'rules',
+      authorId: ME_ID,
+      createdAt: Date.now(),
+      priority: 'normal',
+      visibility: 'space',
+      payload: { rules },
+    }
+
+    transport?.send(event)
+
+    const mode = get().mode ?? createPresetMode(spec)
+    const next = reduceRoom({ space, spec, mode, events }, event)
+    set({ space: next.space, spec: next.spec, mode: next.mode, events: next.events })
+    persist(next)
+  },
+
+  compilePrompt: async (prompt) => {
+    const trimmed = prompt.trim()
+    const { cloud, spec, aiBusy } = get()
+
+    if (!trimmed) {
+      set({ aiError: '先写一句你想让屏显示什么', aiNotice: null })
+      return
+    }
+    if (!cloud) {
+      set({ aiError: 'AI 造屏需要先创建云端空间', aiNotice: null })
+      return
+    }
+    if (aiBusy) return
+
+    set({ aiBusy: true, aiError: null, aiNotice: null })
+    try {
+      const result = await compilePromptRequest(cloud, trimmed, spec ?? undefined)
+
+      if (result.intent === 'action') {
+        set({
+          aiCandidate: null,
+          aiNotice: result.message ?? '这是一条状态或动作，不生成新屏',
+        })
+        return
+      }
+
+      if (!result.spec) {
+        set({ aiError: '模型没有返回可用的屏' })
+        return
+      }
+
+      set({
+        aiCandidate: {
+          spec: result.spec,
+          title: result.title ?? result.spec.meta.title,
+          prompt: trimmed,
+          intent: result.intent,
+        },
+        aiNotice: result.cached ? '命中 10 分钟内缓存' : null,
+      })
+    } catch (error) {
+      set({ aiError: errorMessage(error) })
+    } finally {
+      set({ aiBusy: false })
+    }
+  },
+
+  applyAiCandidate: () => {
+    const { aiCandidate, space, spec, mode, events } = get()
+    if (!aiCandidate || !space) return
+
+    const currentSpec = spec ?? aiCandidate.spec
+    const currentMode = mode ?? createPresetMode(currentSpec)
+    const event: ModeEvent = {
+      id: createId(),
+      type: 'mode',
+      authorId: ME_ID,
+      createdAt: Date.now(),
+      priority: 'normal',
+      visibility: 'space',
+      payload: {
+        spec: aiCandidate.spec,
+        title: aiCandidate.title,
+        prompt: aiCandidate.prompt,
+        source: 'ai',
+      },
+    }
+
+    transport?.send(event)
+
+    const next = reduceRoom({ space, spec: currentSpec, mode: currentMode, events }, event)
+    set({
+      space: next.space,
+      spec: next.spec,
+      mode: next.mode,
+      events: next.events,
+      aiCandidate: null,
+      aiNotice: '已应用到屏端',
+    })
+    persist(next)
+  },
+
+  undoMode: () => {
+    const { space, spec, mode, events } = get()
+    if (!space) return
+
+    const currentSpec = spec ?? createSeedSpec(space)
+    const currentMode = mode ?? createPresetMode(currentSpec)
+    const previous = currentMode.history[0]
+
+    if (!previous) {
+      set({ aiError: '没有可撤销的上一版' })
+      return
+    }
+
+    const event: ModeEvent = {
+      id: createId(),
+      type: 'mode',
+      authorId: ME_ID,
+      createdAt: Date.now(),
+      priority: 'normal',
+      visibility: 'space',
+      payload: {
+        spec: previous,
+        title: currentMode.title,
+        source: 'manual',
+      },
+    }
+
+    transport?.send(event)
+
+    const next = reduceRoom({ space, spec: currentSpec, mode: currentMode, events }, event)
+    set({
+      space: next.space,
+      spec: next.spec,
+      mode: next.mode,
+      events: next.events,
+      aiCandidate: null,
+      aiNotice: '已撤销到上一版',
+    })
+    persist(next)
+  },
+
+  applyTemplate: (id) => {
+    const { space } = get()
+    if (!space) return
+
+    const template = TEMPLATES.find((item) => item.id === id) ?? TEMPLATES[0]
+    commitMode(get, set, buildTemplateSpec(id, space), template.name, `已切换到「${template.name}」`)
+  },
+
+  cycleTheme: () => {
+    const { space, spec } = get()
+    if (!space || !spec) return
+
+    const index = TEMPLATES.findIndex((item) => item.theme.mode === spec.theme.mode)
+    const next = TEMPLATES[(index + 1) % TEMPLATES.length]
+    const nextSpec: ScreenSpec = {
+      ...spec,
+      theme: { ...spec.theme, mode: next.theme.mode, accent: next.theme.accent },
+    }
+
+    commitMode(get, set, nextSpec, spec.meta.title, `配色已换成「${next.name}」`)
+  },
+
+  cycleMainWidget: () => {
+    const { space, spec } = get()
+    if (!space || !spec) return
+
+    const primary = spec.slots.main[0]
+    const current = MAIN_VARIANTS.findIndex((item) => item === primary?.type)
+    const nextType = MAIN_VARIANTS[(current + 1) % MAIN_VARIANTS.length]
+
+    const main =
+      nextType === 'presence'
+        ? [mainWidgetFor('presence')]
+        : [
+            mainWidgetFor(nextType),
+            {
+              id: 'w-main-presence-count',
+              type: 'presence' as const,
+              slot: 'main' as const,
+              props: { show: 'count' },
+              visibility: 'space' as const,
+            },
+          ]
+
+    const nextSpec: ScreenSpec = { ...spec, slots: { ...spec.slots, main } }
+    commitMode(get, set, nextSpec, spec.meta.title, `主内容已换成 ${nextType}`)
+  },
+
+  cycleSentence: () => {
+    const { space, spec } = get()
+    if (!space || !spec) return
+
+    const bank = SENTENCE_BANK[templateIdOf(space)]
+    const tickerNote = spec.slots.ticker.find((widget) => widget.type === 'note')
+    const currentText = typeof tickerNote?.props.text === 'string' ? tickerNote.props.text : ''
+    const index = bank.indexOf(currentText)
+    const text = bank[(index + 1) % bank.length]
+
+    const ticker = tickerNote
+      ? spec.slots.ticker.map((widget) =>
+          widget.id === tickerNote.id ? { ...widget, props: { ...widget.props, text } } : widget,
+        )
+      : [
+          ...spec.slots.ticker,
+          {
+            id: 'w-ticker-sentence',
+            type: 'note' as const,
+            slot: 'ticker' as const,
+            props: { text },
+            visibility: 'space' as const,
+          },
+        ]
+
+    const nextSpec: ScreenSpec = { ...spec, slots: { ...spec.slots, ticker } }
+    commitMode(get, set, nextSpec, spec.meta.title, '已换一句')
+  },
+
+  sendVote: (pollId, choice) => {
+    const { space, spec, mode, events } = get()
+    if (!space) return
+
+    const event: VoteEvent = {
+      id: createId(),
+      type: 'vote',
+      authorId: ME_ID,
+      createdAt: Date.now(),
+      priority: 'normal',
+      visibility: 'space',
+      payload: { pollId, choice },
+    }
+
+    transport?.send(event)
+
+    const currentSpec = spec ?? createSeedSpec(space)
+    const next = reduceRoom(
+      { space, spec: currentSpec, mode: mode ?? createPresetMode(currentSpec), events },
+      event,
+    )
+    set({ space: next.space, spec: next.spec, mode: next.mode, events: next.events })
+    persist(next)
+  },
+
+  clearSpaceData: () => {
+    const { space, spec, mode, events } = get()
+    if (!space) return
+
+    const currentSpec = spec ?? createSeedSpec(space)
+    const todaySpec = buildTodaySpec(space, Date.now()).spec
+    const event: ResetEvent = {
+      id: createId(),
+      type: 'reset',
+      authorId: ME_ID,
+      createdAt: Date.now(),
+      priority: 'normal',
+      visibility: 'space',
+      payload: { spec: todaySpec },
+    }
+
+    transport?.send(event)
+
+    const next = reduceRoom(
+      { space, spec: currentSpec, mode: mode ?? createPresetMode(currentSpec), events },
+      event,
+    )
+
+    set({
+      space: next.space,
+      spec: next.spec,
+      mode: next.mode,
+      events: next.events,
+      privateEvents: [],
+      aiCandidate: null,
+      aiNotice: '空间数据已清空',
+    })
+    persist(next)
+    persistPrivateEvents(space.id, [])
+  },
+
+  exportSpaceData: () => {
+    const { space, spec, mode, events } = get()
+    if (!space || !spec) return
+
+    const payload = {
+      version: 1,
+      app: __APP_VERSION__,
+      exportedAt: new Date().toISOString(),
+      space,
+      spec,
+      mode,
+      events,
+    }
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `third-screen-${space.id}.json`
+    anchor.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  },
+
+  createCloudSpace: async (name) => {
+    set({ cloudBusy: true, cloudError: null })
+    try {
+      const session = await createSpaceRequest(name)
+      saveCloudSession(session)
+      window.location.assign('/')
+    } catch (error) {
+      set({ cloudError: errorMessage(error), cloudBusy: false })
+    }
+  },
+
+  joinCloudSpace: async (code) => {
+    const trimmed = code.trim()
+    if (!/^\d{6}$/.test(trimmed)) {
+      set({ cloudError: '请输入 6 位配对码' })
+      return
+    }
+
+    set({ cloudBusy: true, cloudError: null })
+    try {
+      const session = await joinSpaceRequest(trimmed)
+      saveCloudSession(session)
+      window.location.assign('/')
+    } catch (error) {
+      set({ cloudError: errorMessage(error), cloudBusy: false })
+    }
+  },
+
+  refreshPairingCode: async () => {
+    const { cloud } = get()
+    if (!cloud) return
+
+    set({ cloudBusy: true, cloudError: null })
+    try {
+      const pairing = await issuePairingCodeRequest(cloud)
+      set({ pairing })
+    } catch (error) {
+      set({ cloudError: errorMessage(error) })
+    } finally {
+      set({ cloudBusy: false })
+    }
+  },
+
+  leaveCloud: () => {
+    const { space } = get()
+    if (space) clearLocalSpace(space.id)
+    clearCloudSession()
+    window.location.assign('/')
+  },
+}))

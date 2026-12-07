@@ -4,14 +4,154 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-07
+
+### 封版
+- 冻结 v0.1–v0.9 全部能力：单机 / 云端同步、多人共治、AI 造屏、模板与 8 组件、旧设备低配与离线、错误边界、隐私清空、多端适配、空间导出。
+- 新增 `docs/RELEASE.md`：版本快照、部署步骤、回滚方案、交付清单与已知问题。
+- 前端版本通过 `__APP_VERSION__` 注入，与 Worker `/health`、`package.json` 同源。
+
+### 交付
+- 公网：https://third-screen.pages.dev ；Worker：https://third-screen.chadbi1978.workers.dev 。
+- 自动化：72 条单测、20 条 E2E、`pnpm smoke` 5 项。
+- 已知限制：P2P 未实现（D031）、实体旧机与 Lighthouse 未测、iOS 仅控制端、不提供导入、多屏联动未做。
+
+## [0.9.0] - 2026-12-07
+
 ### Added
-- 项目文档体系：`README.md`、`docs/PRODUCT.md`、`docs/ARCHITECTURE.md`、`docs/DESIGN.md`、`docs/TESTING.md`、`docs/DECISIONS.md`。
-- 版本执行清单 `TODO.md`。
-- 协作与开发约束 `AGENTS.md`。
+- 导出空间数据：控制端下载 JSON（空间、屏、Mode 与公共事件），不含 private 留言。
+- 控制端页脚显示应用版本与当前传输方式（单机 / 云端）。
+- 屏端设置显示应用版本。
+- 新增 `delivery.spec.ts`：版本展示、导出文件名与内容不含 private。
+- 构建时通过 `__APP_VERSION__` 注入版本，前端与 `package.json` 同源。
 
-## [0.1.0] - 未发布
+### Changed
+- 版本号与 Worker `/health` 同步到 `0.9.0`。
 
-### Planned
-- 领域模型与 Schema 校验。
-- 四槽渲染与基础组件。
-- 单机双标签页演示。
+## [0.8.0] - 2026-12-07
+
+### Added
+- PWA Manifest 与 iOS 全屏 meta：可安装到主屏，屏端独立窗口运行。
+- 控制端平板 / 桌面双列布局：`≥768px` 自动两列，手机仍单列。
+- 屏端刘海安全区：四槽内边距取 `4×fsu` 与 `safe-area-inset-*` 的较大值。
+- 新增布局 E2E：360px 手机、1280px 桌面、1024×768 平板与 Manifest 解析。
+
+### Changed
+- Service Worker 应用壳缓存加入 `manifest.webmanifest`。
+- `pnpm smoke` 增加 PWA Manifest 检查。
+- 版本号与 Worker `/health` 同步到 `0.8.0`。
+
+## [0.7.0] - 2026-12-07
+
+### Added
+- 全局错误边界与四槽独立错误边界：单槽失败只显示占位，不整屏白屏。
+- 本地错误日志：最近 20 条写 localStorage，屏端设置里可查看与清除，不上传。
+- 隐私面板：`reset` 事件清空留言 / 投票 / 屏历史并同步所有端回到"今天"；成员与规则保留。
+- 「退出并清除本机状态」：删除本机快照与私有留言后退出云端空间。
+- Worker 结构化异常日志（level / scope / path / stack）。
+- `scripts/smoke.mjs` 与 `pnpm smoke`：一条命令检查 `/health` 版本、控制端、屏端与 Service Worker。
+- 键盘 `focus-visible` 焦点样式与 `prefers-reduced-motion` 支持。
+
+### Changed
+- `deploy:web` 固定 `--branch main`，避免从功能分支部署时生产站点不更新。
+
+### Verified
+- 生产 Worker `/health` = `0.7.0`；Pages 控制端 / 屏端 / `sw.js` 冒烟通过。
+- 应用壳 gzip 125.17 KB（预算 ≤ 200 KB）。
+- 72 条单测、14 条 E2E 全绿。
+
+## [0.6.0] - 2026-12-07
+
+### Added
+- 设备能力探测：Wake Lock、BroadcastChannel、Service Worker、WebRTC、内存、CPU、网络类型、电量与分辨率。
+- 低配模式：内存 / CPU / 慢网 / 省流量 / 低电量自动判定，也可在屏端手动强制或关闭；关闭动效、停 ticker 轮播、时钟降频。
+- 屏端设置面板：显示本机能力、低配三档、常亮状态；小圆点按钮进入，不干扰主画面。
+- Wake Lock：可见时保持常亮，切回前台自动续；不支持或被拒绝时提示使用 Fully Kiosk Browser。
+- Service Worker 离线缓存：生产环境缓存应用壳，断网仍可打开；最后一帧继续由本地快照保留。
+- 云端心跳：WebSocket 每 5 秒 ping，连续 3 次无 pong 进入 `degraded`，连续 6 次主动重连。
+- 新增 7 条设备单测与 2 条 E2E（屏端设置 / 断网保留最后一帧）。
+
+### Changed
+- 屏端断线提示区分「连接不稳定」与「已断开」。
+- `package.json`、Worker `/health`、E2E 版本断言同步到 `0.6.0`。
+
+### Deferred
+- 完整 WebRTC P2P DataChannel 与「同 WiFi 零云端」链路延后（D031）；当前传输仍为有云端会话走 Cloud、否则走 Local。
+
+## [0.5.0] - 2026-12-07
+
+### Added
+- 首次打开自动生成"今天"：由时间、星期与节日推导理由，离线也有内容。
+- 3 个模板：宿舍 / 合租、家庭玄关、共享工位；切换模板只改慢层，不丢成员与规则。
+- 补齐 5 个组件：`countdown`、`list`、`image`、`metric`、`vote`；8 个组件全部可渲染。
+- 投票事件与聚合：一人一票、后投覆盖前投，控制端可投票，屏端实时显示结果。
+- 控制端快速成形面板：换模板、换配色、换组件、换一句话。
+- AI 白名单扩展到 8 个组件，逐组件 props 校验；缓存版本升级为 `ai-v2`。
+- 屏端响应式单位 `--fsu`：720×1280 与 1280×720 下四槽不溢出。
+- 新增 8 条单测与 2 条 E2E（模板切换、8 组件横竖屏）。
+
+### Changed
+- 家庭暖主题强调色由 `#E08A4B` 调整为 `#A34A08`，满足 4.5:1 对比度。
+- 四槽行高改用 `fr`，避免百分比加间距导致底部溢出。
+- 本地缓存 Schema 校验失败时回退到"今天"，不再出现空白首屏。
+
+## [0.4.0] - 2026-12-07
+
+### Added
+- Worker AI 代理 `POST /api/ai/compile`，模型密钥只存在于 Worker secret / `.dev.vars`。
+- 意图分流（造屏 / 动作 / 修改）、AI 白名单（`clock` / `note` / `presence`）、JSON 解析、修复一次与失败回退。
+- Mode 持久化：来源、版本号、最近 10 版历史；旧房间快照缺少 `mode` 时自动补 preset。
+- 控制端 AI 面板：一句话输入、9:16 预览、应用、撤销与版本信息。
+- 每空间 20 次/分钟、500 次/天限流与 10 分钟结果缓存；超限 429 不调用模型。
+- 20 条 prompt 回归 runner、结果文件与人工判定记录。
+- 单测新增 23 条；E2E 新增 AI 预览 / 应用 / 撤销 / 非法输出回退。
+
+### Changed
+- 强调色对比度阈值从 3:1 提升到 4.5:1，与 `PRODUCT.md` 对齐。
+- `clock` / `presence` 增加 props 粗校验。
+- AI 服务端超时调整为 45 秒；5 秒后控制端显示过渡态（D026）。
+
+## [0.3.0] - 2026-12-07
+
+### Added
+- 评分调度器：ticker 按评分轮播，新留言优先，紧急项 15 分钟衰减后自动让位。
+- 静默时段：默认 23:00–07:00，屏端切换为"安静时段"视图，紧急留言计数排队，勾选叫醒可突破。
+- 三档可见性：space / present / private；private 不进入房间事件流，显示端拿不到。
+- presence 支持预计回来时间（eta）。
+- 留言优先级、可见性选择与完整历史（含仅自己可见的私密留言）。
+- 成员列表、角色展示与移除；空间规则设置（安静时段、轮播间隔）并实时同步。
+- 新增 10 条单测与 3 条治理 E2E（并发 30 事件、private 拒绝、静默与叫醒）。
+
+### Changed
+- 快层不再写入 Schema：留言展示改为渲染层从事件推导，慢层保持稳定。
+
+## [0.2.0] - 2026-12-07
+
+### Added
+- Cloudflare Worker + `Room` / `Registry` Durable Objects，SQLite 持久化。
+- 创建空间、6 位配对码加入、10 分钟过期与换码。
+- 空间令牌鉴权；错误令牌统一 401，不泄露房间信息。
+- `CloudTransport`：WebSocket、快照下发、指数退避重连、有界补发队列。
+- 控制端云端面板：创建/加入、配对码、屏端链接二维码、连接状态。
+- 屏端断线提示，保留最后一帧。
+- `/health` 返回版本与时间；Pages SPA 回退。
+- 单测新增 13 条（房间归并、事件 Schema、重连工具）；E2E 新增云端双端同步、断线补发、错误令牌用例。
+
+### Notes
+- 云端部署需要 `wrangler login`；未设置 `VITE_API_BASE` 时默认同源。
+- 自动传输协商、设备级令牌、多用户规则留到 v0.3 / v0.6。
+
+## [0.1.0] - 2026-12-07
+
+### Added
+- Vite + React 19 + TypeScript（strict）+ Tailwind 4 工程骨架。
+- 领域模型、zod Schema 校验（组件白名单 / 槽位上限 / 文本长度 / 对比度）。
+- 冲突评分纯函数（0.5 / 0.3 / 0.15 / 0.05）。
+- 四槽渲染器与 `clock` / `presence` / `note` 三个组件。
+- `LocalTransport`：BroadcastChannel + localStorage 快照，支持刷新恢复。
+- 控制端 `/control` 与屏端 `/display`。
+- 单元测试 9 条、Playwright E2E 3 条（含跨标签页实时同步与刷新恢复）。
+
+### Notes
+- 其余 5 个组件在 v0.5 补齐，当前渲染占位。
+- 尚未接入云端、AI、WebRTC。

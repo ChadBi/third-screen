@@ -1,6 +1,6 @@
 # 第三块屏 · 技术架构
 
-> 状态：v0.1 规划稿 · 2026-12-07
+> 状态：v1.0 实现稿 · 2026-12-07
 > 与 `docs/PRODUCT.md` 配套；实现偏离本文档时，先更新文档或补一条 `docs/DECISIONS.md`。
 
 ---
@@ -35,6 +35,9 @@
 │   │   ├── model.ts         # Space / Member / Mode / Widget / Event / Rule
 │   │   ├── schema.ts        # zod Schema 与校验
 │   │   ├── scoring.ts       # 冲突评分与轮播调度
+│   │   ├── templates.ts     # 3 个首发模板
+│   │   ├── today.ts         # 首次打开的"今天"生成器
+│   │   ├── votes.ts         # 投票聚合
 │   │   └── merge.ts         # LWW + Lamport 状态合并
 │   ├── renderer/            # Schema -> UI
 │   │   ├── SlotLayout.tsx   # header / main / ticker / footer
@@ -46,9 +49,10 @@
 │   │   ├── p2p.ts
 │   │   └── cloud.ts
 │   ├── ai/                  # 意图解析、prompt 组织、修复与回退
+│   ├── data/                # seed 与本地快照
 │   ├── stores/              # Zustand
-│   ├── styles/              # 令牌与全局样式
-│   └── pages/               # 控制端 / 显示端 / 加入空间
+│   ├── pages/               # 控制端 / 显示端
+│   └── styles/              # 令牌与全局样式
 ├── worker/
 │   ├── index.ts             # API 路由、静态资源
 │   ├── room.ts              # Durable Object：房间状态与广播
@@ -145,8 +149,13 @@ export interface Transport {
 | `LocalTransport` | 同一浏览器多标签页 | `BroadcastChannel` + `localStorage` 快照 |
 | `P2PTransport` | 同 WiFi 已配对 | WebRTC DataChannel；信令借云端一次 |
 | `CloudTransport` | 有网 | DO WebSocket；断线指数退避重连 |
+| `Room` DO | 一 Space 一实例 | SQLite 持久化；WebSocket Hibernation |
+| `Registry` DO | 全局单实例 | 6 位配对码索引，10 分钟过期 |
 
 **协商顺序**：Local → P2P → Cloud。心跳 5 秒，连续 3 次失败降级；屏端任何情况下保留最后一帧。
+
+> v0.2 实际策略：有云端会话（扫码或配对码加入）时使用 `CloudTransport`，否则使用 `LocalTransport`。
+> v0.6 已补心跳（`ping` / `pong`）与 `degraded` 状态；完整 P2P 信令与 DataChannel 延后（D031），因此当前协商实际为 Local → Cloud。
 
 ---
 
@@ -154,7 +163,9 @@ export interface Transport {
 
 - 每个字段带 `updatedAt` + `lamport`，按字段做 LWW。
 - 事件日志仅追加，不原地修改；快照由事件归并得出。
-- 时钟以服务端为准，客户端只负责展示；避免旧设备时间不准导致状态错乱。
+- 事件类型：`message` / `presence` / `member`（移除）/ `rules`（改规则）/ `mode`（换屏）/ `vote`（投票）。
+- 快层展示由 `core/scheduler.ts` 从事件实时推导：评分排序、可见性过滤、ticker 轮播、静默状态；Schema 只保存慢层。
+- 时钟以服务端为准，客户端只负责展示；避免旧设备时间不准导致状态错乱。静默时段按设备本地时间判断。
 - 冲突不丢数据：被覆盖的留言进入空间"历史"，可回看。
 
 ---
@@ -176,27 +187,64 @@ DOM + CSS 令牌
 
 - 渲染层不直接发请求：所有数据来自 store，数据源由 `DataSourceRegistry` 统一管理。
 - 未知组件类型 → 渲染占位卡片并上报错误，不整体崩溃。
-- 错误边界包住每个槽位，单槽失败不影响其他槽。
+- 每个槽位由 `ErrorBoundary` 单独包住，单槽失败不影响其他槽；整屏再包一层全局边界。
+- 前端错误只写本地环形日志（最近 20 条），不上传；Worker 异常打结构化 `console.error`。
 
 ---
 
-## 8. 后端设计
+## 8. 后端设计（v0.2）
 
-### 8.1 Durable Object：`Room`
+### 8.1 路由
 
-- 路由：`GET /api/room/:id/ws`（升级 WebSocket）。
-- 存储：SQLite 表 `spaces`、`events`、`members`、`modes`。
-- 广播：收到事件 → 校验 → 落库 → 广播给同房间连接。
-- Hibernation：空闲时休眠，有消息自动唤醒，降低免费额度消耗。
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/health` | 返回 `version` 与 ISO 时间 |
+| POST | `/api/spaces` | 创建空间，返回 `spaceId`、`token`、6 位配对码 |
+| POST | `/api/spaces/join` | 用配对码换取 `spaceId` + `token` |
+| POST | `/api/rooms/:id/code` | 校验令牌后换发新的配对码 |
+| GET | `/api/rooms/:id/snapshot` | 校验令牌后返回房间快照 |
+| GET | `/api/rooms/:id/ws` | 校验令牌后升级 WebSocket |
+| POST | `/api/ai/compile` | 校验令牌与配额后编译一句话，返回 ScreenSpec |
 
-### 8.2 AI 代理
+令牌放在 `Authorization: Bearer` 或 `token` 查询参数；WebSocket 只能用查询参数。错误令牌统一返回 401，不区分房间是否存在。
 
-- 路由：`POST /api/ai/compile`。
-- 鉴权：空间令牌 + 每空间每分钟限流。
-- 服务端持有模型密钥，前端永不可见。
-- 缓存：同空间同 prompt 的最近结果可直接复用（带版本号失效）。
+### 8.2 Durable Object
 
-### 8.3 免费额度
+- `Room`：一 Space 一 DO。SQLite 表：
+  - `meta(token)`：空间级令牌；
+  - `state(data)`：单行 JSON 快照 `{ space, spec, mode, events }`；
+  - `seen(id, created_at)`：事件去重，保留 7 天；
+  - `ai_usage(id, used_at)`：AI 调用计数，支撑 20 次/分钟、500 次/天；
+  - `ai_cache(key, payload, expires_at)`：同空间同 prompt 的 10 分钟结果缓存。
+- 收到事件：解析帧 → zod 校验 → 拒绝 `private` → `seen` 去重 → 归并快照 → 落库 → 广播给所有连接（含发送端）。
+- 连接建立：先下发 `{ kind: 'snapshot', state }`，之后只推增量事件。
+- WebSocket Hibernation：`ctx.acceptWebSocket` + `webSocketMessage`；空闲休眠，有消息唤醒。
+- `Registry`：全局单实例，SQLite 表 `codes(code, space_id, token, expires_at)`。换码时删除该空间旧码；过期码在读写时清理。
+
+### 8.3 客户端协议
+
+```ts
+type ClientFrame = { kind: 'event'; event: SpaceEvent }
+type ServerFrame =
+  | { kind: 'snapshot'; state: RoomSnapshot }
+  | { kind: 'event'; event: SpaceEvent }
+  | { kind: 'error'; message: string }
+```
+
+`CloudTransport` 在断线时把事件放进最多 50 条的有界队列，重连成功后按序补发；客户端与服务端都用事件 `id` 去重。
+
+### 8.4 AI 代理
+
+- 路由：`POST /api/ai/compile`；Worker 编排模型调用，`Room` DO 只做毫秒级配额与缓存。
+- 鉴权：空间令牌；`/ai/prepare` 在 SQLite 事务内检查 20 次/分钟、500 次/天，超限 429 且不调用模型。
+- 服务端持有模型密钥：`AI_API_KEY` 只进 secret / `.dev.vars`，`AI_BASE_URL` / `AI_MODEL` 走普通 vars。
+- 意图分流：`build` / `action` / `modify`；动作类直接返回提示，不调用模型。
+- 输出边界：AI 白名单为 8 个组件（`clock` / `countdown` / `presence` / `note` / `list` / `image` / `metric` / `vote`），逐组件校验 props；zod + 对比度 4.5:1；失败修复一次，仍失败返回 422 并保留上一版。
+- 缓存键：`spaceId + 白名单版本 + prompt 哈希`；modify 额外带当前 spec 哈希；TTL 10 分钟，命中不计模型调用。
+- Mode：以 `mode` 事件落库并广播，保留最近 10 版；旧快照缺少 `mode` 时补 preset 版本。
+- 超时：服务端 45 秒（供应商实测），客户端 5 秒后显示“模型仍在生成”过渡态（D026）。
+
+### 8.5 免费额度
 
 - Workers Free：10 万请求/天。
 - DO Free：仅 SQLite 后端可用。
@@ -212,7 +260,18 @@ DOM + CSS 令牌
 | API / WS | Cloudflare Workers + DO | 同一 Worker 提供 API 与 WebSocket |
 | 环境变量 | Wrangler secrets | 模型密钥、签名密钥 |
 
-要求：公网 HTTPS 可访问；`/health` 返回版本与时间；部署后自动跑一次冒烟测试。
+要求：公网 HTTPS 可访问；`/health` 返回版本与时间；部署后手动检查 `/health` 与双端连线。
+
+```bash
+pnpm exec wrangler login
+pnpm deploy:api
+VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm deploy:web
+pnpm smoke
+```
+
+`public/_redirects` 已配置 SPA 回退，保证 `/display` 这类路径在 Pages 上直接打开。前端通过 `VITE_API_BASE` 指向 Worker；API 已开启 CORS。
+
+`deploy:web` 固定 `--branch main`，确保从功能分支执行时仍更新生产站点而不是生成预览别名。`pnpm smoke` 默认检查生产 Worker 与 Pages，也可用 `SMOKE_WORKER` / `SMOKE_WEB` 指向其它环境。
 
 ---
 
@@ -225,13 +284,16 @@ DOM + CSS 令牌
 | iOS 16.4+ | 可作为控制端；显示端不承诺 |
 | 桌面 | Chrome / Edge / Safari 最新版 |
 
+PWA：`public/manifest.webmanifest` 提供安装信息（`display=standalone`），屏端可装到主屏独立运行；页面通过 `viewport-fit=cover` 与 `safe-area-inset-*` 适配刘海屏。
+
 降级策略：
 
-1. 能力探测：`navigator.wakeLock`、`ResizeObserver`、`Battery API`、网络类型。
+1. 能力探测：`navigator.wakeLock`、`ResizeObserver`、`Battery API`、网络类型，结果进入 `deviceStore`。
 2. 无 Wake Lock → 提示用 Fully Kiosk Browser（全屏 + 常亮 + 开机自启）。
-3. 低配模式：关闭动效、降低刷新频率、静态化 ticker。
-4. 离线：Service Worker 缓存应用壳；IndexedDB 保存最后一帧 Schema。
+3. 低配模式：内存 ≤ 2GB、CPU ≤ 4 核、慢网（2g/3g）、省流量、低电量（≤ 20% 且未充电）任一命中即开启；关闭动效、停 ticker 轮播、时钟降频到 60 秒。屏端可手动覆盖为强制 / 关闭。
+4. 离线：Service Worker（`public/sw.js`，仅生产注册）缓存应用壳；最后一帧由 localStorage 快照保留。
 5. 低电量：降低亮度、关闭过渡、暂停非必要轮询。
+6. 心跳：WebSocket 每 5 秒发应用层 `ping`，连续 3 次无 `pong` 标记 `degraded`，连续 6 次主动断开重连。
 
 ---
 
@@ -244,7 +306,7 @@ DOM + CSS 令牌
 | 帧率 | ≥ 30 fps（低配模式 ≥ 20 fps） |
 | 同步延迟 P95 | ≤ 500 ms（同区域） |
 | 内存占用 | ≤ 200 MB |
-| 单次 AI 生成 | ≤ 5 s，超时进入过渡态 |
+| 单次 AI 生成 | 服务端 ≤ 45 s；5 s 后显示过渡态 |
 
 ---
 
@@ -254,6 +316,7 @@ DOM + CSS 令牌
 - 展示数据最小化：只同步渲染所需的字段。
 - 空间令牌可随时重置；成员可退出并清除自己的状态。
 - 可见性 `private` 的内容永不下发到显示端。
+- 数据可带走：控制端导出 JSON 只含空间、屏、Mode 与公共事件，不含 private 留言。
 - AI 请求脱敏：不上传成员真实姓名以外的身份信息，不传设备标识。
 
 ---

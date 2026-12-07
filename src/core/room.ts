@@ -1,0 +1,146 @@
+import type { Mode, ModeEvent, ResetEvent, ScreenSpec, Space, SpaceEvent } from './model'
+import { safeValidateScreenSpec } from './schema'
+
+export const MAX_EVENTS = 50
+export const MAX_MODE_HISTORY = 10
+
+/** 房间完整状态：服务端落库与客户端快照共用同一结构。 */
+export interface RoomSnapshot {
+  space: Space
+  spec: ScreenSpec
+  mode: Mode | null
+  events: SpaceEvent[]
+}
+
+/** 旧快照没有 mode 时，用当前 spec 构造一个 preset 版本，避免破坏性迁移。 */
+export function createPresetMode(spec: ScreenSpec): Mode {
+  return {
+    id: 'mode-preset',
+    title: spec.meta.title,
+    spec,
+    source: 'preset',
+    lifecycle: 'permanent',
+    version: 1,
+    history: [],
+  }
+}
+
+export function normalizeMode(mode: Mode | null | undefined, spec: ScreenSpec): Mode {
+  if (!mode) return createPresetMode(spec)
+
+  const validated = safeValidateScreenSpec(mode.spec)
+  if (!validated.ok) return createPresetMode(spec)
+
+  const history = Array.isArray(mode.history)
+    ? mode.history
+        .map((item) => safeValidateScreenSpec(item))
+        .filter((item): item is { ok: true; spec: ScreenSpec } => item.ok)
+        .map((item) => item.spec)
+        .slice(0, MAX_MODE_HISTORY)
+    : []
+
+  return {
+    id: typeof mode.id === 'string' && mode.id ? mode.id : 'mode-preset',
+    title:
+      typeof mode.title === 'string' && mode.title.trim()
+        ? mode.title.trim().slice(0, 24)
+        : validated.spec.meta.title,
+    prompt: typeof mode.prompt === 'string' && mode.prompt.trim() ? mode.prompt : undefined,
+    spec: validated.spec,
+    source: mode.source === 'ai' || mode.source === 'manual' ? mode.source : 'preset',
+    lifecycle: 'permanent',
+    version:
+      Number.isInteger(mode.version) && mode.version > 0 ? mode.version : 1,
+    history,
+  }
+}
+
+export function applyEventToSpace(space: Space, event: SpaceEvent): Space {
+  if (event.type === 'presence') {
+    return {
+      ...space,
+      members: space.members.map((member) =>
+        member.id === event.payload.memberId
+          ? { ...member, presence: event.payload.presence, eta: event.payload.eta }
+          : member,
+      ),
+    }
+  }
+
+  if (event.type === 'member' && event.payload.action === 'remove') {
+    return {
+      ...space,
+      members: space.members.filter(
+        (member) => member.id !== event.payload.memberId || member.role === 'owner',
+      ),
+    }
+  }
+
+  if (event.type === 'rules') {
+    return { ...space, rules: event.payload.rules }
+  }
+
+  return space
+}
+
+/** `private` 内容永不下发到显示端，v0.2 直接在服务端拒绝。 */
+export function isShareableEvent(event: SpaceEvent): boolean {
+  return event.visibility !== 'private'
+}
+
+/** 应用新屏：慢层 spec 与 mode 一起更新，保留最近 10 版历史。 */
+export function applyMode(state: RoomSnapshot, event: ModeEvent): RoomSnapshot {
+  const validated = safeValidateScreenSpec(event.payload.spec)
+  if (!validated.ok) return state
+
+  const current = normalizeMode(state.mode, state.spec)
+  const mode: Mode = {
+    id: event.id,
+    title: event.payload.title?.trim().slice(0, 24) || current.title,
+    prompt: event.payload.prompt?.trim() || undefined,
+    spec: validated.spec,
+    source: event.payload.source,
+    lifecycle: 'permanent',
+    version: current.version + 1,
+    history: [current.spec, ...current.history].slice(0, MAX_MODE_HISTORY),
+  }
+
+  return {
+    space: state.space,
+    spec: mode.spec,
+    mode,
+    events: [event, ...state.events].slice(0, MAX_EVENTS),
+  }
+}
+
+/**
+ * 清空：事件、投票与历史全部丢弃，只留这条 reset 事件；
+ * 成员、规则与空间身份保留，避免"清数据"等于"解散空间"。
+ */
+export function applyReset(state: RoomSnapshot, event: ResetEvent): RoomSnapshot {
+  const validated = safeValidateScreenSpec(event.payload.spec)
+  if (!validated.ok) return state
+
+  return {
+    space: state.space,
+    spec: validated.spec,
+    mode: createPresetMode(validated.spec),
+    events: [event],
+  }
+}
+
+/**
+ * 事件归并成快照：按 event.id 去重，保证断线重连补发不会产生重复留言。
+ * 屏上展示由 `scheduler` 从事件实时推导，不再改写 Schema（快层不写死进慢层）。
+ */
+export function reduceRoom(state: RoomSnapshot, event: SpaceEvent): RoomSnapshot {
+  if (state.events.some((item) => item.id === event.id)) return state
+
+  if (event.type === 'mode') return applyMode(state, event)
+  if (event.type === 'reset') return applyReset(state, event)
+
+  const space = applyEventToSpace(state.space, event)
+  const events = [event, ...state.events].slice(0, MAX_EVENTS)
+
+  return { space, spec: state.spec, mode: state.mode, events }
+}

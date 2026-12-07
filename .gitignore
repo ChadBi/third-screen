@@ -39,3 +39,6 @@ test-results/
 
 # Cloudflare
 .wrangler/
+
+# 工具产物
+.screenshots/
