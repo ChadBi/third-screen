@@ -106,7 +106,7 @@ export function ControlPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col gap-5 px-5 pb-8 pt-6">
+    <div className="mx-auto min-h-[100dvh] w-full max-w-md px-5 pb-8 pt-6 md:max-w-5xl">
       <header className="flex items-start justify-between gap-4">
         <div>
           <p className="text-[11px] tracking-[0.28em] text-[var(--muted)]">CONTROL</p>
@@ -131,13 +131,14 @@ export function ControlPage() {
         </a>
       </header>
 
-      <CloudPanel />
+      <div className="mt-5 grid grid-cols-1 items-start gap-5 md:grid-cols-2">
+        <CloudPanel />
 
-      <TodayPanel />
+        <TodayPanel />
 
-      <AiPanel />
+        <AiPanel />
 
-      <VotePanel />
+        <VotePanel />
 
       <section className="rounded-3xl bg-[var(--surface)] p-5">
         <p className="text-xs tracking-[0.18em] text-[var(--muted)]">我的状态</p>
@@ -442,7 +443,9 @@ export function ControlPage() {
         </section>
       ) : null}
 
-      <footer className="text-xs leading-relaxed text-[var(--muted)]">
+      </div>
+
+      <footer className="mt-5 text-xs leading-relaxed text-[var(--muted)]">
         在旧手机上打开 <span className="text-[var(--text)]">/display</span> 并全屏，就是第三块屏。
       </footer>
     </div>

@@ -284,6 +284,8 @@ pnpm smoke
 | iOS 16.4+ | 可作为控制端；显示端不承诺 |
 | 桌面 | Chrome / Edge / Safari 最新版 |
 
+PWA：`public/manifest.webmanifest` 提供安装信息（`display=standalone`），屏端可装到主屏独立运行；页面通过 `viewport-fit=cover` 与 `safe-area-inset-*` 适配刘海屏。
+
 降级策略：
 
 1. 能力探测：`navigator.wakeLock`、`ResizeObserver`、`Battery API`、网络类型，结果进入 `deviceStore`。

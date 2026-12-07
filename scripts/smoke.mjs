@@ -62,6 +62,14 @@ await check('Service Worker', async () => {
   pass('Service Worker')
 })
 
+await check('PWA Manifest', async () => {
+  const response = await fetch(`${web}/manifest.webmanifest`)
+  if (!response.ok) return fail('PWA Manifest', `HTTP ${response.status}`)
+  const manifest = await response.json()
+  if (manifest.display !== 'standalone') return fail('PWA Manifest', 'display 不是 standalone')
+  pass('PWA Manifest')
+})
+
 if (failed > 0) {
   console.error(`\n${failed} 项失败`)
   process.exit(1)
