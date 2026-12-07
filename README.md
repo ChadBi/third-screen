@@ -42,6 +42,11 @@ pnpm build
 
 当前版本 v0.2：在 v0.1 单机骨架之上增加云端房间——创建/加入空间、6 位配对码与二维码、Worker + Durable Object 实时同步、断线重连补发。不启动 Worker 时仍可完整体验单机双标签页模式。
 
+线上地址：
+
+- 前端：https://third-screen.pages.dev
+- Worker：https://third-screen.chadbi1978.workers.dev （`/health` 返回版本与时间）
+
 ### 部署
 
 ```bash

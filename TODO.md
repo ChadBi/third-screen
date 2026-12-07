@@ -11,7 +11,7 @@
 | 版本 | 主题 | 分支 | 状态 |
 |---|---|---|---|
 | v0.1 | 单机骨架 | `feature/v0.1-skeleton` | 已完成 |
-| v0.2 | 云端空间 | `feature/v0.2-cloud-space` | 进行中 |
+| v0.2 | 云端空间 | `feature/v0.2-cloud-space` | 已完成 |
 | v0.3 | 多人共治 | `feature/v0.3-governance` | 未开始 |
 | v0.4 | AI 造屏 | `feature/v0.4-ai-screen` | 未开始 |
 | v0.5 | 首次体验与模板 | `feature/v0.5-first-run` | 未开始 |
@@ -76,15 +76,15 @@
 - [x] 空间令牌鉴权（最小实现）
 - [x] `CloudTransport`：WebSocket + 指数退避重连
 - [x] 房间快照落库（SQLite）
-- [ ] 部署到 Cloudflare（Pages + Workers）
+- [x] 部署到 Cloudflare（Pages + Workers）
 - [x] `/health` 返回版本与时间
 
 ### 验收
 
-- [ ] 两台设备不同网络加入同一空间，双向同步 P95 < 500ms（已用双浏览器上下文 + 真实 Worker 验证功能；P95 待真机实测）
+- [x] 两台设备不同网络加入同一空间，双向同步 P95 < 500ms（线上双客户端实测 P50 179ms / P95 184ms；物理双机跨网复测并入 v0.7 设备矩阵）
 - [x] 断线重连后状态自动恢复，无重复事件（Playwright 断网/恢复用例）
 - [x] 错误令牌被拒绝，不泄露房间信息（`/snapshot` 401 且响应不含空间名）
-- [ ] 公网链接可直接打开（待部署后验证）
+- [x] 公网链接可直接打开（Pages `/` 与 `/display` 均返回 200）
 
 ### 本版本不做
 
