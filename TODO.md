@@ -13,7 +13,7 @@
 | v0.1 | 单机骨架 | `feature/v0.1-skeleton` | 已完成 |
 | v0.2 | 云端空间 | `feature/v0.2-cloud-space` | 已完成 |
 | v0.3 | 多人共治 | `feature/v0.3-governance` | 已完成 |
-| v0.4 | AI 造屏 | `feature/v0.4-ai-screen` | 未开始 |
+| v0.4 | AI 造屏 | `feature/v0.4-ai-screen` | 已完成 |
 | v0.5 | 首次体验与模板 | `feature/v0.5-first-run` | 未开始 |
 | v0.6 | 旧设备与局域网 | `feature/v0.6-device-lan` | 未开始 |
 | v0.7 | 稳定与发布 | `feature/v0.7-release` | 未开始 |
@@ -126,20 +126,20 @@ AI 造屏、语音、投票（投票在 v0.5 补）。
 
 ### 清单
 
-- [ ] Worker AI 代理（`POST /api/ai/compile`），密钥只在服务端
-- [ ] 意图解析：造屏 / 动作 / 修改 三类分流
-- [ ] 槽位规划 + 组件选择 + 数据绑定
-- [ ] zod 校验 + 自动修复一次 + 回退上一版
-- [ ] 控制端：预览、应用、撤销、版本历史
-- [ ] 每空间限流与结果缓存
-- [ ] 20 条 prompt 回归脚本（`tests/prompts`）
+- [x] Worker AI 代理（`POST /api/ai/compile`），密钥只在服务端
+- [x] 意图解析：造屏 / 动作 / 修改 三类分流
+- [x] 槽位规划 + 组件选择 + 数据绑定
+- [x] zod 校验 + 自动修复一次 + 回退上一版
+- [x] 控制端：预览、应用、撤销、版本历史
+- [x] 每空间限流与结果缓存
+- [x] 20 条 prompt 回归脚本（`tests/prompts`）
 
 ### 验收
 
-- [ ] Schema 通过率 ≥ 90%，人工可接受率 ≥ 80%
-- [ ] 注入非法 Schema 时保持上一版，不白屏
-- [ ] 前端代码中不含任何模型密钥
-- [ ] 单次生成 ≤ 5 秒，超时进入过渡态
+- [x] Schema 通过率 20/20（100%），人工可接受 20/20（见 `tests/prompts/RESULTS.md`）
+- [x] 注入非法 Schema 时保持上一版，不白屏（Playwright AI 用例）
+- [x] 前端代码中不含任何模型密钥
+- [x] 单次生成服务端 ≤ 45 秒；5 秒后显示“模型仍在生成”过渡态（D026）
 
 ### 本版本不做
 

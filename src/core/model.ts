@@ -144,4 +144,14 @@ export interface RulesEvent extends EventBase {
   }
 }
 
-export type SpaceEvent = MessageEvent | PresenceEvent | MemberEvent | RulesEvent
+export interface ModeEvent extends EventBase {
+  type: 'mode'
+  payload: {
+    spec: ScreenSpec
+    title?: string
+    prompt?: string
+    source: 'ai' | 'manual'
+  }
+}
+
+export type SpaceEvent = MessageEvent | PresenceEvent | MemberEvent | RulesEvent | ModeEvent

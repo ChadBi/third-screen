@@ -46,10 +46,31 @@ describe('ScreenSpec 校验', () => {
     expect(safeValidateScreenSpec(spec).ok).toBe(false)
   })
 
-  it('拒绝与背景对比度不足的强调色', () => {
+  it('拒绝与背景对比度低于 4.5:1 的强调色', () => {
     const spec = createSpec()
     spec.theme.accent = '#0B0E13'
 
     expect(() => validateScreenSpec(spec)).toThrow(/对比度/)
+
+    const borderline = createSpec()
+    borderline.theme.accent = '#737373'
+    expect(() => validateScreenSpec(borderline)).toThrow(/对比度/)
+  })
+
+  it('接受与背景对比度达标的强调色', () => {
+    const spec = createSpec()
+    spec.theme.accent = '#8b96a8'
+
+    expect(() => validateScreenSpec(spec)).not.toThrow()
+  })
+
+  it('拒绝非法的 clock 与 presence props', () => {
+    const clock = createSpec()
+    clock.slots.header[0].props = { format: 'MM:ss' }
+    expect(safeValidateScreenSpec(clock).ok).toBe(false)
+
+    const presence = createSpec()
+    presence.slots.main[0].props = { show: 'grid' }
+    expect(safeValidateScreenSpec(presence).ok).toBe(false)
   })
 })

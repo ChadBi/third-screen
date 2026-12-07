@@ -14,7 +14,8 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
-      command: 'pnpm exec wrangler dev --port 8787 --ip 127.0.0.1',
+      command:
+        'pnpm exec wrangler dev --port 8787 --ip 127.0.0.1 --var AI_MOCK:1 --var ENVIRONMENT:test --var AI_RATE_PER_MIN:6',
       url: 'http://127.0.0.1:8787/health',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

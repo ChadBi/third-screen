@@ -4,7 +4,7 @@
 
 用闲置的旧手机/旧平板，做成一块多人共用的空间屏：今天当门牌，明天当倒计时，后天当照片墙。核心不是"看板"，而是 **一句话造屏** 与 **多成员共治**。
 
-**当前状态**：v0.3 多人共治（v0.1 单机骨架、v0.2 云端空间已完成）。
+**当前状态**：v0.4 AI 造屏（v0.1 单机骨架、v0.2 云端空间、v0.3 多人共治已完成）。
 
 ---
 
@@ -35,12 +35,25 @@ pnpm dev          # 终端 2：控制端 http://localhost:5173/
 
 pnpm test         # 单元测试
 pnpm test:e2e     # Playwright；会自动启动 Vite 与 wrangler dev
+pnpm test:prompts # 20 条 prompt 回归；需先启动 pnpm dev:api
 pnpm lint
 pnpm typecheck
 pnpm build
 ```
 
-当前版本 v0.3：在云端空间之上加入冲突治理——评分调度、紧急项 15 分钟衰减、静默时段、三档可见性、成员移除与规则设置。不启动 Worker 时仍可完整体验单机双标签页模式。
+当前版本 v0.4：在云端空间与冲突治理之上加入 AI 造屏——一句话生成主题与四槽排布，控制端可预览、应用、撤销；失败保留上一版。AI 需要 Worker 与云端空间，不启动 Worker 时仍可完整体验单机双标签页模式。
+
+### AI 配置
+
+```bash
+# 本地：复制模板并填入真实 Key（.dev.vars 已被 .gitignore 忽略）
+cp .dev.vars.example .dev.vars
+
+# 生产：Key 只进 Worker secret，不要写进仓库
+pnpm exec wrangler secret put AI_API_KEY
+```
+
+`AI_BASE_URL` / `AI_MODEL` / `ENVIRONMENT` 在 `wrangler.jsonc` 的 vars 中维护。
 
 线上地址：
 

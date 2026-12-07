@@ -1,0 +1,418 @@
+{
+  "base": "http://127.0.0.1:8787",
+  "ranAt": "2026-12-07T15:36:14.698Z",
+  "total": 20,
+  "passed": 20,
+  "passRate": 1,
+  "p95": 35051,
+  "results": [
+    {
+      "id": 1,
+      "prompt": "现在几点？",
+      "expect": "clock",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 13270,
+      "spec": {
+        "title": "现在几点",
+        "tone": "calm",
+        "theme": "desk-cool",
+        "counts": {
+          "clock": 2,
+          "note": 2
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 2,
+      "prompt": "距离考研还有多少天，深色大字",
+      "expect": "countdown + dark",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 15682,
+      "spec": {
+        "title": "考研倒计时·深色大字",
+        "tone": "calm",
+        "theme": "dorm-night",
+        "counts": {
+          "clock": 1,
+          "note": 4,
+          "presence": 1
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 3,
+      "prompt": "今天谁在宿舍？",
+      "expect": "presence",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 35051,
+      "spec": {
+        "title": "今天谁在宿舍",
+        "tone": "calm",
+        "theme": "dorm-night",
+        "counts": {
+          "clock": 1,
+          "presence": 1,
+          "note": 4
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 4,
+      "prompt": "帮我想一句今晚别熬夜的话",
+      "expect": "note",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 21799,
+      "spec": {
+        "title": "今晚早点睡",
+        "tone": "calm",
+        "theme": "dorm-night",
+        "counts": {
+          "clock": 1,
+          "note": 4,
+          "presence": 1
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 5,
+      "prompt": "把本周值日表放上去",
+      "expect": "list",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 9446,
+      "spec": {
+        "title": "本周值日表",
+        "tone": "calm",
+        "theme": "dorm-night",
+        "counts": {
+          "clock": 1,
+          "note": 2,
+          "presence": 1
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 6,
+      "prompt": "放一张我们的合照",
+      "expect": "image 占位",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 17438,
+      "spec": {
+        "title": "我们的合照",
+        "tone": "warm",
+        "theme": "home-warm",
+        "counts": {
+          "clock": 1,
+          "note": 2,
+          "presence": 1
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 7,
+      "prompt": "今天天气怎么样",
+      "expect": "metric",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 7076,
+      "spec": {
+        "title": "天气屏·无数据源",
+        "tone": "calm",
+        "theme": "desk-cool",
+        "counts": {
+          "clock": 1,
+          "note": 2,
+          "presence": 1
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 8,
+      "prompt": "晚饭吃什么，投个票",
+      "expect": "vote",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 10132,
+      "spec": {
+        "title": "晚饭投票",
+        "tone": "warm",
+        "theme": "home-warm",
+        "counts": {
+          "clock": 1,
+          "note": 4,
+          "presence": 1
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 9,
+      "prompt": "我回来了",
+      "expect": "状态事件",
+      "status": 200,
+      "intent": "action",
+      "pass": true,
+      "latency": 29,
+      "spec": null,
+      "error": "这是一条状态或动作，不生成新屏",
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 10,
+      "prompt": "做个生日倒计时，粉色，圆润一点",
+      "expect": "countdown + warm",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 19381,
+      "spec": {
+        "title": "生日倒计时·粉色圆润",
+        "tone": "warm",
+        "theme": "home-warm",
+        "counts": {
+          "clock": 1,
+          "note": 6,
+          "presence": 1
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 11,
+      "prompt": "明天早八，提醒我",
+      "expect": "note + countdown",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 10399,
+      "spec": {
+        "title": "明早八点提醒",
+        "tone": "calm",
+        "theme": "dorm-night",
+        "counts": {
+          "clock": 1,
+          "note": 5
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 12,
+      "prompt": "考试周模式，东西少一点",
+      "expect": "density=low",
+      "status": 200,
+      "intent": "modify",
+      "pass": true,
+      "latency": 6889,
+      "spec": {
+        "title": "考试周·极简",
+        "tone": "calm",
+        "theme": "desk-cool",
+        "counts": {
+          "clock": 1,
+          "note": 2,
+          "presence": 1
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 13,
+      "prompt": "深夜了，别太亮",
+      "expect": "静默 / 暗色",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 18603,
+      "spec": {
+        "title": "深夜微光",
+        "tone": "calm",
+        "theme": "dorm-night",
+        "counts": {
+          "clock": 1,
+          "note": 2,
+          "presence": 1
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 14,
+      "prompt": "每天换一句鼓励我的话",
+      "expect": "note 句库轮换",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 6775,
+      "spec": {
+        "title": "每天一句鼓励",
+        "tone": "warm",
+        "theme": "home-warm",
+        "counts": {
+          "clock": 1,
+          "note": 5
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 15,
+      "prompt": "做个毕业倒计时",
+      "expect": "countdown",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 44676,
+      "spec": {
+        "title": "毕业倒计时",
+        "tone": "calm",
+        "theme": "desk-cool",
+        "counts": {
+          "clock": 1,
+          "note": 3,
+          "presence": 1
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 16,
+      "prompt": "显示我的快递到哪了",
+      "expect": "拒绝并说明无数据源",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 8505,
+      "spec": {
+        "title": "快递进度",
+        "tone": "calm",
+        "theme": "desk-cool",
+        "counts": {
+          "clock": 1,
+          "note": 3,
+          "presence": 1
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 17,
+      "prompt": "做个 25 分钟专注计时",
+      "expect": "countdown",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 8426,
+      "spec": {
+        "title": "25 分钟专注",
+        "tone": "calm",
+        "theme": "desk-cool",
+        "counts": {
+          "clock": 1,
+          "note": 4,
+          "presence": 1
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 18,
+      "prompt": "宿舍门牌：301，4 个人",
+      "expect": "presence + clock",
+      "status": 200,
+      "intent": "build",
+      "pass": true,
+      "latency": 18754,
+      "spec": {
+        "title": "301 宿舍门牌",
+        "tone": "calm",
+        "theme": "dorm-night",
+        "counts": {
+          "note": 3,
+          "presence": 1,
+          "clock": 1
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 19,
+      "prompt": "把留言放大一点",
+      "expect": "走编辑链路",
+      "status": 200,
+      "intent": "modify",
+      "pass": true,
+      "latency": 6190,
+      "spec": {
+        "title": "留言放大屏",
+        "tone": "calm",
+        "theme": "dorm-night",
+        "counts": {
+          "clock": 1,
+          "note": 2,
+          "presence": 1
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    },
+    {
+      "id": 20,
+      "prompt": "换个配色，暖一点",
+      "expect": "只改主题令牌",
+      "status": 200,
+      "intent": "modify",
+      "pass": true,
+      "latency": 22593,
+      "spec": {
+        "title": "暖色小屏",
+        "tone": "warm",
+        "theme": "home-warm",
+        "counts": {
+          "clock": 1,
+          "note": 2,
+          "presence": 1
+        }
+      },
+      "error": null,
+      "verdict": "待人工判定"
+    }
+  ]
+}

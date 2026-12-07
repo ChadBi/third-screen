@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { nextDaytime } from './time'
 
 interface SpacePayload {
   spaceId: string
@@ -11,7 +12,7 @@ test('云端双端同步、断线补发与错误令牌拒绝', async ({ context,
   expect(health.ok()).toBeTruthy()
 
   const healthBody = (await health.json()) as { version: string; time: string }
-  expect(healthBody.version).toBe('0.3.0')
+  expect(healthBody.version).toBe('0.4.0')
   expect(Number.isNaN(Date.parse(healthBody.time))).toBe(false)
 
   const created = await request.post('/api/spaces', { data: { name: '云端测试空间' } })
@@ -25,6 +26,7 @@ test('云端双端同步、断线补发与错误令牌拒绝', async ({ context,
   const query = `?space=${encodeURIComponent(space.spaceId)}&token=${encodeURIComponent(space.token)}`
 
   const display = await context.newPage()
+  await display.clock.install({ time: nextDaytime() })
   await display.goto(`/display${query}`)
   await expect(display.locator('[data-slot="main"]')).toBeVisible()
 

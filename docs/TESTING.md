@@ -29,6 +29,9 @@
 ## 3. 20 条 prompt 回归集
 
 > 每次改动 AI 链路或 Schema 都必须全量跑。判定：✅ 可直接用 / ⚠️ 需微调 / ⛔ 应拒绝。
+>
+> 本地运行：先 `pnpm dev:api`，再 `pnpm test:prompts`。技术结果写入 `tests/prompts/results.json`，人工判定汇总到 `tests/prompts/RESULTS.md`。
+> 供应商实测单次 6–45 秒；控制端 5 秒后显示“模型仍在生成”，服务端 45 秒超时后回退上一版（D026）。
 
 | # | Prompt | 期望 | 风险点 |
 |---|---|---|---|
