@@ -308,6 +308,7 @@ score = 0.5 × priority + 0.3 × urgency + 0.15 × fairness + 0.05 × recency
 | `docs/DESIGN.md` | 视觉与交互规范 |
 | `docs/TESTING.md` | 测试策略与 prompt 回归集 |
 | `docs/DECISIONS.md` | 关键决策记录 |
+| `docs/CHANGELOG.md` | 版本变更记录 |
 | `TODO.md` | 按版本拆分的执行清单 |
 | `AGENTS.md` | 协作与开发硬约束 |
 | `第三块屏-项目简报.md` | 调研过程与背景资料 |
