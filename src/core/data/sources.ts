@@ -17,9 +17,13 @@ export const DATA_SOURCES: DataSourceMeta[] = [
   { id: 'static', title: '文档静态内容', privacy: 'public', requires: [] },
   { id: 'members', title: '空间成员与在场', privacy: 'public', requires: ['members'] },
   { id: 'metric', title: '单值指标', privacy: 'public', requires: [] },
+  { id: 'feed', title: '公共留言流', privacy: 'public', requires: ['members'] },
   { id: 'todo', title: '本地待办', privacy: 'public', requires: ['storage'] },
+  { id: 'calendar', title: '日历事件', privacy: 'public', requires: ['storage'] },
+  { id: 'notebook', title: '本机记事本', privacy: 'local', requires: ['storage'] },
   { id: 'poll', title: '投票汇总', privacy: 'public', requires: ['members'] },
-  { id: 'asset', title: '图片与文件', privacy: 'public', requires: ['storage'] },
+  // D043：照片副本只存本机 IndexedDB，不进 Transport / AI / 导出。
+  { id: 'asset', title: '图片与文件', privacy: 'local', requires: ['storage'] },
 ]
 
 export const DATA_SOURCE_IDS = DATA_SOURCES.map((source) => source.id)

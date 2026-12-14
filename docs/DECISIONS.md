@@ -53,6 +53,9 @@
 | D045 | 2026-12-15 | CI 基线用 GitHub Actions，主流程 Node 20 + pnpm 10 只跑 lint / typecheck / 单测；E2E 用 Node 22（wrangler 4 要求 ≥ 22.12）拆成定时 + 手动触发 | 主流程要快且零密钥，单测已能覆盖评分、Schema、协议与合并；E2E 依赖 wrangler 与 Chromium、耗时且易抖动，放夜间与手动不阻塞 PR | E2E 也进 PR 必过 / 不建 CI 继续人工跑 | 已定 |
 | D046 | 2026-12-15 | M1 组件数据同步沿用现有 Transport 协议：`todo` / `calendar` 按组件定义 payload schema，按字段做 LWW；具体帧格式由开发实现时确定并记入本文件 | 不为两个组件新造同步通道，复用已验证的 op / 快照 / 断线重放；字段级 LWW 避免整条覆盖导致另一端修改丢失 | 新造 data-op 协议 / 整条覆盖 | 已定 |
 | D047 | 2026-12-15 | 轮播类组件支持自定义间隔 5–3600 秒；`perfTier=low` 下限 10 秒；manifest `perf.timers` 增加 `custom`，间隔放组件 props | 相册与信息板需要按场景拉长停留时间；旧机需避免高频重绘与定时唤醒 | 固定 20 秒 / 不设上限 | 已定 |
+| D048 | 2026-12-15 | M1 组件通过 `WidgetRuntime` 上下文取运行时数据（分钟时钟、perfTier、公共 feed、静默与紧急计数），不直接读 `spaceStore`、不各自持有全局定时器；屏幕由 `DisplayShell` 注入 | DataSourceRegistry 尚未落地，但六个组件需要同一份时间与 feed；上下文比让每个组件直连 store 更接近 C-04，也不改 Transport / Worker 契约 | 组件直接 `useSpaceStore` / 每个组件自建 `setInterval` | 已定（M1） |
+| D049 | 2026-12-15 | M1 首版数据面只落地本机 IndexedDB 与同浏览器标签页的 BroadcastChannel 刷新；`todo` / `calendar` 的跨端数据 op 与字段级 LWW 帧格式留到 D046 后续实现；`album` / `notebook` 按 D043 永不同步 | 先保证六个组件可本地完整使用、private 边界可验证；跨端 op 需要改协议、Worker 与合并逻辑，放同一 PR 会把风险从组件层扩散到同步层 | 在组件 PR 里同时重写 Transport / room | 已定（M1） |
+| D050 | 2026-12-15 | 控制端 M1 用 `ScreenDoc` 本地存储承载组件与配置，显示端优先渲染该文档，缺省回退 v1 `ScreenSpec` 迁移；不引入可视化拖拽编辑器 | 需要最小可用入口验证 manifest + 布局 + 数据层；op log / 撤销 / 多人编辑属 M2 编辑器范围，提前做会扩大范围 | 直接扩 v1 四槽 / 在 M1 做完整编辑器 | 已定（M1） |
 
 ---
 

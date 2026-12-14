@@ -4,6 +4,21 @@
 
 ## [Unreleased]
 
+### Added
+- M1 首批 6 个组件：`clock` / `album` / `board` / `todo` / `calendar` / `notebook`；均提供 manifest（props schema、默认值、数据源、性能成本、懒加载 renderer）并接入 `LayoutRenderer`。
+- 组件运行时 `WidgetRuntime`：分钟时钟、性能档、公共留言 feed、静默与紧急计数由 `DisplayShell` 注入，组件不直接读 store（D048）。
+- 本机数据层：IndexedDB 保存相册照片/缩略图、待办、日历事件与记事本正文；同浏览器标签页通过 BroadcastChannel 刷新（D049）。
+- 控制端最小配置入口：添加组件、改 props / 尺寸、导入照片、增删待办与日历事件、记事本自动保存（D050）。
+- `todo` 200 条窗口化（低配固定 5 条）、`clock` 分钟边界刷新、轮播 5–3600 秒且低配下限 10 秒（D047）。
+
+### Changed
+- manifest `perf.timers` 增加 `custom`；数据源新增 `feed` / `calendar` / `notebook`，`asset` 隐私改为 `local`（D043）。
+- 显示端优先渲染本地 `ScreenDoc`，缺省继续回退 v1 `ScreenSpec` 迁移结果。
+- 布局块改为同层均分高度，避免图片或长列表把整屏撑破。
+
+### Notes
+- 本 PR 只落地 M1 组件与本机数据面；`todo` / `calendar` 跨端同步帧与合并留给 D046 后续，`album` / `notebook` 按 D043 永不同步。
+
 ### Changed
 - 产品定位重构为「旧手机万金油平台」：一句话造屏，覆盖宿舍、居家办公、玄关、工位等任意场景；作废 3 模板 / 8 组件 / 4 规则 MVP 边界（D037）。
 - 明确不做 iOS，Android 8+ 与鸿蒙优先（D038）；允许重构与丢弃旧代码，PWA 主线 + M3 App 打包（D039/D040）。
