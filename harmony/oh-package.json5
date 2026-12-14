@@ -1,0 +1,8 @@
+{
+  "modelVersion": "5.0.0",
+  "name": "third-screen",
+  "version": "2.0.0",
+  "description": "第三块屏 · HarmonyOS NEXT 显示端壳",
+  "dependencies": {},
+  "devDependencies": {}
+}

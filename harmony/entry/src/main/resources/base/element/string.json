@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "第三块屏显示端外壳"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "第三块屏显示端"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "第三块屏"
+    },
+    {
+      "name": "mic_reason",
+      "value": "录一段语音便签"
+    }
+  ]
+}
