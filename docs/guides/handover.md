@@ -1,6 +1,6 @@
-# 第三块屏 · v2.1.0 交付说明
+# 第三块屏 · v2.1.1 交付说明
 
-> 版本：`2.1.0` · 日期：2026-12-15 · 基线：`develop@3d0428b`（发布标签 `v2.1.0`）
+> 版本：`2.1.1` · 日期：2026-12-15 · 基线：`develop@b8f5cde`（发布标签 `v2.1.1`）
 > 读者：拿到这一版准备开始用、或准备继续投入的人
 > 写法约定：只写代码、Release 附件与实际检查能核对的事实；**没验证过的写「未验证」，没实现的写「未做」**，不把计划当结果。
 
@@ -21,19 +21,20 @@
 | App 加入空间 | 已交付（真机未测） | App 首次打开二选一：单机模式，或输入控制端 6 位配对码加入空间；令牌存本机，重启自动重连；屏端设置可切换 / 退出空间。`src/pages/DisplayJoin.tsx`、D082 |
 | 照片 P2P 上屏 | 已交付（真机与弱网未测） | 控制端选图后点「发送照片到屏幕」，经同一空间的 P2P DataChannel 直传；最长边 1600px、JPEG 0.8、单张 ≤ 2 MB、64 KB 分块、SHA-256 校验与缺块补发；屏端落本机 IndexedDB，**不进云端、不进房间快照**。`src/core/photoTransfer.ts`、`src/pages/PhotoSendPanel.tsx`、D084 |
 | 夜间守护 | 已交付（真机未测） | 显示端按本机时段自动压暗，触摸唤醒，可选极简时钟与防烧屏位移；设置只存本机，不进 `ScreenDoc`、不同步。`src/renderer/use-night-mode.ts`、D083 |
+| 自定义服务器地址 | 已交付（真机未验证自建域名与证书） | 控制端「云端空间」、屏端「加入空间」与屏端设置可填自建 Worker 地址；只收 HTTPS、保存前探测 `/health`、切换后核验空间令牌、可恢复默认（`VITE_API_BASE`）。地址只存本机，不进 `ScreenDoc`、不同步、不导出。`src/core/api-base.ts`、`src/pages/ServerAddressPanel.tsx`、D086 |
 | 鸿蒙 Web 壳 | 代码已入库，**未编译、未上机** | `harmony/` 为 Stage 工程，用 ArkWeb 加载打进 `rawfile/web/` 的 `dist`；未在 DevEco Studio 编译，全屏 / 常亮 / IndexedDB / 同步 / WebRTC 均未验证。`docs/specs/M3-harmony-shell.md` |
 | Android 显示端壳 | 已交付（debug 签名） | Capacitor 8.7.1，`minSdk 26` / `targetSdk 36`，包名 `com.chadbi.thirdscreen`；常亮、沉浸全屏、屏幕固定、开机自启在屏端设置里。`android/`、`docs/specs/M3-packaging.md` |
 
 ### 1.2 代码与测试规模
 
-以下为 `develop@3d0428b` 的静态统计（本次没有在本机重跑测试，测试结果以 CI 记录为准）：
+以下为 `develop@b8f5cde` 的静态统计（本机重跑过 `pnpm lint` / `typecheck` / `test`，结果见下）：
 
 | 项 | 数量 |
 |---|---|
-| 前端源码 `src/` | 194 个文件，25,756 行（`.ts` / `.tsx` / `.css`） |
+| 前端源码 `src/` | 197 个文件，26,232 行（`.ts` / `.tsx` / `.css`） |
 | Worker `worker/` | 8 个文件，1,245 行 |
-| 测试代码 `tests/` | 68 个文件，9,463 行 |
-| 单元 / 集成测试 | 45 个 Vitest 文件，482 条用例 |
+| 测试代码 `tests/` | 72 个文件，10,346 行 |
+| 单元 / 集成测试 | 46 个 Vitest 文件，495 条用例（全部通过） |
 | E2E | 18 个 Playwright spec，60 条用例 |
 | 性能脚本 | 2 个（`m1-perf`、`m4-memory`） |
 | AI prompt 回归集 | 26 条（全部在 `AI_MOCK=1` 下跑 mock），距 40 条门禁还差 14 条 |
@@ -46,9 +47,9 @@
 | `.github/workflows/e2e.yml` | 定时（UTC 18:00，北京时间次日 02:00）与手动 | 安装 Chromium 后跑 `pnpm test:e2e`，自动拉起 Vite 与 `wrangler dev --var AI_MOCK=1`；**不进 PR 主流程** |
 | `.github/workflows/release.yml` | 推送 `v*` 标签或手动重跑 | 校验标签与 `package.json` 版本一致 → 构建 web 并检查预算、打 `web-dist.zip` → 构建双 ABI debug APK 并核对 `versionCode` / `versionName` → 生成 `SHA256SUMS.txt` → 创建 / 更新 GitHub Release |
 
-最近一次记录（GitHub Actions，UTC）：`develop` 的 CI `success`（2026-12-14T21:31Z），`v2.1.0` 的 Release `success`（2026-12-14T21:29Z）。
+最近一次记录（GitHub Actions，UTC）：`develop` 的 CI `success`（2026-12-14T21:31Z），`v2.1.0` 的 Release `success`（2026-12-14T21:29Z）；`v2.1.1` 的 CI 与 Release 记录见第 3 节。
 
-包体实测（生产构建 + `pnpm check:budget`，gzip）：首屏 JS **69.28 KB**（门禁 ≤ 170 KB）、首次加载合计 **76.45 KB**（≤ 280 KB）、CSS 6.66 KB；debug APK 单 ABI **4.09 MB**（≤ 12 MB）。
+包体实测（生产构建 + `pnpm check:budget`，gzip）：首屏 JS **69.29 KB**（门禁 ≤ 170 KB）、首次加载合计 **76.48 KB**（≤ 280 KB）、CSS 6.67 KB；debug APK 单 ABI 约 **4.1 MB**（≤ 12 MB，以 Release 附件为准）。
 
 ---
 
@@ -56,8 +57,8 @@
 
 ### 2.1 装哪个 APK
 
-1. 打开 [v2.1.0 Release](https://github.com/ChadBi/third-screen/releases/tag/v2.1.0)，下载 `third-screen-2.1.0-arm64-v8a-debug.apk`（约 4.09 MB）。2016 年后的设备基本都是 64 位，先装这个。
-2. 装不上（提示「解析包错误 / 应用未安装」）再换 `third-screen-2.1.0-armeabi-v7a-debug.apk`。本次两个包字节完全相同（SHA-256 一致），最可能的原因是当前壳里没有 ABI 相关原生库；这一点没有在分 ABI 的真机上验证过，等引入原生库后需要复核。
+1. 打开 [v2.1.1 Release](https://github.com/ChadBi/third-screen/releases/tag/v2.1.1)，下载 `third-screen-2.1.1-arm64-v8a-debug.apk`。2016 年后的设备基本都是 64 位，先装这个。
+2. 装不上（提示「解析包错误 / 应用未安装」）再换 `third-screen-2.1.1-armeabi-v7a-debug.apk`。两个包内容一致、只差打包 ABI 标记，v2.1.0 时两个文件字节完全相同（SHA-256 一致），最可能的原因是当前壳里没有 ABI 相关原生库；这一点没有在分 ABI 的真机上验证过，等引入原生库后需要复核。
 3. 校验完整性（建议）：
 
 ```bash
@@ -75,10 +76,10 @@ sha256sum -c SHA256SUMS.txt
 5. 不新增摄像头权限，**扫码加入未做**，只能手输 6 位数字。
 
 > **加入失败先检查服务器地址与 Worker 部署，不要先怀疑屏端。**
-> 本次检查 `https://third-screen.chadbi1978.workers.dev/health` 返回 **HTTP 000（不可达）**，所以线上 Worker 是否在线、是否已升到 `2.1.0` 都**没有确认**。
+> 本次检查 `https://third-screen.chadbi1978.workers.dev/health` 返回 **HTTP 000（不可达）**，所以线上 Worker 是否在线、是否已升到 `2.1.1` 都**没有确认**。
 >
 > 1. **服务器地址**：屏端「加入空间」页或 `···` →「空间连接」→「高级：服务器地址」，确认当前地址就是你要连的 Worker。保存前会探测 `/health` 并显示版本；填错、非 HTTPS 或不可达会被拒绝保存，留空即恢复默认（打包时的 `VITE_API_BASE`）。
-> 2. **Worker 健康检查**：`curl -s https://<你的-worker>/health` 应返回 `{"status":"ok","version":"2.1.0",...}`；返回 000、超时、404 或 HTML 就是 Worker 没部署或域名不对。
+> 2. **Worker 健康检查**：`curl -s https://<你的-worker>/health` 应返回 `{"status":"ok","version":"2.1.1",...}`；返回 000、超时、404 或 HTML 就是 Worker 没部署或域名不对。
 > 3. **Web 构建注入**：没注入 `VITE_API_BASE` 时 `/api/...` 会打到站点自己的域名（Pages 上通常 404）；现在也可以在「高级：服务器地址」里直接指定自建 Worker，不必重新构建。
 > 4. **APK 打包注入**：未注入时 App 回落线上 `https://third-screen.chadbi1978.workers.dev`；自建可以直接在 App 内填地址，注入了则作为默认值。
 > 5. **配对码**：确认没超过 10 分钟，控制端也没有换过空间。
@@ -91,7 +92,7 @@ sha256sum -c SHA256SUMS.txt
 > pnpm install
 > pnpm exec wrangler login
 > pnpm deploy:api        # 得到 https://third-screen.<subdomain>.workers.dev
-> curl https://third-screen.<subdomain>.workers.dev/health    # 应返回 version 2.1.0
+> curl https://third-screen.<subdomain>.workers.dev/health    # 应返回 version 2.1.1
 >
 > VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm deploy:web
 > VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm build:android:debug   # 可选；也可以装好后在 App 内填地址
@@ -126,30 +127,22 @@ sha256sum -c SHA256SUMS.txt
 
 ### 2.6 更完整的上手路径
 
-安装、配对、加入空间、照片上屏、夜间守护、模板、一句话造屏、编辑器、离线与常见问题都在 [上手指南](./quick-start.md)。该文已同步到 v2.1.0，本文只做交付视角的摘要。
+安装、配对、加入空间、照片上屏、夜间守护、模板、一句话造屏、编辑器、离线与常见问题都在 [上手指南](./quick-start.md)。该文已同步到 v2.1.1，本文只做交付视角的摘要。
 
 ---
 
 ## 3. 交付物清单
 
-Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.0
+Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.1
 
-| 文件 | 大小 | 用途 |
-|---|---|---|
-| `third-screen-2.1.0-arm64-v8a-debug.apk` | 4,288,131 字节（约 4.09 MB） | 主流 64 位 Android 显示端（首选） |
-| `third-screen-2.1.0-armeabi-v7a-debug.apk` | 4,288,131 字节（约 4.09 MB） | 旧 32 位设备兜底 |
-| `web-dist.zip` | 249,748 字节（约 244 KB） | 生产构建产物 `dist/`，可部署到任意静态托管 |
-| `SHA256SUMS.txt` | 291 字节 | 以上文件的 SHA-256 |
+| 文件 | 用途 |
+|---|---|
+| `third-screen-2.1.1-arm64-v8a-debug.apk` | 主流 64 位 Android 显示端（首选） |
+| `third-screen-2.1.1-armeabi-v7a-debug.apk` | 旧 32 位设备兜底 |
+| `web-dist.zip` | 生产构建产物 `dist/`，可部署到任意静态托管 |
+| `SHA256SUMS.txt` | 以上文件的 SHA-256 |
 
-当前校验和：
-
-```
-a4ae2808cc5a05546c0033d9a00401b3c97671b9329a2de0faf1d9f9e938da72  third-screen-2.1.0-arm64-v8a-debug.apk
-a4ae2808cc5a05546c0033d9a00401b3c97671b9329a2de0faf1d9f9e938da72  third-screen-2.1.0-armeabi-v7a-debug.apk
-dca675d4c487d4436a3e484f4e5b28a1575a8c1e862b70ad50f4e301ff30ff60  web-dist.zip
-```
-
-两个 APK 哈希相同，说明见 2.1；不是上传错误。
+大小与校验和以 Release 页面的 `SHA256SUMS.txt` 为准（`sha256sum -c SHA256SUMS.txt` 可直接校验）；两个 APK 哈希是否相同、原因见 2.1。
 
 ---
 
@@ -160,7 +153,7 @@ dca675d4c487d4436a3e484f4e5b28a1575a8c1e862b70ad50f4e301ff30ff60  web-dist.zip
 | 1 | **正式签名的 keystore** | 现在附件是 debug 签名，只适合侧载试用；换正式签名后无法覆盖安装，必须卸载重装，App 本机数据会丢 | `.jks` / `.keystore` 文件、alias、store password、key password；按 `ANDROID_KEYSTORE_PATH` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` 注入（只进 secret，不入库）。另需确认包名继续用 `com.chadbi.thirdscreen`，还是换正式包名 |
 | 2 | **真实旧手机与鸿蒙设备** | 目前只有构建、单测与 mock 端到端；帧率、内存、耗电、弱网、长稳都没有真机数据 | Android 8 / 10 / 14 各至少一台（能充电常亮 72 小时、可装 debug 包），以及一台能跑 DevEco 的鸿蒙设备；需要记录机型、系统版本、ABI、启动耗时、帧率、内存、耗电与崩溃 / 白屏 / 自动重载次数 |
 | 3 | **真实模型的 API Key** | prompt 回归集现在 26 条、全走 mock；真实供应商的生成质量、拒绝率与时延没有基线 | 供应商名称、base URL、模型名与 `AI_API_KEY`（只放 `.dev.vars` 或 `wrangler secret`）；并确认把回归集从 26 条补到 40 条、按 `docs/ROADMAP.md` 第 3.2 节跑 3 轮（Schema 通过率 ≥ 90%、人工可接受率 ≥ 85%） |
-| 4 | **Cloudflare 部署凭据（如果要上线）** | 线上前端可访问，但线上 Worker 本次不可达，无法确认云同步与「加入空间」是否可用、版本是否 2.1.0 | Cloudflare Account ID + API Token（Workers Scripts / Pages / Durable Objects 权限）、Worker 名 `third-screen`、Pages 项目名 `third-screen`；若要绑自有域名，还需域名与 DNS 权限。凭据只放本地或 GitHub Secrets |
+| 4 | **Cloudflare 部署凭据（如果要上线）** | 线上前端可访问，但线上 Worker 本次不可达，无法确认云同步与「加入空间」是否可用、版本是否 2.1.1 | Cloudflare Account ID + API Token（Workers Scripts / Pages / Durable Objects 权限）、Worker 名 `third-screen`、Pages 项目名 `third-screen`；若要绑自有域名，还需域名与 DNS 权限。凭据只放本地或 GitHub Secrets |
 
 ---
 
@@ -172,7 +165,9 @@ dca675d4c487d4436a3e484f4e5b28a1575a8c1e862b70ad50f4e301ff30ff60  web-dist.zip
 - **无 iOS**：不支持 iOS，也不在路线图内。
 - **云端照片不落库**：照片只走 P2P 直传、只存屏端本机；跨网络（无直连）发照片一定失败，控制端只给提示与重试，不做云端中转。
 - **AI 真实模型未回归**：26 条回归集全部在 `AI_MOCK=1` 下跑 mock，真实模型的生成质量、拒绝率与时延没有数据；不能据此声称「一句话造屏已达标」。
-- **线上 Worker 状态未确认**：本次检查 `workers.dev` 的 `/health` 返回 HTTP 000，线上 Worker 是否在跑、是否已升到 2.1.0 未确认；线上前端可访问但部署版本号未核对。加入空间失败时先按 2.2 的排查顺序查 Worker 与 `VITE_API_BASE`。
+- **线上 Worker 状态未确认**：本次检查 `workers.dev` 的 `/health` 返回 HTTP 000，线上 Worker 是否在跑、是否已升到 2.1.1 未确认；线上前端可访问但部署版本号未核对。加入空间失败时先按 2.2 的排查顺序查 Worker 与 `VITE_API_BASE`。
+- **自建域名与证书未在真机验证**：v2.1.1 的「高级：服务器地址」只在单测与本地 mock 下验证过 HTTPS 校验、`/health` 探测与证书场景；Android 8 旧机 WebView 遇到自签名或中间证书缺失可能直接报网络错误，反向代理与证书续期也没有真机数据。自建后连不上，先看探测给出的结论文案，再查证书链是否完整。
+- **地址只支持整机 origin**：不支持路径前缀（如 `https://example.com/third-screen`），也不支持局域网 `http://192.168.x.x`（只有 `localhost` / `127.0.0.1` / `::1` 放行 HTTP）。
 - **扫码加入未做**：只能手输 6 位配对码，摄像头权限未申请（Q022）。
 - **夜间守护只按本机时间**：不读地理位置、不跟日出日落，跨时区需要手动改时段。
 - **导出不完整**：控制端「导出空间数据（JSON）」不含 `ScreenDoc`、相册引用与记事本正文，不能当完整备份。
