@@ -1,5 +1,6 @@
 import type { SpaceEvent } from '../core/model'
 import { parseServerFrame } from '../core/protocol'
+import type { ServerFrame } from '../core/protocol'
 import type { RoomSnapshot } from '../core/room'
 import type { Transport, TransportStatus, Unsubscribe } from './types'
 
@@ -62,6 +63,10 @@ export class CloudTransport implements Transport {
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null
   private pendingPingAt: number | null = null
   private missedPings = 0
+  // 信令钩子：P2P 协商期间由协调器注入，复用这条 WS 做信令与 peer 通知。
+  onSignal?: (frame: ServerFrame) => void
+  onHello?: (peer: string) => void
+  onPresence?: (frame: ServerFrame) => void
 
   constructor(options: CloudTransportOptions) {
     this.token = options.token
@@ -121,6 +126,14 @@ export class CloudTransport implements Transport {
     if (this.outbox.some((item) => item.id === event.id)) return
     this.outbox.push(event)
     if (this.outbox.length > MAX_OUTBOX) this.outbox.shift()
+  }
+
+  /** 发送 P2P 信令；to 缺省表示广播给空间内其他端。 */
+  sendSignal(to: string | undefined, data: unknown): void {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return
+    const frame: { kind: 'signal'; to?: string; data: unknown } = { kind: 'signal', data }
+    if (to) frame.to = to
+    this.socket.send(JSON.stringify(frame))
   }
 
   status(): TransportStatus {
@@ -207,6 +220,20 @@ export class CloudTransport implements Transport {
       this.pendingPingAt = null
       this.missedPings = 0
       if (this.currentStatus === 'degraded') this.setStatus('online')
+      return
+    }
+
+    // 信令帧透传给协调器（P2P 用），不进入事件流。
+    if (frame.kind === 'signal') {
+      this.onSignal?.(frame)
+      return
+    }
+    if (frame.kind === 'hello') {
+      this.onHello?.(frame.peer)
+      return
+    }
+    if (frame.kind === 'peers' || frame.kind === 'peer-join' || frame.kind === 'peer-leave') {
+      this.onPresence?.(frame)
       return
     }
 

@@ -126,6 +126,8 @@
 > v0.7 实测：应用壳 gzip 125.47 KB（预算 ≤ 200 KB）；单测 72 条、E2E 20 条全绿；生产 `pnpm smoke` 6 项通过（`/health` 1.0.1 / 控制端 / 屏端 / Service Worker / Manifest / robots.txt）。
 >
 > v1.0.1 生产 Lighthouse（移动端模拟）：性能 99 / 无障碍 100 / 最佳实践 100 / SEO 100；FCP 1.1s、LCP 1.1s、TBT 90ms、CLS 0。实体旧机长稳仍未实测，未测前不宣称设备矩阵全部通过。
+>
+> v1.1 新增测试：单测 +30（protocol 11 / cloud-signaling 6 / p2p 7 / negotiator 6），E2E +1（p2p 双端建链与断网恢复）；合计 102 单测、21 E2E 全绿。P2P 在 localhost loopback 验证，实体双机长稳待测（见 RELEASE 已知问题）。`?noP2P=1` 为测试隔离开关，强制纯 Cloud 路径。
 
 ---
 

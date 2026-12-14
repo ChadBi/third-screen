@@ -50,6 +50,7 @@ export function ControlPage() {
   const privateEvents = useSpaceStore((state) => state.privateEvents)
   const online = useSpaceStore((state) => state.online)
   const cloud = useSpaceStore((state) => state.cloud)
+  const transportKind = useSpaceStore((state) => state.transportKind)
   const init = useSpaceStore((state) => state.init)
   const sendNote = useSpaceStore((state) => state.sendNote)
   const setPresence = useSpaceStore((state) => state.setPresence)
@@ -458,7 +459,10 @@ export function ControlPage() {
         <span>
           在旧手机上打开 <span className="text-[var(--text)]">/display</span> 并全屏，就是第三块屏。
         </span>
-        <span>v{__APP_VERSION__} · {cloud ? '云端' : '单机'}</span>
+        <span>
+          v{__APP_VERSION__} ·{' '}
+          {transportKind === 'p2p' ? '局域网' : transportKind === 'cloud' ? '云端' : '单机'}
+        </span>
       </footer>
     </main>
   )

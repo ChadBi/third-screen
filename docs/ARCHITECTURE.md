@@ -152,10 +152,9 @@ export interface Transport {
 | `Room` DO | 一 Space 一实例 | SQLite 持久化；WebSocket Hibernation |
 | `Registry` DO | 全局单实例 | 6 位配对码索引，10 分钟过期 |
 
-**协商顺序**：Local → P2P → Cloud。心跳 5 秒，连续 3 次失败降级；屏端任何情况下保留最后一帧。
+**协商顺序**：无云端会话时 `LocalTransport`（同浏览器多标签页）；有云端会话时由 `NegotiatedTransport` 在 Cloud 与 P2P 之间协商——P2P 就绪后发送端切到 P2P（数据不上云），Cloud WebSocket 全程保持做信令与 peer 通知控制面；WebRTC 不可用 / 8s 协商超时 / P2P 全断自动回退 Cloud。心跳 5 秒，连续失败降级；屏端任何情况下保留最后一帧。
 
-> v0.2 实际策略：有云端会话（扫码或配对码加入）时使用 `CloudTransport`，否则使用 `LocalTransport`。
-> v0.6 已补心跳（`ping` / `pong`）与 `degraded` 状态；完整 P2P 信令与 DataChannel 延后（D031），因此当前协商实际为 Local → Cloud。
+> v1.1 起完整 P2P 落地（D031 解除，见 D036）：mesh ≤4 端，信令复用 Room WebSocket 透传，不配 TURN；第 5 端起只走 Cloud。
 
 ---
 
@@ -323,7 +322,7 @@ PWA：`public/manifest.webmanifest` 提供安装信息（`display=standalone`）
 
 ## 13. 待定
 
-1. P2P 信令是否完全依赖云端；是否需要离线二维码签名方案。
+1. ~~P2P 信令是否完全依赖云端；是否需要离线二维码签名方案。~~ 已决策（D036）：信令复用云端 Room WebSocket 透传，不做离线二维码；断网后已配对端继续同步，新端配对需联网。
 2. 多块屏是否共享同一 `Mode`，还是每屏独立。
 3. 自定义数据源的安全模型（域名白名单 / 只读代理）。
 4. 是否需要本地小模型作为离线造屏兜底。
