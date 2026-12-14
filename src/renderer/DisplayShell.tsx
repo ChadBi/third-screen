@@ -4,6 +4,8 @@ import { breakpointFor } from '../core/layout/resolve'
 import type { PerfTier, ScreenDoc } from '../core/spec/types'
 import { buildThemeCss, DENSITY_SCALE, themeById } from '../core/theme/themes'
 import { LayoutRenderer } from './LayoutRenderer'
+import { WidgetRuntimeProvider } from './runtime'
+import type { WidgetRuntime } from './runtime'
 
 const THEME_CSS = buildThemeCss()
 
@@ -17,6 +19,7 @@ interface DisplayShellProps {
   doc: ScreenDoc
   perfTier: PerfTier
   showPresent?: boolean
+  runtime?: WidgetRuntime
   className?: string
   children?: ReactNode
 }
@@ -63,6 +66,7 @@ export function DisplayShell({
   doc,
   perfTier,
   showPresent = false,
+  runtime,
   className,
   children,
 }: DisplayShellProps) {
@@ -90,13 +94,27 @@ export function DisplayShell({
       style={style}
     >
       <style>{THEME_CSS}</style>
-      <LayoutRenderer
-        doc={doc}
-        width={size.width}
-        height={size.height}
-        perfTier={perfTier}
-        showPresent={showPresent}
-      />
+      <WidgetRuntimeProvider
+        runtime={
+          runtime ?? {
+            now: Date.now(),
+            perfTier,
+            mode: 'display',
+            canWrite: true,
+            feed: [],
+            silent: false,
+            urgentCount: 0,
+          }
+        }
+      >
+        <LayoutRenderer
+          doc={doc}
+          width={size.width}
+          height={size.height}
+          perfTier={perfTier}
+          showPresent={showPresent}
+        />
+      </WidgetRuntimeProvider>
       {children}
     </div>
   )

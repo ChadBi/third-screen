@@ -35,7 +35,12 @@ export interface WidgetManifest<P extends z.ZodType<WidgetProps> = z.ZodType<Wid
     propsHint: string
     avoid?: string[]
   }
-  perf: { cost: 1 | 2 | 3; timers?: 'none' | 'minute' | 'second'; images?: boolean }
+  perf: {
+    cost: 1 | 2 | 3
+    /** custom 表示间隔由组件 props 声明，取值 5–3600 秒（D047）。 */
+    timers?: 'none' | 'minute' | 'second' | 'custom'
+    images?: boolean
+  }
   empty: string
   status: 'stable' | 'beta' | 'deprecated'
   since: string

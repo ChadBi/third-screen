@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import type { EventPriority, MessageEvent, Presence, RuleSet, Visibility } from '../core/model'
 import { ME_ID } from '../data/seed'
 import { useSpaceStore } from '../stores/spaceStore'
+import { useDocStore } from '../stores/docStore'
 import { AiPanel } from './AiPanel'
 import { CloudPanel } from './CloudPanel'
+import { WidgetConfigPanel } from './WidgetConfigPanel'
 import { TodayPanel } from './TodayPanel'
 import { VotePanel } from './VotePanel'
 
@@ -46,6 +48,7 @@ function isMessage(event: { type: string }): event is MessageEvent {
 
 export function ControlPage() {
   const space = useSpaceStore((state) => state.space)
+  const spec = useSpaceStore((state) => state.spec)
   const events = useSpaceStore((state) => state.events)
   const privateEvents = useSpaceStore((state) => state.privateEvents)
   const online = useSpaceStore((state) => state.online)
@@ -59,6 +62,7 @@ export function ControlPage() {
   const clearSpaceData = useSpaceStore((state) => state.clearSpaceData)
   const exportSpaceData = useSpaceStore((state) => state.exportSpaceData)
   const leaveCloud = useSpaceStore((state) => state.leaveCloud)
+  const initDoc = useDocStore((state) => state.init)
 
   const [draft, setDraft] = useState('')
   const [priority, setPriority] = useState<EventPriority>('normal')
@@ -72,6 +76,10 @@ export function ControlPage() {
   useEffect(() => {
     init()
   }, [init])
+
+  useEffect(() => {
+    if (space) initDoc(space.id, spec)
+  }, [space, spec, initDoc])
 
   if (!space) {
     return <div className="h-[100dvh] w-full bg-[var(--bg)]" />
@@ -139,6 +147,8 @@ export function ControlPage() {
         <TodayPanel />
 
         <AiPanel />
+
+        <WidgetConfigPanel />
 
         <VotePanel />
 

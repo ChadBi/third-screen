@@ -95,10 +95,12 @@
   --block-scale: 1;
 
   display: flex;
-  flex: 1 1 auto;
+  /* 同层块均分可用高度；内容不得把布局撑破（尺寸档只缩放字号）。 */
+  flex: 1 1 0;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
 }
 
 .lr-block[data-size='sm'] {

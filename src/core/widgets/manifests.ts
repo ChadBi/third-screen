@@ -1,11 +1,16 @@
+import { albumManifest } from '../../widgets/album/manifest'
+import { boardManifest } from '../../widgets/board/manifest'
+import { calendarManifest } from '../../widgets/calendar/manifest'
 import { clockManifest } from '../../widgets/clock/manifest'
 import { countdownManifest } from '../../widgets/countdown/manifest'
 import { imageManifest } from '../../widgets/image/manifest'
 import { listManifest } from '../../widgets/list/manifest'
 import { metricManifest } from '../../widgets/metric/manifest'
 import { noteManifest } from '../../widgets/note/manifest'
+import { notebookManifest } from '../../widgets/notebook/manifest'
 import { presenceManifest } from '../../widgets/presence/manifest'
 import { qrManifest } from '../../widgets/qr/manifest'
+import { todoManifest } from '../../widgets/todo/manifest'
 import { voteManifest } from '../../widgets/vote/manifest'
 import type { WidgetManifest } from './manifest'
 
@@ -16,6 +21,11 @@ import type { WidgetManifest } from './manifest'
  */
 export const WIDGET_MANIFESTS: WidgetManifest[] = [
   clockManifest,
+  albumManifest,
+  boardManifest,
+  todoManifest,
+  calendarManifest,
+  notebookManifest,
   countdownManifest,
   presenceManifest,
   noteManifest,

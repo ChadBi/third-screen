@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DisplayShell } from '../renderer/DisplayShell'
 import { deriveTickerSpec, getQuietState } from '../core/scheduler'
+import { boardFeedItems } from '../core/board'
 import { migrateScreenSpec } from '../core/spec/migrate'
+import { useClockNow } from '../renderer/clock-source'
+import type { WidgetRuntime } from '../renderer/runtime'
 import { useWakeLock } from '../platform/wake-lock'
 import { useDeviceStore } from '../stores/deviceStore'
+import { useDocStore } from '../stores/docStore'
 import { useSpaceStore } from '../stores/spaceStore'
 import { DisplaySettings } from './DisplaySettings'
-
-const QUIET_REFRESH_MS = 15_000
 
 export function DisplayPage() {
   const space = useSpaceStore((state) => state.space)
@@ -20,7 +22,10 @@ export function DisplayPage() {
   const lowPower = useDeviceStore((state) => state.lowPower)
   const initDevice = useDeviceStore((state) => state.init)
 
-  const [now, setNow] = useState(() => Date.now())
+  const editableDoc = useDocStore((state) => state.doc)
+  const initDoc = useDocStore((state) => state.init)
+
+  const now = useClockNow()
   const [tickerIndex, setTickerIndex] = useState(0)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [wakeHintDismissed, setWakeHintDismissed] = useState(false)
@@ -32,34 +37,47 @@ export function DisplayPage() {
   }, [init, initDevice])
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), QUIET_REFRESH_MS)
-    return () => clearInterval(timer)
-  }, [])
+    if (space) initDoc(space.id, spec)
+  }, [space, spec, initDoc])
 
   const tickerInterval = space?.rules.tickerIntervalMs ?? 20_000
 
-  // 低配模式停掉 ticker 轮播：保留当前一条，减少渲染与唤醒。
+  // 低配模式停掉 ticker 轮播；使用可编辑 v2 文档时不需要 v1 ticker。
   useEffect(() => {
-    if (lowPower) return
+    if (lowPower || editableDoc) return
     const timer = setInterval(() => setTickerIndex((index) => index + 1), tickerInterval)
     return () => clearInterval(timer)
-  }, [tickerInterval, lowPower])
+  }, [tickerInterval, lowPower, editableDoc])
 
   const liveSpec = useMemo(
     () => (space && spec ? deriveTickerSpec(spec, space, events, now, tickerIndex) : null),
     [space, spec, events, now, tickerIndex],
   )
 
-  // 快层仍由 scheduler 推导，但渲染统一走 v2 文档与布局引擎。
-  const doc = useMemo(
+  // 快层仍由 scheduler 推导；有可编辑 v2 文档时优先渲染文档。
+  const liveDoc = useMemo(
     () => (liveSpec ? migrateScreenSpec(liveSpec, { id: 'scr_display', now: 0 }) : null),
     [liveSpec],
   )
+  const doc = editableDoc ?? liveDoc
 
   const quiet = useMemo(
     () => (space ? getQuietState(space, events, now) : null),
     [space, events, now],
   )
+
+  const runtime = useMemo<WidgetRuntime>(() => {
+    const members = space?.members ?? []
+    return {
+      now,
+      perfTier: lowPower ? 'low' : 'high',
+      mode: 'display',
+      canWrite: true,
+      feed: boardFeedItems(events, members, { order: 'score', now, limit: 200 }),
+      silent: quiet?.active ?? false,
+      urgentCount: quiet?.queuedUrgent ?? 0,
+    }
+  }, [events, lowPower, now, quiet, space])
 
   if (!space || !liveSpec || !doc) {
     return <div className="h-[100dvh] w-full bg-[var(--bg)]" />
@@ -77,6 +95,7 @@ export function DisplayPage() {
       doc={doc}
       perfTier={lowPower ? 'low' : 'high'}
       showPresent={hasPresentMember}
+      runtime={runtime}
       className="h-[100dvh]"
     >
       {quiet?.active ? (
