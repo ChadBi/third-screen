@@ -173,6 +173,31 @@ export class CloudTransport implements Transport {
     return this.currentStatus
   }
 
+  /** 用户点「重试」：跳过退避，立刻换一条新连接。 */
+  retry(): void {
+    if (this.closed) return
+
+    this.clearTimer()
+    this.attempt = 0
+    this.stopHeartbeat()
+
+    const socket = this.socket
+    this.socket = null
+    if (socket) {
+      // 摘掉 onclose，避免旧连接的回调再排一次重连
+      socket.onclose = null
+      socket.onerror = null
+      try {
+        socket.close()
+      } catch {
+        // 已关闭则忽略
+      }
+    }
+
+    this.setStatus('offline')
+    this.openSocket()
+  }
+
   close(): void {
     this.closed = true
     this.clearTimer()

@@ -4,7 +4,9 @@ import { clearLogs, readLogs } from '../platform/logger'
 import type { WakeLockState } from '../platform/wake-lock'
 import { useDeviceStore } from '../stores/deviceStore'
 import type { PerfPreference } from '../stores/deviceStore'
+import { useDisplayStore } from '../stores/displayStore'
 import { useShellStore } from '../stores/shellStore'
+import { useSpaceStore } from '../stores/spaceStore'
 import type { NativeShellState } from '../platform/native'
 
 const preferences: Array<{ value: PerfPreference; label: string; hint: string }> = [
@@ -20,6 +22,13 @@ const wakeLockLabel: Record<WakeLockState, string> = {
   unsupported: '不支持',
   denied: '被系统拒绝',
 }
+
+const transportLabel = {
+  online: '已连接',
+  connecting: '连接中',
+  degraded: '连接不稳定',
+  offline: '已断开',
+} as const
 
 function yesNo(value: boolean): string {
   return value ? '支持' : '不支持'
@@ -79,11 +88,19 @@ function ShellToggle({
 
 export function DisplaySettings({
   wakeState,
+  onJoin,
   onClose,
 }: {
   wakeState: WakeLockState
+  onJoin: () => void
   onClose: () => void
 }) {
+  const session = useDisplayStore((state) => state.session)
+  const link = useDisplayStore((state) => state.link)
+  const leave = useDisplayStore((state) => state.leave)
+  const space = useSpaceStore((state) => state.space)
+  const transportStatus = useSpaceStore((state) => state.status)
+  const [confirmLeave, setConfirmLeave] = useState(false)
   const capabilities = useDeviceStore((state) => state.capabilities)
   const battery = useDeviceStore((state) => state.battery)
   const preference = useDeviceStore((state) => state.preference)
@@ -108,6 +125,13 @@ export function DisplaySettings({
   const viewport = capabilities?.viewport
   const orientation = viewport ? describeOrientation(viewport.width, viewport.height) : null
 
+  const connectionLabel =
+    link === 'invalid' || link === 'missing'
+      ? '需重新加入'
+      : link === 'checking'
+        ? '核对中'
+        : transportLabel[transportStatus]
+
   return (
     <div
       role="dialog"
@@ -130,6 +154,71 @@ export function DisplaySettings({
             关闭
           </button>
         </div>
+
+        <p className="mt-4 text-xs tracking-[0.18em] text-[var(--muted)]">空间连接</p>
+        {session ? (
+          <>
+            <dl className="mt-2 space-y-1 rounded-2xl bg-[var(--bg)] px-3 py-2 text-[11px]">
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--muted)]">模式</dt>
+                <dd>已加入空间</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--muted)]">空间</dt>
+                <dd className="truncate">
+                  {space?.name ?? '共享空间'} · {session.spaceId.slice(0, 8)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--muted)]">连接</dt>
+                <dd className={link === 'invalid' || link === 'missing' ? 'text-[var(--danger)]' : ''}>
+                  {connectionLabel}
+                </dd>
+              </div>
+            </dl>
+
+            {link === 'invalid' || link === 'missing' ? (
+              <p className="mt-2 rounded-2xl bg-[var(--bg)] p-3 text-[11px] leading-relaxed text-[var(--warn)]">
+                {link === 'missing'
+                  ? '这个空间已不存在。请让控制端重新创建空间，再用新的 6 位配对码加入。'
+                  : '空间不存在或令牌已失效。请让控制端确认空间还在，并用新的配对码重新加入；屏会保留最后一帧。'}
+              </p>
+            ) : null}
+
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onJoin}
+                className="min-h-11 rounded-full border border-[var(--bg)] text-xs text-[var(--text)]"
+              >
+                切换空间
+              </button>
+              <button
+                type="button"
+                onClick={() => (confirmLeave ? leave() : setConfirmLeave(true))}
+                className="min-h-11 rounded-full border border-[var(--danger)] text-xs text-[var(--danger)]"
+              >
+                {confirmLeave ? '确认退出' : '退出空间'}
+              </button>
+            </div>
+            <p className="mt-2 text-[10px] leading-relaxed text-[var(--muted)]">
+              退出后回到单机模式，本机照片与记事本不会删除；重新加入需要新的配对码。
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="mt-2 rounded-2xl bg-[var(--bg)] px-3 py-2 text-[11px] leading-relaxed text-[var(--muted)]">
+              单机模式：只显示本机内容，不需要网络。加入空间后可由控制端远程改屏。
+            </p>
+            <button
+              type="button"
+              onClick={onJoin}
+              className="mt-2 min-h-11 w-full rounded-full bg-[var(--accent)] text-sm font-medium text-[var(--bg)]"
+            >
+              加入空间
+            </button>
+          </>
+        )}
 
         <p className="mt-4 text-xs tracking-[0.18em] text-[var(--muted)]">性能档位</p>
         <div className="mt-2 grid grid-cols-2 gap-2">

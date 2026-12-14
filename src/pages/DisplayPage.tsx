@@ -8,18 +8,49 @@ import { useClockNow } from '../renderer/clock-source'
 import type { WidgetRuntime } from '../renderer/runtime'
 import { useWakeLock } from '../platform/wake-lock'
 import { useDeviceStore } from '../stores/deviceStore'
+import { useDisplayStore } from '../stores/displayStore'
 import { useDocStore } from '../stores/docStore'
 import { useShellStore } from '../stores/shellStore'
 import { useSpaceStore } from '../stores/spaceStore'
 import { DisplaySettings } from './DisplaySettings'
+import { DisplayJoinScreen, DisplayJoinSheet, DisplayWelcome } from './DisplayJoin'
 
+/**
+ * 显示端入口：先判断这台设备是单机还是某个空间的屏（App 首次打开二选一），
+ * 再进入真正的渲染运行时。判定失败也不会白屏——选择页与加入页都自带提示。
+ */
 export function DisplayPage() {
+  const ready = useDisplayStore((state) => state.ready)
+  const screen = useDisplayStore((state) => state.screen)
+  const init = useDisplayStore((state) => state.init)
+
+  useEffect(() => {
+    init()
+  }, [init])
+
+  if (!ready) {
+    return <div className="h-[100dvh] w-full bg-[var(--bg)]" aria-busy="true" />
+  }
+
+  if (screen === 'welcome') return <DisplayWelcome />
+  if (screen === 'join') return <DisplayJoinScreen />
+  return <DisplayRuntime />
+}
+
+function DisplayRuntime() {
   const space = useSpaceStore((state) => state.space)
   const spec = useSpaceStore((state) => state.spec)
   const events = useSpaceStore((state) => state.events)
   const cloud = useSpaceStore((state) => state.cloud)
   const status = useSpaceStore((state) => state.status)
   const init = useSpaceStore((state) => state.init)
+  const reconnect = useSpaceStore((state) => state.reconnect)
+
+  const session = useDisplayStore((state) => state.session)
+  const link = useDisplayStore((state) => state.link)
+  const joinOpen = useDisplayStore((state) => state.joinOpen)
+  const openJoin = useDisplayStore((state) => state.openJoin)
+  const closeJoin = useDisplayStore((state) => state.closeJoin)
 
   const tier = useDeviceStore((state) => state.tier)
   const initDevice = useDeviceStore((state) => state.init)
@@ -119,6 +150,9 @@ export function DisplayPage() {
     !settingsOpen &&
     (wakeState === 'unsupported' || wakeState === 'denied')
 
+  // 令牌失效与断网分开提示：前者要重新加入，后者只需要重连。
+  const linkBroken = Boolean(session) && (link === 'invalid' || link === 'missing')
+
   return (
     <DisplayShell
       doc={doc}
@@ -133,13 +167,29 @@ export function DisplayPage() {
         </div>
       ) : null}
 
-      {cloud && status !== 'online' ? (
-        <div className="pointer-events-none absolute right-4 top-4 z-10 rounded-full bg-[var(--surface)] px-3 py-1 text-[11px] text-[var(--muted)]">
-          {status === 'connecting'
-            ? '正在连接云端'
-            : status === 'degraded'
-              ? '云端连接不稳定 · 保留最后一帧'
-              : '云端已断开 · 保留最后一帧'}
+      {linkBroken ? (
+        <div className="absolute right-4 top-4 z-10 flex items-center gap-2 rounded-full bg-[var(--surface)] px-3 py-1 text-[11px] text-[var(--danger)]">
+          <span>
+            {link === 'missing' ? '空间不存在' : '空间不存在或令牌已失效'} · 保留最后一帧
+          </span>
+          <button type="button" onClick={openJoin} className="underline">
+            重新加入
+          </button>
+        </div>
+      ) : cloud && status !== 'online' ? (
+        <div className="absolute right-4 top-4 z-10 flex items-center gap-2 rounded-full bg-[var(--surface)] px-3 py-1 text-[11px] text-[var(--muted)]">
+          <span>
+            {status === 'connecting'
+              ? '正在连接云端'
+              : status === 'degraded'
+                ? '云端连接不稳定 · 保留最后一帧'
+                : '云端已断开 · 保留最后一帧'}
+          </span>
+          {session ? (
+            <button type="button" onClick={reconnect} className="underline">
+              重试
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -171,8 +221,14 @@ export function DisplayPage() {
       ) : null}
 
       {settingsOpen ? (
-        <DisplaySettings wakeState={wakeState} onClose={() => setSettingsOpen(false)} />
+        <DisplaySettings
+          wakeState={wakeState}
+          onJoin={openJoin}
+          onClose={() => setSettingsOpen(false)}
+        />
       ) : null}
+
+      {joinOpen ? <DisplayJoinSheet onClose={closeJoin} /> : null}
     </DisplayShell>
   )
 }

@@ -24,4 +24,6 @@ export interface Transport {
   sendOps(ops: SyncOp[]): void
   status(): TransportStatus
   close(): void
+  /** 手动重试：离线横幅上的「重试」立即发起一次连接，不等退避。 */
+  retry?: () => void
 }
