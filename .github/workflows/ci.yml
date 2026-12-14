@@ -125,7 +125,12 @@ jobs:
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "platforms;android-37" "platform-tools"
+          # 装 SDK 仓库里实际可用的最新 platform，并告诉 Gradle 用哪个 compileSdk
+          sdkmanager --list | awk '/platforms;android-[0-9]+/ {print $1}' | sort -u -V | tail -5
+          PLATFORM="$(sdkmanager --list | awk '/platforms;android-[0-9]+/ {print $1}' | sort -u -V | tail -1)"
+          echo "使用 $PLATFORM"
+          sdkmanager --install "$PLATFORM" "platform-tools"
+          echo "ANDROID_COMPILE_SDK=${PLATFORM#platforms;android-}" >> "$GITHUB_ENV"
 
       - name: Gradle 缓存
         uses: gradle/actions/setup-gradle@v4

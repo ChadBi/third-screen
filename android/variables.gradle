@@ -1,7 +1,12 @@
+// compileSdk 取本机/CI 实际装得到的最高平台：Capacitor 9 模板默认 37，
+// 但 SDK 仓库里未必有该平台，CI 用 ANDROID_COMPILE_SDK 指定，未指定时退回 36。
+def compileSdkFromEnv = System.getenv('ANDROID_COMPILE_SDK')
+def compileSdk = compileSdkFromEnv ? compileSdkFromEnv.toInteger() : 36
+
 ext {
     minSdkVersion = 26
-    compileSdkVersion = 37
-    targetSdkVersion = 37
+    compileSdkVersion = compileSdk
+    targetSdkVersion = compileSdk
     androidxActivityVersion = '1.13.0'
     androidxAppCompatVersion = '1.8.0'
     androidxCoordinatorLayoutVersion = '1.3.0'
