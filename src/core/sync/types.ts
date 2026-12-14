@@ -66,6 +66,8 @@ export const TODO_SYNC_FIELDS = [
 export const CALENDAR_SYNC_FIELDS = [
   'date',
   'title',
+  'startMin',
+  'endMin',
   'allDay',
   'visibility',
   'createdAt',
