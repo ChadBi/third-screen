@@ -179,11 +179,13 @@
 - [x] 原生能力桥 `ScreenShell`：常亮、沉浸式全屏、屏幕固定、开机自启、返回键不退出（PR #13，真机未验证）
 - [x] 打包脚本与契约校验：`pnpm build:android` / `build:android:debug` / `check:android`（PR #13）
 - [x] CI `android` job：构建 debug APK 并上传 artifact（PR #13）
+- [x] 录音权限：运行时申请 + 拒绝提示与「去设置」入口，不新增摄像头 / 定位（D070，`feat/android-polish`）
+- [x] 自有图标与启动图：几何「屏」标识，adaptive / mipmap / splash 与 PWA 图标同源生成（D072，`feat/android-polish`）
 - [x] PR #13 合并回 `develop`
 - [ ] release 签名流程跑通（侧载为主，D063）
 - [ ] release 签名包按 ABI 实测 ≤ 12 MB（debug 已实测 4.17 MB / ABI，D060）
 - [ ] 应用内升级、升级不丢数据
-- [ ] 崩溃与渲染进程回收后自动恢复
+- [ ] 崩溃与渲染进程回收后自动恢复（壳侧已实现重建与本地计数，D071；真机内存压力场景待测）
 - [ ] 断网离线包与最后一帧在 App 内验证
 
 ### 鸿蒙壳（未开始）

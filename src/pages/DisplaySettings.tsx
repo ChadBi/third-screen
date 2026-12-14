@@ -210,6 +210,12 @@ export function DisplaySettings({
               </button>
             </div>
 
+            {shell.renderRecoveries > 0 ? (
+              <p className="mt-1 text-[11px] text-[var(--muted)]">
+                渲染进程被回收后自动恢复 {shell.renderRecoveries} 次
+              </p>
+            ) : null}
+
             {notice ? (
               <p className="mt-2 rounded-2xl bg-[var(--bg)] p-3 text-[11px] leading-relaxed text-[var(--warn)]">
                 {notice}
@@ -267,7 +273,7 @@ export function DisplaySettings({
         ) : null}
 
         <div className="mt-4 flex items-center justify-between">
-          <p className="text-xs tracking-[0.18em] text-[var(--muted)]">最近异常 · {logs.length}</p>
+          <p className="text-xs tracking-[0.18em] text-[var(--muted)]">最近记录 · {logs.length}</p>
           {logs.length > 0 ? (
             <button
               type="button"
@@ -283,7 +289,7 @@ export function DisplaySettings({
         </div>
 
         {logs.length === 0 ? (
-          <p className="mt-2 text-[11px] text-[var(--muted)]">暂无异常记录。</p>
+          <p className="mt-2 text-[11px] text-[var(--muted)]">暂无记录。</p>
         ) : (
           <ul className="mt-2 space-y-1">
             {logs.slice(0, 3).map((log) => (

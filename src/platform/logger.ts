@@ -44,7 +44,15 @@ export function logError(scope: string, error: unknown, detail?: string): void {
   }
 
   console.error(`[${scope}]`, error)
+  append(entry)
+}
 
+/** 记录一次非异常事件（例如壳侧渲染进程恢复）：与错误共用同一条本机环形日志。 */
+export function logEvent(scope: string, message: string): void {
+  append({ id: newId(), at: Date.now(), scope, message: message.slice(0, 300) })
+}
+
+function append(entry: LogEntry): void {
   try {
     const logs = [entry, ...readLogs()].slice(0, MAX_LOGS)
     localStorage.setItem(LOG_KEY, JSON.stringify(logs))

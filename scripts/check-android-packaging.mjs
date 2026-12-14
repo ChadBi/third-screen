@@ -3,16 +3,21 @@
  * Android 打包契约校验（可在 CI 与单测里复用）：
  * 1. 版本号唯一真源是 package.json，壳里只做换算
  * 2. appId / appName / webDir 与 M3 规格一致
- * 3. 权限清单不含摄像头、常驻麦克风等禁止项
+ * 3. 权限清单只含同步、自启与录音所需的项；禁止摄像头、定位等无关权限
  * 4. 备份关闭（本机可能存有私人内容）
+ * 5. 图标与启动图换成了自有的「屏」标识，不是 Capacitor 模板
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const APP_ID = 'com.chadbi.thirdscreen'
 export const APP_NAME = '第三块屏'
 export const MIN_SDK = 26
+
+/** 与 design token 一致的深色底，用来确认 adaptive icon 不是模板白底。 */
+export const ICON_BACKGROUND = '#0B0E13'
+export const ICON_DENSITIES = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']
 
 /** versionCode = major * 10000 + minor * 100 + patch，与 build.gradle 保持一致。 */
 export function toVersionCode(version) {
@@ -22,9 +27,16 @@ export function toVersionCode(version) {
   return major * 10000 + minor * 100 + patch
 }
 
+/** 语音便签录制必需；MODIFY_AUDIO_SETTINGS 是 WebView 音频校验要的普通权限。 */
+const REQUIRED_PERMISSIONS = [
+  'android.permission.INTERNET',
+  'android.permission.RECEIVE_BOOT_COMPLETED',
+  'android.permission.RECORD_AUDIO',
+  'android.permission.MODIFY_AUDIO_SETTINGS',
+]
+
 const FORBIDDEN_PERMISSIONS = [
   'android.permission.CAMERA',
-  'android.permission.RECORD_AUDIO',
   'android.permission.ACCESS_FINE_LOCATION',
   'android.permission.ACCESS_COARSE_LOCATION',
   'android.permission.READ_CONTACTS',
@@ -70,11 +82,32 @@ export function checkPackaging(root) {
   if (!manifest.includes('android:allowBackup="false"')) {
     failures.push('AndroidManifest.xml 必须关闭 allowBackup（本机私人内容不参与系统备份）')
   }
-  if (!manifest.includes('android.permission.RECEIVE_BOOT_COMPLETED')) {
-    failures.push('AndroidManifest.xml 缺少开机自启所需的 RECEIVE_BOOT_COMPLETED')
+  for (const permission of REQUIRED_PERMISSIONS) {
+    if (!manifest.includes(permission)) {
+      failures.push(`AndroidManifest.xml 缺少 ${permission}`)
+    }
   }
   for (const permission of FORBIDDEN_PERMISSIONS) {
     if (manifest.includes(permission)) failures.push(`AndroidManifest.xml 不允许申请 ${permission}`)
+  }
+
+  const iconBackground = read('android/app/src/main/res/values/ic_launcher_background.xml')
+  if (!iconBackground.includes(ICON_BACKGROUND)) {
+    failures.push(`adaptive icon 背景必须是 ${ICON_BACKGROUND}（用自有「屏」标识，不用模板白底）`)
+  }
+  const adaptiveIcon = read('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml')
+  if (!adaptiveIcon.includes('@mipmap/ic_launcher_foreground')) {
+    failures.push('adaptive icon 的 foreground 必须指向 @mipmap/ic_launcher_foreground')
+  }
+  for (const density of ICON_DENSITIES) {
+    for (const file of ['ic_launcher.png', 'ic_launcher_foreground.png']) {
+      if (!existsSync(join(root, `android/app/src/main/res/mipmap-${density}`, file))) {
+        failures.push(`缺少 mipmap-${density}/${file}`)
+      }
+    }
+    if (!existsSync(join(root, `android/app/src/main/res/drawable-port-${density}`, 'splash.png'))) {
+      failures.push(`缺少 drawable-port-${density}/splash.png`)
+    }
   }
 
   return { version: pkg.version, versionCode, failures }
