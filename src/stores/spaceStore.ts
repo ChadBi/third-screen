@@ -42,6 +42,7 @@ import { LocalTransport } from '../transport/local'
 import { NegotiatedTransport } from '../transport/negotiator'
 import type { Transport, TransportKind, TransportStatus } from '../transport/types'
 import { probeCapabilities } from '../platform/capabilities'
+import { isDisplayRoute } from '../platform/route'
 import {
   flushPendingOps,
   initSync,
@@ -51,9 +52,8 @@ import {
 } from '../data/client/sync'
 
 const SNAPSHOT_VERSION = 1
-const IS_DISPLAY =
-  typeof window !== 'undefined' &&
-  window.location.pathname.replace(/\/+$/, '').endsWith('/display')
+// Android App 内 URL 不一定是 /display，统一由路由判定，保证 private 内容不进屏端。
+const IS_DISPLAY = isDisplayRoute()
 
 export interface NoteOptions {
   priority: EventPriority

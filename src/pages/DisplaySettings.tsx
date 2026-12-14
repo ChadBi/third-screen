@@ -4,6 +4,8 @@ import { clearLogs, readLogs } from '../platform/logger'
 import type { WakeLockState } from '../platform/wake-lock'
 import { useDeviceStore } from '../stores/deviceStore'
 import type { LowPowerPreference } from '../stores/deviceStore'
+import { useShellStore } from '../stores/shellStore'
+import type { NativeShellState } from '../platform/native'
 
 const preferences: Array<{ value: LowPowerPreference; label: string; hint: string }> = [
   { value: 'auto', label: '自动', hint: '按设备能力判断' },
@@ -22,6 +24,58 @@ function yesNo(value: boolean): string {
   return value ? '支持' : '不支持'
 }
 
+/** 屏幕固定的真实状态用一句人话说明，不把"调用了"当成"生效了"。 */
+function kioskHint(shell: NativeShellState): string {
+  if (shell.kiosk === 'locked') return '已锁定（专用设备模式）'
+  if (shell.kiosk === 'pinned') return '已固定在当前应用，长按返回可退出'
+  return shell.deviceOwner
+    ? '系统未允许，可再试一次'
+    : '普通应用需系统确认；长期挂机建议用专用设备模式'
+}
+
+function ShellToggle({
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string
+  hint: string
+  checked: boolean
+  disabled: boolean
+  onChange: (on: boolean) => void
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className="flex w-full items-center justify-between gap-3 rounded-2xl bg-[var(--bg)] px-3 py-2 text-left disabled:opacity-50"
+    >
+      <span className="min-w-0">
+        <span className="block text-sm">{label}</span>
+        <span className="mt-0.5 block text-[10px] leading-relaxed text-[var(--muted)]">{hint}</span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={`flex h-6 w-10 shrink-0 items-center rounded-full px-0.5 ${
+          checked ? 'bg-[var(--accent)]' : 'bg-[var(--surface-2)]'
+        }`}
+      >
+        <span
+          className={`size-5 rounded-full transition-transform ${
+            checked ? 'translate-x-4 bg-[var(--accent-contrast)]' : 'bg-[var(--muted)]'
+          }`}
+        />
+      </span>
+    </button>
+  )
+}
+
 export function DisplaySettings({
   wakeState,
   onClose,
@@ -36,6 +90,12 @@ export function DisplaySettings({
   const reasons = useDeviceStore((state) => state.reasons)
   const networkLabel = useDeviceStore((state) => state.networkLabel)
   const setPreference = useDeviceStore((state) => state.setPreference)
+  const native = useShellStore((state) => state.native)
+  const shell = useShellStore((state) => state.state)
+  const busy = useShellStore((state) => state.busy)
+  const notice = useShellStore((state) => state.notice)
+  const toggle = useShellStore((state) => state.toggle)
+  const openBootSettings = useShellStore((state) => state.openBootSettings)
   const [logs, setLogs] = useState(() => readLogs())
 
   const timeFormatter = new Intl.DateTimeFormat('zh-CN', {
@@ -99,6 +159,69 @@ export function DisplaySettings({
             : '当前：完整模式'}
         </p>
 
+        <p className="mt-4 text-xs tracking-[0.18em] text-[var(--muted)]">壳能力</p>
+        {native && shell ? (
+          <>
+            <div className="mt-2 space-y-2">
+              <ShellToggle
+                label="常亮"
+                hint="挂墙时屏幕不熄（FLAG_KEEP_SCREEN_ON）"
+                checked={shell.keepAwake}
+                disabled={busy}
+                onChange={(on) => void toggle('keepAwake', on)}
+              />
+              <ShellToggle
+                label="沉浸全屏"
+                hint="隐藏状态栏与导航栏，边缘滑动临时唤出"
+                checked={shell.immersive}
+                disabled={busy}
+                onChange={(on) => void toggle('immersive', on)}
+              />
+              <ShellToggle
+                label="屏幕固定"
+                hint={kioskHint(shell)}
+                checked={shell.kiosk !== 'none'}
+                disabled={busy}
+                onChange={(on) => void toggle('kiosk', on)}
+              />
+              <ShellToggle
+                label="开机自启"
+                hint={
+                  shell.deviceOwner
+                    ? '专用设备模式：断电重启后自动进屏'
+                    : 'Android 8/9 可保证；10+ 受系统限制，常被拦下'
+                }
+                checked={shell.autoStart}
+                disabled={busy}
+                onChange={(on) => void toggle('autoStart', on)}
+              />
+            </div>
+
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <p className="text-[11px] text-[var(--muted)]">
+                App {shell.appVersion || '—'}（{shell.appBuild}）
+              </p>
+              <button
+                type="button"
+                onClick={() => void openBootSettings()}
+                className="text-[11px] text-[var(--muted)] underline"
+              >
+                打开系统应用设置
+              </button>
+            </div>
+
+            {notice ? (
+              <p className="mt-2 rounded-2xl bg-[var(--bg)] p-3 text-[11px] leading-relaxed text-[var(--warn)]">
+                {notice}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <p className="mt-2 rounded-2xl bg-[var(--bg)] p-3 text-[11px] leading-relaxed text-[var(--muted)]">
+            浏览器模式：常亮由 Web Wake Lock 提供。装成 Android App 后可开启沉浸全屏、屏幕固定与开机自启。
+          </p>
+        )}
+
         <p className="mt-4 text-xs tracking-[0.18em] text-[var(--muted)]">本机能力</p>
         <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-[12px]">
           <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg)] px-3 py-2">
@@ -129,7 +252,7 @@ export function DisplaySettings({
           </div>
           <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg)] px-3 py-2">
             <dt className="text-[var(--muted)]">常亮</dt>
-            <dd>{wakeLockLabel[wakeState]}</dd>
+            <dd>{shell?.keepAwake ? '原生常亮' : wakeLockLabel[wakeState]}</dd>
           </div>
           <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg)] px-3 py-2">
             <dt className="text-[var(--muted)]">离线缓存</dt>
