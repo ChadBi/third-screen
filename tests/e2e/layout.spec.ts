@@ -33,7 +33,7 @@ test('屏端在 4:3 平板尺寸下四槽可见', async ({ page }) => {
   await page.goto('/display')
 
   for (const slot of ['header', 'main', 'ticker', 'footer']) {
-    await expect(page.locator(`[data-slot="${slot}"]`)).toBeVisible()
+    await expect(page.locator(`[data-role="${slot}"]`)).toBeVisible()
   }
 
   const noOverflow = await page.evaluate(

@@ -32,14 +32,14 @@ test('首次打开即有今天的屏，切换模板保留成员与规则', async
   await display.clock.install({ time: nextDaytime() })
   await display.goto('/display')
 
-  await expect(display.locator('main[data-theme="home-warm"]')).toBeVisible({ timeout: 10_000 })
-  await expect(display.locator('[data-slot="main"]')).toBeVisible()
+  await expect(display.locator('[data-theme="home-warm"]')).toBeVisible({ timeout: 10_000 })
+  await expect(display.locator('[data-role="main"]')).toBeVisible()
 })
 
 test('8 个组件在 720×1280 与 1280×720 下都不溢出', async ({ page }) => {
   await page.clock.install({ time: nextDaytime() })
   await page.goto('/display')
-  await expect(page.locator('[data-slot="main"]')).toBeVisible()
+  await expect(page.locator('[data-role="main"]')).toBeVisible()
 
   await page.evaluate((key) => {
     const raw = localStorage.getItem(key)
@@ -123,12 +123,12 @@ test('8 个组件在 720×1280 与 1280×720 下都不溢出', async ({ page }) 
     await page.setViewportSize(viewport)
     await page.reload()
 
-    await expect(page.locator('[data-slot="main"]')).toBeVisible()
+    await expect(page.locator('[data-role="main"]')).toBeVisible()
     await expect(page.getByText('距离周末')).toBeVisible()
     await expect(page.getByText('去哪吃')).toBeVisible()
 
     const fits = await page.evaluate(() => {
-      const slots = Array.from(document.querySelectorAll<HTMLElement>('[data-slot]'))
+      const slots = Array.from(document.querySelectorAll<HTMLElement>('[data-role]'))
       if (slots.length !== 4) return false
 
       return slots.every((slot) => {
