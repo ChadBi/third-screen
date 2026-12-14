@@ -47,9 +47,9 @@
 | `.github/workflows/e2e.yml` | 定时（UTC 18:00，北京时间次日 02:00）与手动 | 安装 Chromium 后跑 `pnpm test:e2e`，自动拉起 Vite 与 `wrangler dev --var AI_MOCK=1`；**不进 PR 主流程** |
 | `.github/workflows/release.yml` | 推送 `v*` 标签或手动重跑 | 校验标签与 `package.json` 版本一致 → 构建 web 并检查预算、打 `web-dist.zip` → 构建双 ABI debug APK 并核对 `versionCode` / `versionName` → 生成 `SHA256SUMS.txt` → 创建 / 更新 GitHub Release |
 
-最近一次记录（GitHub Actions，UTC）：`develop` 的 CI `success`（2026-12-14T21:31Z），`v2.1.0` 的 Release `success`（2026-12-14T21:29Z）；`v2.1.1` 的 CI 与 Release 记录见第 3 节。
+最近一次记录（GitHub Actions，UTC）：`v2.1.1` 的 CI `success`（`develop` `254d85a` 2026-12-14T22:01Z、`main` `3613dd7` 2026-12-14T22:02Z），`v2.1.1` 的 Release `success`（2026-12-14T22:02Z，run `49403562009`）；`v2.1.0` 的 Release `success`（2026-12-14T21:29Z）。
 
-包体实测（生产构建 + `pnpm check:budget`，gzip）：首屏 JS **69.29 KB**（门禁 ≤ 170 KB）、首次加载合计 **76.48 KB**（≤ 280 KB）、CSS 6.67 KB；debug APK 单 ABI 约 **4.1 MB**（≤ 12 MB，以 Release 附件为准）。
+包体实测（生产构建 + `pnpm check:budget`，gzip）：首屏 JS **69.29 KB**（门禁 ≤ 170 KB）、首次加载合计 **76.48 KB**（≤ 280 KB）、CSS 6.67 KB；debug APK 单 ABI **4,291,317 字节（约 4.09 MB）**（≤ 12 MB）。
 
 ---
 
@@ -135,14 +135,22 @@ sha256sum -c SHA256SUMS.txt
 
 Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.1
 
-| 文件 | 用途 |
-|---|---|
-| `third-screen-2.1.1-arm64-v8a-debug.apk` | 主流 64 位 Android 显示端（首选） |
-| `third-screen-2.1.1-armeabi-v7a-debug.apk` | 旧 32 位设备兜底 |
-| `web-dist.zip` | 生产构建产物 `dist/`，可部署到任意静态托管 |
-| `SHA256SUMS.txt` | 以上文件的 SHA-256 |
+| 文件 | 大小 | 用途 |
+|---|---|---|
+| `third-screen-2.1.1-arm64-v8a-debug.apk` | 4,291,317 字节（约 4.09 MB） | 主流 64 位 Android 显示端（首选） |
+| `third-screen-2.1.1-armeabi-v7a-debug.apk` | 4,291,317 字节（约 4.09 MB） | 旧 32 位设备兜底 |
+| `web-dist.zip` | 252,660 字节（约 247 KB） | 生产构建产物 `dist/`，可部署到任意静态托管 |
+| `SHA256SUMS.txt` | 291 字节 | 以上文件的 SHA-256 |
 
-大小与校验和以 Release 页面的 `SHA256SUMS.txt` 为准（`sha256sum -c SHA256SUMS.txt` 可直接校验）；两个 APK 哈希是否相同、原因见 2.1。
+当前校验和（本机对下载产物复算，`sha256sum -c` 全部 OK）：
+
+```
+3c05aa8d89edc08b93bbaf250502a87305eef511622d757267b6a0f8a587fdfd  web-dist.zip
+469090b926043d409cfc6aae24d9c0236aceee6b4eae4bc44b258b506a8c2ad8  third-screen-2.1.1-arm64-v8a-debug.apk
+469090b926043d409cfc6aae24d9c0236aceee6b4eae4bc44b258b506a8c2ad8  third-screen-2.1.1-armeabi-v7a-debug.apk
+```
+
+两个 APK 哈希仍相同，原因与说明见 2.1；不是上传错误。
 
 ---
 
