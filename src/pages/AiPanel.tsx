@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { SCENE_TEMPLATES } from '../core/dsl/scenes'
+import type { SceneTemplateIcon } from '../core/dsl/scenes'
+import { SCENE_TEMPLATES, SCENE_TEMPLATE_GROUPS } from '../core/dsl/scenes'
 import { DisplayShell } from '../renderer/DisplayShell'
 import { useSpaceStore } from '../stores/spaceStore'
 
@@ -15,28 +16,133 @@ interface TemplateButtonsProps {
   compact?: boolean
 }
 
+function TemplateIcon({ name }: { name: SceneTemplateIcon }) {
+  const shared = {
+    viewBox: '0 0 16 16',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.3,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+    className: 'mt-0.5 size-4 shrink-0 text-[var(--muted)]',
+  }
+
+  switch (name) {
+    case 'clock':
+      return (
+        <svg {...shared}>
+          <circle cx="8" cy="8" r="5.5" />
+          <path d="M8 5v3.2l2 1.2" />
+        </svg>
+      )
+    case 'calendar':
+      return (
+        <svg {...shared}>
+          <rect x="2.5" y="3.5" width="11" height="10" rx="1.5" />
+          <path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" />
+        </svg>
+      )
+    case 'board':
+      return (
+        <svg {...shared}>
+          <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+          <path d="M5 6h6M5 8.5h4" />
+        </svg>
+      )
+    case 'chat':
+      return (
+        <svg {...shared}>
+          <path d="M3 3.5h10v6.5H8l-3 2.5V10H3z" />
+          <path d="M5.5 6h5" />
+        </svg>
+      )
+    case 'checklist':
+      return (
+        <svg {...shared}>
+          <path d="M3 4.5l1 1 2-2M3 9.5l1 1 2-2" />
+          <path d="M8.5 5h4.5M8.5 10h4.5" />
+        </svg>
+      )
+    case 'timer':
+      return (
+        <svg {...shared}>
+          <circle cx="8" cy="8.5" r="5" />
+          <path d="M8 5.5v3l2 1.2M6 2h4" />
+        </svg>
+      )
+    case 'frame':
+      return (
+        <svg {...shared}>
+          <rect x="2.5" y="2.5" width="11" height="11" rx="1" />
+          <path d="M2.5 10l3-3 2.5 2.5L10 7l3.5 3.5" />
+        </svg>
+      )
+    case 'grid':
+      return (
+        <svg {...shared}>
+          <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="0.5" />
+          <rect x="9" y="2.5" width="4.5" height="4.5" rx="0.5" />
+          <rect x="2.5" y="9" width="4.5" height="4.5" rx="0.5" />
+          <rect x="9" y="9" width="4.5" height="4.5" rx="0.5" />
+        </svg>
+      )
+    case 'pencil':
+      return (
+        <svg {...shared}>
+          <path d="M3 13l.7-2.8L10.5 3.5a1.4 1.4 0 0 1 2 2L5.8 12.3z" />
+          <path d="M9.5 4.5l2 2" />
+        </svg>
+      )
+    case 'note':
+      return (
+        <svg {...shared}>
+          <path d="M4 2.5h5l3 3v8H4z" />
+          <path d="M9 2.5v3h3M6 8h4M6 10.5h4" />
+        </svg>
+      )
+  }
+}
+
 function TemplateButtons({ onApply, compact = false }: TemplateButtonsProps) {
   return (
-    <div className={compact ? 'mt-2 flex flex-wrap gap-2' : 'mt-3 grid grid-cols-2 gap-2'}>
-      {SCENE_TEMPLATES.map((template) => (
-        <button
-          key={template.id}
-          type="button"
-          onClick={() => onApply(template.id)}
-          className={
-            compact
-              ? 'min-h-9 rounded-full bg-[var(--bg)] px-3 text-[11px] text-[var(--text)]'
-              : 'min-h-14 rounded-2xl bg-[var(--bg)] px-3 py-2 text-left'
-          }
-        >
-          <span className="block text-xs font-medium text-[var(--text)]">{template.name}</span>
-          {!compact ? (
-            <span className="mt-1 block text-[11px] leading-relaxed text-[var(--muted)]">
-              {template.description}
-            </span>
-          ) : null}
-        </button>
-      ))}
+    <div className={compact ? 'mt-2 space-y-2' : 'mt-3 space-y-4'}>
+      {SCENE_TEMPLATE_GROUPS.map((group) => {
+        const templates = SCENE_TEMPLATES.filter((template) => template.group === group.id)
+        if (templates.length === 0) return null
+
+        return (
+          <div key={group.id}>
+            <p className="text-[10px] tracking-[0.18em] text-[var(--muted)]">{group.name}</p>
+            <div className={compact ? 'mt-1 flex flex-wrap gap-2' : 'mt-2 grid grid-cols-2 gap-2'}>
+              {templates.map((template) => (
+                <button
+                  key={template.id}
+                  type="button"
+                  onClick={() => onApply(template.id)}
+                  className={
+                    compact
+                      ? 'inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--bg)] px-3 text-[11px] text-[var(--text)]'
+                      : 'flex min-h-14 items-start gap-2.5 rounded-2xl bg-[var(--bg)] px-3 py-2 text-left'
+                  }
+                >
+                  <TemplateIcon name={template.icon} />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-medium text-[var(--text)]">
+                      {template.name}
+                    </span>
+                    {!compact ? (
+                      <span className="mt-1 block text-[11px] leading-relaxed text-[var(--muted)]">
+                        {template.description}
+                      </span>
+                    ) : null}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -210,9 +316,10 @@ export function AiPanel() {
       ) : null}
 
       <div className="mt-5 border-t border-[var(--bg)] pt-4">
-        <p className="text-xs tracking-[0.18em] text-[var(--muted)]">场景模板</p>
+        <p className="text-xs tracking-[0.18em] text-[var(--muted)]">场景模板 · 10 个</p>
         <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted)]">
-          一键套用后再改；模板与 AI 走同一套校验和编译，不会预置照片、待办或正文。
+          按用途分组，一键套用后仍可编辑；模板与 AI
+          走同一套校验和编译，不会预置照片、留言、待办或正文。
         </p>
         <TemplateButtons onApply={applySceneTemplate} />
       </div>

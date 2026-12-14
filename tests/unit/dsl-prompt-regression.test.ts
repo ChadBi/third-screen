@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { compileDslText, patchDslText } from '../../src/ai/compiler'
 import { mockCompileRaw, mockPatchRaw } from '../../src/ai/mock'
 import { buildPresetDoc } from '../../src/core/layout/presets'
-import { SCENE_TEMPLATES, buildSceneDoc } from '../../src/core/dsl/scenes'
+import { SCENE_TEMPLATES, SCENE_TEMPLATE_GROUPS, buildSceneDoc } from '../../src/core/dsl/scenes'
 import { formatIssue, validateDoc } from '../../src/core/spec/validate'
 import { PROMPTS } from '../prompts/cases.mjs'
 
@@ -20,11 +20,16 @@ describe('AI mock prompt 回归（DSL v2）', () => {
   it('每条 build prompt 都能编译成合法 ScreenDoc', () => {
     for (const item of BUILDS) {
       const result = compileDslText(mockCompileRaw(item.prompt), { origin: 'ai', now: 1 })
-      expect(result.ok, `${item.prompt} -> ${result.ok ? '' : formatIssue(result.issues[0])}`).toBe(true)
+      expect(result.ok, `${item.prompt} -> ${result.ok ? '' : formatIssue(result.issues[0])}`).toBe(
+        true,
+      )
       if (!result.ok) continue
 
       expect(result.doc.version).toBe('2.0')
-      expect(result.doc.blocks.some((block) => block.widget === item.widget), item.prompt).toBe(true)
+      expect(
+        result.doc.blocks.some((block) => block.widget === item.widget),
+        item.prompt,
+      ).toBe(true)
     }
   })
 
@@ -47,11 +52,15 @@ describe('AI mock prompt 回归（DSL v2）', () => {
 
     for (const item of MODIFIES) {
       const result = patchDslText(base, mockPatchRaw(item.prompt, base))
-      expect(result.ok, `${item.prompt} -> ${result.ok ? '' : formatIssue(result.issues[0])}`).toBe(true)
+      expect(result.ok, `${item.prompt} -> ${result.ok ? '' : formatIssue(result.issues[0])}`).toBe(
+        true,
+      )
       if (!result.ok) continue
 
       expect(result.doc.blocks).toHaveLength(originalCount)
-      expect(result.doc.blocks.find((block) => block.id === 'b-note')?.props.text).toBe(originalNote)
+      expect(result.doc.blocks.find((block) => block.id === 'b-note')?.props.text).toBe(
+        originalNote,
+      )
       expect(result.doc.meta.updatedAt).toBeGreaterThan(base.meta.updatedAt)
     }
   })
@@ -62,13 +71,30 @@ describe('AI mock prompt 回归（DSL v2）', () => {
   })
 })
 
-describe('6 个 M1 场景模板', () => {
+describe('10 个场景模板', () => {
+  it('数量为 10，且每个模板都落在用途分组内', () => {
+    expect(SCENE_TEMPLATES).toHaveLength(10)
+
+    for (const group of SCENE_TEMPLATE_GROUPS) {
+      expect(SCENE_TEMPLATES.some((template) => template.group === group.id)).toBe(true)
+    }
+    for (const template of SCENE_TEMPLATES) {
+      expect(
+        SCENE_TEMPLATE_GROUPS.some((group) => group.id === template.group),
+        `${template.name} 缺少用途分组`,
+      ).toBe(true)
+    }
+  })
+
   it('全部走 compileDsl + validateDoc，并覆盖六类主组件', () => {
     const primary = new Set<string>()
 
     for (const template of SCENE_TEMPLATES) {
       const result = buildSceneDoc(template.id, { now: 1 })
-      expect(result.ok, `${template.name} -> ${result.ok ? '' : formatIssue(result.issues[0])}`).toBe(true)
+      expect(
+        result.ok,
+        `${template.name} -> ${result.ok ? '' : formatIssue(result.issues[0])}`,
+      ).toBe(true)
       if (!result.ok) continue
 
       const checked = validateDoc(result.doc, { origin: 'manual' })
@@ -95,6 +121,69 @@ describe('6 个 M1 场景模板', () => {
         }
       }
     }
+  })
+
+  it('照片墙：photo-wall 主区 + 小钟页眉，空相册', () => {
+    const result = buildSceneDoc('photo-wall', { now: 1 })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+
+    expect(validateDoc(result.doc, { origin: 'manual' }).ok).toBe(true)
+    const wall = result.doc.blocks.find((block) => block.widget === 'photo-wall')
+    const clock = result.doc.blocks.find((block) => block.widget === 'clock')
+
+    expect(wall?.size).toBe('hero')
+    expect(wall?.props.maxPhotos).toBe(4)
+    expect(wall?.props.emptyText).toBe('还没有照片')
+    expect(clock?.size).toBe('sm')
+    expect(clock?.props.format).toBe('HH:mm')
+  })
+
+  it('聊天墙：chat-wall 主区 + 每日一句页脚，不预置消息', () => {
+    const result = buildSceneDoc('chat-wall', { now: 1 })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+
+    expect(validateDoc(result.doc, { origin: 'manual' }).ok).toBe(true)
+    const chat = result.doc.blocks.find((block) => block.widget === 'chat-wall')
+    const quote = result.doc.blocks.find((block) => block.widget === 'daily-quote')
+
+    expect(chat?.props.filter).toBe('today')
+    expect(chat?.props.emptyText).toBe('还没有人说话')
+    expect(quote?.size).toBe('sm')
+    expect(quote?.props.mode).toBe('daily')
+    expect(quote?.props.text).toBe('')
+  })
+
+  it('画板：drawing 整屏 + 一行提示，不预置笔迹', () => {
+    const result = buildSceneDoc('drawing', { now: 1 })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+
+    expect(validateDoc(result.doc, { origin: 'manual' }).ok).toBe(true)
+    const canvas = result.doc.blocks.find((block) => block.widget === 'drawing')
+    const hint = result.doc.blocks.find((block) => block.widget === 'note')
+
+    expect(canvas?.size).toBe('hero')
+    expect(canvas?.props.emptyText).toBe('在控制端画点什么')
+    expect(hint?.props.text).toBe('在控制端画，屏上同步')
+  })
+
+  it('专注计时：timer 番茄 + todo 今日，不预置任务', () => {
+    const result = buildSceneDoc('focus-timer', { now: 1 })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+
+    expect(validateDoc(result.doc, { origin: 'manual' }).ok).toBe(true)
+    const timer = result.doc.blocks.find((block) => block.widget === 'timer')
+    const todo = result.doc.blocks.find((block) => block.widget === 'todo')
+
+    expect(timer?.size).toBe('hero')
+    expect(timer?.props.mode).toBe('pomodoro')
+    expect(timer?.props.focusSec).toBe(1500)
+    expect(todo?.size).toBe('lg')
+    expect(todo?.props.view).toBe('today')
+    expect(todo?.props.emptyText).toBe('今天还没有安排')
   })
 
   it('未知模板返回结构化错误', () => {
