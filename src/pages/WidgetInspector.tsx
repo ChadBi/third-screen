@@ -15,6 +15,7 @@ import { clearDrawing } from '../data/client/drawings'
 import { useNotebook } from '../data/client/notebooks'
 import { usePhotoWallSelection } from '../data/client/photoWall'
 import { useTodos } from '../data/client/todos'
+import { PhotoSendPanel } from './PhotoSendPanel'
 
 type FieldKind = 'text' | 'number' | 'toggle' | 'select' | 'textarea'
 
@@ -602,61 +603,65 @@ function AlbumDataEditor({ albumId }: { albumId: string }) {
   const [notice, setNotice] = useState('')
 
   return (
-    <div className="mt-3 border-t border-[var(--surface)] pt-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] text-[var(--muted)]">本机照片 · {assets.length} 张</p>
-        <label className="min-h-8 cursor-pointer rounded-full bg-[var(--accent)] px-3 text-[11px] font-medium leading-8 text-[var(--bg)]">
-          {busy ? '导入中…' : '选择照片'}
-          <input
-            type="file"
-            accept="image/*"
-            multiple
-            className="hidden"
-            disabled={busy}
-            onChange={async (event) => {
-              const files = Array.from(event.target.files ?? [])
-              event.target.value = ''
-              if (files.length === 0) return
-              setBusy(true)
-              const result = await importAlbumPhotos(albumId, files)
-              setBusy(false)
-              setNotice(
-                result.failed > 0
-                  ? `导入 ${result.imported} 张，${result.failed} 张失败`
-                  : `已导入 ${result.imported} 张`,
-              )
-            }}
-          />
-        </label>
+    <>
+      <div className="mt-3 border-t border-[var(--surface)] pt-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[11px] text-[var(--muted)]">本机照片 · {assets.length} 张</p>
+          <label className="min-h-8 cursor-pointer rounded-full bg-[var(--accent)] px-3 text-[11px] font-medium leading-8 text-[var(--bg)]">
+            {busy ? '导入中…' : '选择照片'}
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              disabled={busy}
+              onChange={async (event) => {
+                const files = Array.from(event.target.files ?? [])
+                event.target.value = ''
+                if (files.length === 0) return
+                setBusy(true)
+                const result = await importAlbumPhotos(albumId, files)
+                setBusy(false)
+                setNotice(
+                  result.failed > 0
+                    ? `导入 ${result.imported} 张，${result.failed} 张失败`
+                    : `已导入 ${result.imported} 张`,
+                )
+              }}
+            />
+          </label>
+        </div>
+
+        {!persistent ? (
+          <p className="mt-2 text-[10px] text-[var(--warn)]">存储不可用，照片只在本次会话。</p>
+        ) : null}
+        {notice ? <p className="mt-1 text-[10px] text-[var(--muted)]">{notice}</p> : null}
+        {status === 'error' ? (
+          <p className="mt-2 text-[10px] text-[var(--danger)]">读取照片失败。</p>
+        ) : null}
+
+        <div className="mt-2 grid grid-cols-4 gap-2">
+          {assets.map((asset) => (
+            <button
+              key={asset.id}
+              type="button"
+              onClick={() => void removeAlbumAsset(albumId, asset.id)}
+              className="relative aspect-square overflow-hidden rounded-lg bg-[var(--surface)]"
+              aria-label={`删除 ${asset.name}`}
+            >
+              {thumbs[asset.id] ? (
+                <img src={thumbs[asset.id]} alt="" className="h-full w-full object-cover" />
+              ) : null}
+            </button>
+          ))}
+        </div>
+        {assets.length === 0 && status === 'ready' ? (
+          <p className="mt-2 text-[10px] text-[var(--muted)]">还没有照片。</p>
+        ) : null}
       </div>
 
-      {!persistent ? (
-        <p className="mt-2 text-[10px] text-[var(--warn)]">存储不可用，照片只在本次会话。</p>
-      ) : null}
-      {notice ? <p className="mt-1 text-[10px] text-[var(--muted)]">{notice}</p> : null}
-      {status === 'error' ? (
-        <p className="mt-2 text-[10px] text-[var(--danger)]">读取照片失败。</p>
-      ) : null}
-
-      <div className="mt-2 grid grid-cols-4 gap-2">
-        {assets.map((asset) => (
-          <button
-            key={asset.id}
-            type="button"
-            onClick={() => void removeAlbumAsset(albumId, asset.id)}
-            className="relative aspect-square overflow-hidden rounded-lg bg-[var(--surface)]"
-            aria-label={`删除 ${asset.name}`}
-          >
-            {thumbs[asset.id] ? (
-              <img src={thumbs[asset.id]} alt="" className="h-full w-full object-cover" />
-            ) : null}
-          </button>
-        ))}
-      </div>
-      {assets.length === 0 && status === 'ready' ? (
-        <p className="mt-2 text-[10px] text-[var(--muted)]">还没有照片。</p>
-      ) : null}
-    </div>
+      <PhotoSendPanel albumId={albumId} />
+    </>
   )
 }
 
@@ -667,39 +672,43 @@ function PhotoWallDataEditor({ albumId, maxPhotos }: { albumId: string; maxPhoto
   const selected = new Set(selection?.assetIds ?? [])
 
   return (
-    <div className="mt-3 border-t border-[var(--surface)] pt-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] text-[var(--muted)]">
-          已选 {selected.size} / {maxPhotos} 张 · 只存本机
-        </p>
+    <>
+      <div className="mt-3 border-t border-[var(--surface)] pt-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[11px] text-[var(--muted)]">
+            已选 {selected.size} / {maxPhotos} 张 · 只存本机
+          </p>
+        </div>
+
+        <div className="mt-2 grid grid-cols-4 gap-2">
+          {assets.map((asset) => {
+            const active = selected.has(asset.id)
+            return (
+              <button
+                key={asset.id}
+                type="button"
+                aria-pressed={active}
+                aria-label={`${active ? '取消' : '选择'} ${asset.name}`}
+                onClick={() => void toggle(asset.id, maxPhotos)}
+                className={`relative aspect-square overflow-hidden rounded-lg bg-[var(--surface)] ${
+                  active ? 'ring-2 ring-[var(--accent)]' : ''
+                }`}
+              >
+                {thumbs[asset.id] ? (
+                  <img src={thumbs[asset.id]} alt="" className="h-full w-full object-cover" />
+                ) : null}
+              </button>
+            )
+          })}
+        </div>
+
+        {assets.length === 0 && status === 'ready' ? (
+          <p className="mt-2 text-[10px] text-[var(--muted)]">相册里还没有照片，先在相册组件导入。</p>
+        ) : null}
       </div>
 
-      <div className="mt-2 grid grid-cols-4 gap-2">
-        {assets.map((asset) => {
-          const active = selected.has(asset.id)
-          return (
-            <button
-              key={asset.id}
-              type="button"
-              aria-pressed={active}
-              aria-label={`${active ? '取消' : '选择'} ${asset.name}`}
-              onClick={() => void toggle(asset.id, maxPhotos)}
-              className={`relative aspect-square overflow-hidden rounded-lg bg-[var(--surface)] ${
-                active ? 'ring-2 ring-[var(--accent)]' : ''
-              }`}
-            >
-              {thumbs[asset.id] ? (
-                <img src={thumbs[asset.id]} alt="" className="h-full w-full object-cover" />
-              ) : null}
-            </button>
-          )
-        })}
-      </div>
-
-      {assets.length === 0 && status === 'ready' ? (
-        <p className="mt-2 text-[10px] text-[var(--muted)]">相册里还没有照片，先在相册组件导入。</p>
-      ) : null}
-    </div>
+      <PhotoSendPanel albumId={albumId} />
+    </>
   )
 }
 

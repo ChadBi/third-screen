@@ -13,6 +13,7 @@ export const STORE_NAMES = [
   'drawings',
   'voiceNotes',
   'photoWallSelections',
+  'photoReceipts',
   'docs',
 ] as const
 
@@ -25,7 +26,7 @@ interface Row {
 }
 
 const DB_NAME = 'third-screen-data'
-const DB_VERSION = 4
+const DB_VERSION = 5
 const CHANNEL_NAME = 'third-screen:data'
 
 const memory: Record<StoreName, Map<string, Row>> = {
@@ -38,6 +39,7 @@ const memory: Record<StoreName, Map<string, Row>> = {
   drawings: new Map(),
   voiceNotes: new Map(),
   photoWallSelections: new Map(),
+  photoReceipts: new Map(),
   docs: new Map(),
 }
 

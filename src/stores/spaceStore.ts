@@ -55,6 +55,7 @@ import {
   receiveSnapshot,
   setSyncBridge,
 } from '../data/client/sync'
+import { setPhotoBridge } from '../data/client/photoShip'
 
 const SNAPSHOT_VERSION = 1
 // Android App 内 URL 不一定是 /display，统一由路由判定，保证 private 内容不进屏端。
@@ -113,6 +114,8 @@ interface SpaceStore {
   joinCloudSpace: (code: string) => Promise<void>
   refreshPairingCode: () => Promise<void>
   leaveCloud: () => void
+  /** 屏端离线横幅上的「重试」：立即重连，不等指数退避。 */
+  reconnect: () => void
 }
 
 let transport: Transport | null = null
@@ -363,6 +366,13 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
         transport.sendOps(ops)
         return true
       },
+    })
+
+    // 照片只走直连：bridge 不缓存、不排队，没有 P2P 时明确返回 none（D084）。
+    setPhotoBridge({
+      link: () => transport?.photoLink() ?? 'none',
+      send: (frame) => transport?.sendPhoto(frame) ?? -1,
+      subscribe: (handler) => transport?.subscribePhoto(handler) ?? (() => {}),
     })
 
     transport.subscribeSnapshot((incoming) => {
@@ -894,5 +904,9 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
     if (space) clearLocalSpace(space.id)
     clearCloudSession()
     window.location.assign('/')
+  },
+
+  reconnect: () => {
+    transport?.retry?.()
   },
 }))

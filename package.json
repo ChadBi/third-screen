@@ -1,7 +1,7 @@
 {
   "name": "third-screen",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,6 +19,8 @@
     "check:android": "node scripts/check-android-packaging.mjs",
     "build:android": "node scripts/build-android.mjs",
     "build:android:debug": "node scripts/build-android.mjs --debug",
+    "check:harmony": "node scripts/check-harmony-packaging.mjs",
+    "build:harmony": "node scripts/build-harmony.mjs",
     "deploy:api": "wrangler deploy",
     "deploy:web": "pnpm build && wrangler pages deploy dist --project-name third-screen --branch main",
     "smoke": "node scripts/smoke.mjs",

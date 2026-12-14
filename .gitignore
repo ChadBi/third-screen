@@ -50,5 +50,24 @@ tests/perf/results/
 *.keystore
 android/keystore.properties
 
+# 鸿蒙壳：DevEco / hvigor 产物与本机配置
+harmony/.hvigor/
+harmony/.idea/
+harmony/build/
+harmony/entry/build/
+harmony/oh_modules/
+harmony/entry/oh_modules/
+harmony/local.properties
+harmony/oh-package-lock.json5
+
+# 鸿蒙内核 rawfile 由 scripts/build-harmony.mjs 从 dist 同步，不入库
+harmony/entry/src/main/resources/rawfile/web/
+
+# 鸿蒙签名材料（.p12 密钥库 / .cer 证书 / .p7b Profile，绝不入库）
+*.p12
+*.cer
+*.p7b
+*.csr
+
 # Gradle wrapper 的 jar 必须入库：部分机器的全局 gitignore 会忽略 *.jar
 !android/gradle/wrapper/gradle-wrapper.jar
