@@ -25,6 +25,8 @@ interface DocStore {
   removeBlock: (blockId: string) => boolean
   updateProps: (blockId: string, patch: WidgetProps) => boolean
   updateSize: (blockId: string, size: SizeClass) => boolean
+  /** 编辑器点“应用”：整份草稿先过 validateDoc，再持久化并同步屏端。 */
+  applyDoc: (doc: ScreenDoc) => boolean
   reset: () => void
   clearError: () => void
 }
@@ -238,6 +240,11 @@ export const useDocStore = create<DocStore>((set, get) => ({
       blocks: doc.blocks.map((item) => (item.id === blockId ? { ...item, size } : item)),
       meta: { ...doc.meta, updatedAt: Date.now() },
     })
+  },
+
+  applyDoc: (doc) => {
+    if (!get().spaceId) return false
+    return commit(get, set, doc)
   },
 
   reset: () => {

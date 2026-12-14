@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import type { BlockInstance, SizeClass, WidgetProps } from '../core/spec/types'
+import type { BlockInstance, WidgetProps } from '../core/spec/types'
 import { localDateKey } from '../core/dates'
 import { formatMinute } from '../core/agenda'
 import { notebookIndicator, paginateText, NOTEBOOK_AUTOSAVE_MS } from '../core/notebook'
 import { CITIES } from '../core/weather'
-import { manifestById } from '../core/widgets/manifests'
-import { isMemoryMode } from '../data/client/idb'
 import {
   importAlbumPhotos,
   removeAlbumAsset,
@@ -13,26 +11,14 @@ import {
   useThumbUrls,
 } from '../data/client/albums'
 import { useCalendarEvents } from '../data/client/calendarEvents'
+import { clearDrawing } from '../data/client/drawings'
 import { useNotebook } from '../data/client/notebooks'
+import { usePhotoWallSelection } from '../data/client/photoWall'
 import { useTodos } from '../data/client/todos'
-import { useDocStore } from '../stores/docStore'
-
-const WIDGET_ORDER = [
-  'clock',
-  'album',
-  'board',
-  'todo',
-  'calendar',
-  'notebook',
-  'agenda',
-  'weather',
-  'timer',
-  'daily-quote',
-] as const
 
 type FieldKind = 'text' | 'number' | 'toggle' | 'select' | 'textarea'
 
-interface FieldDef {
+export interface FieldDef {
   key: string
   label: string
   kind: FieldKind
@@ -44,7 +30,7 @@ interface FieldDef {
   numeric?: boolean
 }
 
-const FIELDS: Record<string, FieldDef[]> = {
+export const FIELDS: Record<string, FieldDef[]> = {
   clock: [
     {
       key: 'format',
@@ -336,162 +322,109 @@ const FIELDS: Record<string, FieldDef[]> = {
     { key: 'showDate', label: '显示日期', kind: 'toggle' },
     { key: 'emptyText', label: '空态文案', kind: 'text', maxLength: 24 },
   ],
+  'chat-wall': [
+    { key: 'maxMessages', label: '最多条数', kind: 'number', min: 5, max: 50 },
+    {
+      key: 'filter',
+      label: '时间范围',
+      kind: 'select',
+      options: [
+        { value: 'all', label: '全部' },
+        { value: 'today', label: '只看今天' },
+      ],
+    },
+    { key: 'showAvatar', label: '显示作者缩写', kind: 'toggle' },
+    { key: 'showTime', label: '显示相对时间', kind: 'toggle' },
+    { key: 'groupByDay', label: '按日分组', kind: 'toggle' },
+    { key: 'autoScroll', label: '新消息滚到底部', kind: 'toggle' },
+    { key: 'emptyText', label: '空态文案', kind: 'text', maxLength: 24 },
+  ],
+  drawing: [
+    {
+      key: 'drawingId',
+      label: '画板 id',
+      kind: 'text',
+      maxLength: 32,
+    },
+    { key: 'strokeWidth', label: '默认笔宽', kind: 'number', min: 2, max: 12 },
+    {
+      key: 'color',
+      label: '笔迹颜色',
+      kind: 'select',
+      options: [
+        { value: 'accent', label: '强调色' },
+        { value: 'text', label: '正文色' },
+        { value: 'muted', label: '弱化色' },
+      ],
+    },
+    {
+      key: 'background',
+      label: '画布底色',
+      kind: 'select',
+      options: [
+        { value: 'surface', label: '卡片' },
+        { value: 'bg', label: '背景' },
+      ],
+    },
+    { key: 'allowClearOnDisplay', label: '屏端可清空', kind: 'toggle' },
+    { key: 'emptyText', label: '空态文案', kind: 'text', maxLength: 24 },
+  ],
+  'voice-note': [
+    { key: 'noteId', label: '语音 id', kind: 'text', maxLength: 32 },
+    { key: 'maxDurationSec', label: '最长时长（秒）', kind: 'number', min: 5, max: 60 },
+    { key: 'showWaveform', label: '显示波形', kind: 'toggle' },
+    { key: 'showDuration', label: '显示时长', kind: 'toggle' },
+    { key: 'label', label: '小标题', kind: 'text', maxLength: 12 },
+    { key: 'allowDisplayPlay', label: '屏端可播放', kind: 'toggle' },
+    { key: 'emptyText', label: '空态文案', kind: 'text', maxLength: 24 },
+  ],
+  'photo-wall': [
+    { key: 'albumId', label: '照片来源（本机相册 id）', kind: 'text', maxLength: 32 },
+    { key: 'maxPhotos', label: '最多张数', kind: 'number', min: 2, max: 9 },
+    {
+      key: 'columns',
+      label: '列数',
+      kind: 'select',
+      numeric: true,
+      options: [
+        { value: '2', label: '2 列' },
+        { value: '3', label: '3 列' },
+      ],
+    },
+    {
+      key: 'gap',
+      label: '间距',
+      kind: 'select',
+      options: [
+        { value: 'none', label: '无' },
+        { value: 'sm', label: '小' },
+        { value: 'md', label: '中' },
+      ],
+    },
+    {
+      key: 'fit',
+      label: '适配',
+      kind: 'select',
+      options: [
+        { value: 'cover', label: '裁切填满' },
+        { value: 'contain', label: '完整显示' },
+      ],
+    },
+    { key: 'showCaption', label: '显示说明', kind: 'toggle' },
+    {
+      key: 'mode',
+      label: '切换',
+      kind: 'select',
+      options: [
+        { value: 'fixed', label: '固定' },
+        { value: 'daily', label: '每天换一组' },
+      ],
+    },
+    { key: 'emptyText', label: '空态文案', kind: 'text', maxLength: 24 },
+  ],
 }
 
-export function WidgetConfigPanel() {
-  const doc = useDocStore((state) => state.doc)
-  const error = useDocStore((state) => state.error)
-  const ensureDoc = useDocStore((state) => state.ensureDoc)
-  const addWidget = useDocStore((state) => state.addWidget)
-  const removeBlock = useDocStore((state) => state.removeBlock)
-  const updateProps = useDocStore((state) => state.updateProps)
-  const updateSize = useDocStore((state) => state.updateSize)
-  const reset = useDocStore((state) => state.reset)
-  const clearError = useDocStore((state) => state.clearError)
-
-  return (
-    <section className="rounded-3xl bg-[var(--surface)] p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs tracking-[0.18em] text-[var(--muted)]">屏幕组件</p>
-          <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted)]">
-            {doc ? '改动会立即保存并同步到屏端' : '当前是旧版屏；开始编辑后会保留现有内容'}
-          </p>
-        </div>
-        {doc ? (
-          <button
-            type="button"
-            onClick={reset}
-            className="min-h-8 shrink-0 rounded-full border border-[var(--bg)] px-3 text-[11px] text-[var(--muted)]"
-          >
-            恢复旧版屏
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={ensureDoc}
-            className="min-h-8 shrink-0 rounded-full bg-[var(--accent)] px-3 text-[11px] font-medium text-[var(--bg)]"
-          >
-            开始编辑
-          </button>
-        )}
-      </div>
-
-      {error ? (
-        <button
-          type="button"
-          onClick={clearError}
-          className="mt-3 w-full rounded-xl bg-[var(--bg)] px-3 py-2 text-left text-[11px] leading-relaxed text-[var(--danger)]"
-        >
-          {error} · 点此关闭
-        </button>
-      ) : null}
-
-      <div className="mt-3 flex flex-wrap gap-2">
-        {WIDGET_ORDER.map((widget) => {
-          const manifest = manifestById(widget)
-          if (!manifest) return null
-          return (
-            <button
-              key={widget}
-              type="button"
-              onClick={() => addWidget(widget)}
-              className="min-h-9 rounded-full border border-[var(--bg)] px-3 text-xs text-[var(--text)]"
-            >
-              + {manifest.title}
-            </button>
-          )
-        })}
-      </div>
-
-      {isMemoryMode() ? (
-        <p className="mt-2 text-[11px] text-[var(--warn)]">
-          本机存储不可用：本次修改不会保存。
-        </p>
-      ) : null}
-
-      {doc ? (
-        <div className="mt-4 space-y-3">
-          {doc.blocks.map((block) => (
-            <BlockCard
-              key={block.id}
-              block={block}
-              onRemove={() => removeBlock(block.id)}
-              onSize={(size) => updateSize(block.id, size)}
-              onProps={(patch) => updateProps(block.id, patch)}
-            />
-          ))}
-        </div>
-      ) : null}
-    </section>
-  )
-}
-
-function BlockCard({
-  block,
-  onRemove,
-  onSize,
-  onProps,
-}: {
-  block: BlockInstance
-  onRemove: () => void
-  onSize: (size: SizeClass) => void
-  onProps: (patch: WidgetProps) => void
-}) {
-  const manifest = manifestById(block.widget)
-  if (!manifest) return null
-  const fields = FIELDS[block.widget] ?? []
-  const values: Record<string, WidgetProps[string] | undefined> = {
-    ...manifest.defaults,
-    ...block.props,
-  }
-
-  return (
-    <article className="rounded-2xl bg-[var(--bg)] p-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm">{manifest.title}</p>
-        <div className="flex items-center gap-2">
-          <select
-            aria-label={`${manifest.title} 尺寸`}
-            value={block.size ?? 'md'}
-            onChange={(event) => onSize(event.target.value as SizeClass)}
-            className="min-h-8 rounded-lg border border-[var(--surface)] bg-[var(--bg)] px-2 text-[11px] text-[var(--text)]"
-          >
-            {manifest.sizes.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={onRemove}
-            className="min-h-8 rounded-full px-2 text-[11px] text-[var(--danger)]"
-          >
-            删除
-          </button>
-        </div>
-      </div>
-
-      {fields.length > 0 ? (
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {fields.map((field) => (
-            <Field
-              key={field.key}
-              field={field}
-              value={values[field.key]}
-              onChange={(value) => onProps({ [field.key]: value })}
-            />
-          ))}
-        </div>
-      ) : null}
-
-      <DataEditor block={block} />
-    </article>
-  )
-}
-
-function Field({
+export function Field({
   field,
   value,
   onChange,
@@ -590,9 +523,38 @@ function Field({
   )
 }
 
+export function WidgetDataEditor({ block }: { block: BlockInstance }) {
+  return <DataEditor block={block} />
+}
+
 function DataEditor({ block }: { block: BlockInstance }) {
   if (block.widget === 'album') {
     return <AlbumDataEditor albumId={String(block.props.albumId ?? 'default')} />
+  }
+  if (block.widget === 'photo-wall') {
+    return (
+      <PhotoWallDataEditor
+        albumId={String(block.props.albumId ?? 'default')}
+        maxPhotos={Number(block.props.maxPhotos ?? 4)}
+      />
+    )
+  }
+  if (block.widget === 'drawing') {
+    return <DrawingDataEditor drawingId={String(block.props.drawingId ?? 'default')} />
+  }
+  if (block.widget === 'voice-note') {
+    return (
+      <div className="mt-3 border-t border-[var(--surface)] pt-3 text-[11px] leading-relaxed text-[var(--muted)]">
+        在预览区点“录音”开始，只在用户点击时申请麦克风；音频只存本机，不同步、不导出。
+      </div>
+    )
+  }
+  if (block.widget === 'chat-wall') {
+    return (
+      <div className="mt-3 border-t border-[var(--surface)] pt-3 text-[11px] leading-relaxed text-[var(--muted)]">
+        与信息板共用空间留言；按时间正序展示，private 留言不会进入屏端与导出。
+      </div>
+    )
   }
   if (block.widget === 'todo') {
     return <TodoDataEditor listId={String(block.props.listId ?? 'default')} />
@@ -694,6 +656,73 @@ function AlbumDataEditor({ albumId }: { albumId: string }) {
       {assets.length === 0 && status === 'ready' ? (
         <p className="mt-2 text-[10px] text-[var(--muted)]">还没有照片。</p>
       ) : null}
+    </div>
+  )
+}
+
+function PhotoWallDataEditor({ albumId, maxPhotos }: { albumId: string; maxPhotos: number }) {
+  const { assets, status } = useAlbumAssets(albumId)
+  const thumbs = useThumbUrls(assets)
+  const { selection, toggle } = usePhotoWallSelection(albumId)
+  const selected = new Set(selection?.assetIds ?? [])
+
+  return (
+    <div className="mt-3 border-t border-[var(--surface)] pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] text-[var(--muted)]">
+          已选 {selected.size} / {maxPhotos} 张 · 只存本机
+        </p>
+      </div>
+
+      <div className="mt-2 grid grid-cols-4 gap-2">
+        {assets.map((asset) => {
+          const active = selected.has(asset.id)
+          return (
+            <button
+              key={asset.id}
+              type="button"
+              aria-pressed={active}
+              aria-label={`${active ? '取消' : '选择'} ${asset.name}`}
+              onClick={() => void toggle(asset.id, maxPhotos)}
+              className={`relative aspect-square overflow-hidden rounded-lg bg-[var(--surface)] ${
+                active ? 'ring-2 ring-[var(--accent)]' : ''
+              }`}
+            >
+              {thumbs[asset.id] ? (
+                <img src={thumbs[asset.id]} alt="" className="h-full w-full object-cover" />
+              ) : null}
+            </button>
+          )
+        })}
+      </div>
+
+      {assets.length === 0 && status === 'ready' ? (
+        <p className="mt-2 text-[10px] text-[var(--muted)]">相册里还没有照片，先在相册组件导入。</p>
+      ) : null}
+    </div>
+  )
+}
+
+function DrawingDataEditor({ drawingId }: { drawingId: string }) {
+  const [busy, setBusy] = useState(false)
+
+  return (
+    <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--surface)] pt-3">
+      <p className="text-[11px] leading-relaxed text-[var(--muted)]">
+        在预览画板上直接画；笔迹整幅同步，单幅 ≤ 24 KB。
+      </p>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true)
+          await clearDrawing(drawingId)
+          setBusy(false)
+        }}
+        className="min-h-8 shrink-0 rounded-full border border-[var(--bg)] px-3 text-[11px] text-[var(--danger)] disabled:opacity-40"
+      >
+        清空
+      </button>
     </div>
   )
 }

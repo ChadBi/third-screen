@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CALENDAR_TITLE_MAX } from '../calendar'
+import { DRAWING_MAX_BYTES, parseDrawingJson } from '../drawing'
 import { TODO_GROUP_MAX, TODO_TEXT_MAX } from '../todo'
 import {
   SYNC_DOMAINS,
@@ -9,7 +10,7 @@ import {
   SYNC_OP_MAX_FIELDS,
   SYNC_OPS_PER_FRAME,
   SYNC_SEEN_MAX,
-  SYNC_TEXT_MAX,
+  SYNC_STRING_MAX,
   emptySyncState,
 } from './types'
 import type { SyncDomain, SyncOp, SyncState } from './types'
@@ -24,13 +25,20 @@ const stampShape = {
 }
 
 const fieldValueSchema = z.union([
-  z.object({ ...stampShape, v: z.string().max(SYNC_TEXT_MAX) }),
+  z.object({ ...stampShape, v: z.string().max(SYNC_STRING_MAX) }),
   z.object({ ...stampShape, v: z.number().finite() }),
   z.object({ ...stampShape, v: z.boolean() }),
 ])
 
 function fieldIssue(domain: SyncDomain, key: string, value: unknown): string | null {
   if (!SYNC_FIELDS[domain].includes(key)) return `字段 ${key} 不属于 ${domain} 同步范围`
+
+  if (domain === 'drawing') {
+    if (key !== 'strokes') return `字段 ${key} 不属于 drawing 同步范围`
+    if (typeof value !== 'string') return 'strokes 需要 JSON 字符串'
+    if (value.length > DRAWING_MAX_BYTES) return `strokes 不能超过 ${DRAWING_MAX_BYTES} 字节`
+    return parseDrawingJson(value) ? null : 'strokes 不是合法的画板 JSON'
+  }
 
   if (key === 'deleted') {
     return typeof value === 'boolean' ? null : 'deleted 需要布尔值'

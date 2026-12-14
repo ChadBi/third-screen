@@ -9,7 +9,7 @@
  * - 删除用 `deleted: true` 墓碑字段表达，同样参与字段级 LWW，不另开删除通道。
  */
 
-export const SYNC_DOMAINS = ['todo', 'calendar'] as const
+export const SYNC_DOMAINS = ['todo', 'calendar', 'drawing'] as const
 export type SyncDomain = (typeof SYNC_DOMAINS)[number]
 
 export type SyncFieldValue = string | number | boolean
@@ -74,14 +74,20 @@ export const CALENDAR_SYNC_FIELDS = [
   'deleted',
 ] as const
 
+/** 画板整幅 LWW：只有一个字段，新整幅覆盖旧整幅（D053）。 */
+export const DRAWING_SYNC_FIELDS = ['strokes'] as const
+
 export const SYNC_FIELDS: Record<SyncDomain, readonly string[]> = {
   todo: TODO_SYNC_FIELDS,
   calendar: CALENDAR_SYNC_FIELDS,
+  drawing: DRAWING_SYNC_FIELDS,
 }
 
 export const SYNC_ID_MAX = 80
 export const SYNC_OP_ID_MAX = 160
 export const SYNC_TEXT_MAX = 200
+/** 画板 JSON 上限；其它字符串字段仍由 fieldIssue 按字段收紧。 */
+export const SYNC_STRING_MAX = 24 * 1024
 export const SYNC_OP_MAX_FIELDS = 16
 export const SYNC_OPS_PER_FRAME = 100
 export const SYNC_SEEN_MAX = 1000
