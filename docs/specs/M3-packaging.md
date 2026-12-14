@@ -192,7 +192,9 @@ export interface NativeBridge {
   setWindowBrightness(level: number): Promise<'ok' | 'unsupported'>  // 0–1，窗口级，不改系统设置
   enterKiosk(): Promise<'ok' | 'needs-owner' | 'unsupported'>
   exitKiosk(): Promise<'ok' | 'unsupported'>
-  notifyRenderRecovered(): void
+  ensureAudioPermission(): Promise<'granted' | 'denied' | 'blocked'>  // 只在用户点录音时调用（D067）
+  openAppSettings(): Promise<void>                                    // 权限被永久拒绝后的设置入口
+  renderRecoveries: number    // 壳侧累计的渲染进程恢复次数，启动后用于补一条本机事件（D068）
 }
 ```
 
@@ -212,7 +214,7 @@ export interface NativeBridge {
 补充约定：
 
 - **亮度**：静默时段用窗口级亮度降到目标值（OLED 上比 CSS 遮罩更省电），不改系统亮度、不申请 `WRITE_SETTINGS`；不支持时回退现有 CSS 遮罩降亮。
-- **渲染进程恢复**：`onRenderProcessGone` 时重建 WebView 并回到最后一次可用快照；恢复过程不得出现白屏超过 3 秒。
+- **渲染进程恢复**：`onRenderProcessGone` 时重建 WebView 并回到最后一次可用快照；恢复过程不得出现白屏超过 3 秒。**已实现（D068）**：壳侧销毁失效 WebView 并重建 Activity，恢复次数写本机；真机内存压力场景待测。
 - **返回键**：屏端按返回键不退出 App；只在"退出 kiosk"确认后允许退出。
 - **禁止**：为保活申请 `SYSTEM_ALERT_WINDOW` 悬浮窗、常驻通知轰炸、自建守护进程互相拉起。
 
@@ -379,7 +381,8 @@ scripts/build-harmony.sh              # 构建 + 体积统计（不提交产物�
 | 必需 | `WAKE_LOCK` | 常亮与前台服务 | 仅显示端使用 |
 | 可选 | `RECEIVE_BOOT_COMPLETED` | 开机自启 | 用户可不开；不申请即无自启 |
 | 可选 | `FOREGROUND_SERVICE`（及通知） | 长时挂机与恢复 | Android 13+ 需通知权限，用户可拒 |
-| 按组件 | `RECORD_AUDIO` | 语音便签录制 | 仅在使用语音组件时于运行时申请；不后台录音（D044） |
+| 按组件 | `RECORD_AUDIO` | 语音便签录制 | 仅在使用语音组件时于运行时申请；不后台录音（D044 / D067） |
+| 按组件 | `MODIFY_AUDIO_SETTINGS` | WebView `getUserMedia` 的音频校验 | 普通权限，无弹窗、不涉及隐私数据；不声明会让录音请求整组被拒（D067） |
 | 禁止 | `CAMERA`、通讯录、定位、短信、通话、`QUERY_ALL_PACKAGES` | — | 与产品能力无关，一律不申请 |
 
 约束：

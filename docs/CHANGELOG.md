@@ -43,6 +43,13 @@
 - 打包脚本与契约校验：`pnpm build:android`、`pnpm build:android:debug`、`pnpm check:android`；版本号从 `package.json` 换算成 `versionCode`，release 按 ABI 拆 `arm64-v8a` 主包 + `armeabi-v7a` 兜底包并统计单包 ≤ 12 MB，签名材料只从环境变量或未入库的 `android/keystore.properties` 读取。
 - CI 新增 `android` job（ubuntu + JDK 21 + Android SDK 36 + Node 22）：构建 debug APK 并上传 artifact；web 侧 lint / typecheck / test / build / budget 不变。
 
+**Android 壳补齐（`feat/android-polish`）**
+
+- 录音授权：Manifest 声明 `RECORD_AUDIO`（运行时申请）与 `MODIFY_AUDIO_SETTINGS`（WebView 音频校验所需的普通权限）；新增 `ScreenShell.ensureAudioPermission`，语音便签在**首次点击录音时**才弹系统对话框，拒绝后显示可读提示与「去设置」入口（打开系统应用页），永久拒绝与可再次申请分开提示；浏览器内不经过原生步骤，`getUserMedia` 行为与提示保持原样（D067）。
+- 图标与启动图：`scripts/generate-icons.mjs` 改为单一来源，生成深色底 + 单一强调色的几何「屏」标识（圆角描边 + 两块内容 + 底座，纯扁平无渐变），覆盖 PWA 192 / 512 / maskable、favicon.svg、Android adaptive foreground 与 `mdpi`–`xxxhdpi` 的 `ic_launcher` / `round` / `foreground`、竖横屏全部 splash；Capacitor 模板的网格底与机器人前景已删除（D069）。
+- 渲染进程恢复：`MainActivity` 监听 `onRenderProcessGone`，返回 `true` 阻止系统杀进程，摘除并销毁失效 WebView 后重建 Activity，内核按本机快照回到当前空间，不白屏、不闪退；重建前把次数 / 时间 / 是否崩溃写入 SharedPreferences，连续回收（60 秒内 ≥ 3 次）延迟 2 秒再重建，避免忙循环；Web 侧在启动后补一条本机「最近记录」，屏端设置显示累计恢复次数（D068）。
+- 打包契约同步：`check:android` 与单测改为「必需权限白名单 + 禁止权限」双向校验，并检查图标背景色、adaptive foreground 引用与各密度资源是否齐全。
+
 ### Changed
 
 - 构建预算按“首屏 vs 懒加载”分开统计：首屏 JS（index.html 直接引用）≤ 170 KB，组件 renderer 与编辑器单 chunk ≤ 30 KB；M2 第二批后首屏 gzip 145.68 KB、首次加载 152.44 KB，编辑器懒加载 12.39 KB（#12）。
@@ -67,10 +74,10 @@
 
 ### 测试数据
 
-- 单测 **385 条**通过（38 个文件，`pnpm test`）；E2E **51 条**通过（`pnpm test:e2e`，0 条 `test.fail` 残留）；lint 0 error（28 条既有 warning）、typecheck 通过（#14 回归）。
+- 单测 **396 条**通过（39 个文件，`pnpm test`）；E2E **51 条**通过（`pnpm test:e2e`，0 条 `test.fail` 残留）；lint 0 error（28 条既有 warning）、typecheck 通过（#14 回归；`feat/android-polish` 后重跑）。
 - 性能 **4 项**（`pnpm test:perf`，生产构建 + `vite preview`，CPU 4× 降速，720×1280）：首屏可交互 **752 ms**（门槛 ≤ 3000 ms）、首屏最长任务 **194 ms**（门槛无 > 200 ms）、静止帧率 **62.3 fps**（门槛 ≥ 30 fps）、JS 堆 **5.6 MB**（门槛 ≤ 150 MB）。
-- 包体：首屏 JS 146.37 KB gzip（≤ 170 KB）、首次加载 153.13 KB（≤ 280 KB）。
-- Android：debug APK 单 ABI **4.17 MB**（arm64-v8a / armeabi-v7a 各一，目前无 native lib），`versionCode 10100` / `versionName 1.1.0`、minSdk 26 / targetSdk 36、权限仅 `INTERNET` + `RECEIVE_BOOT_COMPLETED`（#13，CI 实测；release 签名包待测）。
+- 包体：首屏 JS 148.29 KB gzip（≤ 170 KB）、首次加载 155.18 KB（≤ 280 KB）。
+- Android：debug APK 单 ABI **4.07 MB**（arm64-v8a / armeabi-v7a 各一，目前无 native lib），`versionCode 10100` / `versionName 1.1.0`、minSdk 26 / targetSdk 36，权限为 `INTERNET` + `RECEIVE_BOOT_COMPLETED` + `RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS`，无摄像头与定位（#13 / `feat/android-polish` 本地实测；release 签名包待测）。
 - 口径与局限：性能为 headless Chromium + 桌面 CPU 4×，只作回归趋势，不等同 Android 8 实体机；真机 8 小时长稳、双机同步、Lighthouse 安装性、40 条 prompt 回归仍未测，见 `docs/reports/M1-widgets-test-report.md`。
 
 ### Docs
