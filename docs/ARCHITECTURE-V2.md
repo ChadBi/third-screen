@@ -1027,8 +1027,8 @@ export interface Transport {
 构建约束：
 - `minSdkVersion 26`（Android 8.0），`targetSdkVersion` 跟随当年 Play 要求。
 - WebView 兼容：Vite `build.target = 'es2017'`；避免 `Array.prototype.at`、`structuredClone`、`Object.groupBy`；`crypto.randomUUID` 已有 fallback。
-- 资源更新：Web 资源内置 + 启动时检查版本；不做静默热更新代码（避免绕过商店审核）。
-- 体积：APK 目标 ≤ 8 MB；Web 资源 gzip 后 ≤ 1 MB。
+- 资源更新：Web 资源内置 + 启动时比对远端声明的最低支持版本，只提示更新、不下载可执行代码（D061）。
+- 体积：**APK ≤ 12 MB**（按单 ABI 分包统计，D056 / D060）；Web 资源 gzip 后 ≤ 1 MB。
 
 ### 9.4 鸿蒙路径
 
@@ -1051,7 +1051,7 @@ ArkTS 壳的关键点：
 - 图标：192×192、512×512 PNG，maskable；保留 SVG 作为矢量。**M1 已落地**：`public/icons/icon-192.png`、`icon-512.png`、`icon-maskable-512.png`，由 `scripts/generate-icons.mjs` 生成。
 - `manifest`：`display: standalone`、`orientation: any`（控制端）/ `portrait` 或 `landscape`（显示端按构建变体）、`screenshots`、`categories`。M1 已补 `id` / `categories` / `display_override`，`screenshots` 与分变体留到 M3。
 - Service Worker：构建时生成 precache manifest（Vite 插件或手写脚本），缓存所有 hash chunk；`CACHE` 名带版本；导航请求 network-first，静态资源 cache-first。M1 先手写 `public/sw.js` 预缓存应用壳与图标，hash chunk 仍走运行时缓存。
-- 安装引导：Android Chrome 的 `beforeinstallprompt` 保留；iOS 只做控制端，不承诺显示端。
+- 安装引导：仅保留 Android Chrome 的 `beforeinstallprompt`；按 D038 不做 iOS，不写 iOS 安装引导。
 - 安全：HTTPS、CSP（禁止 `unsafe-eval`；AI 不返回 HTML）、`frame-ancestors`、`Referrer-Policy`。
 
 ---
@@ -1280,19 +1280,21 @@ CI 目前不存在（`TODO.md` 未勾选）。Phase 0 先建最小流水线：in
 
 ## 12. 拟议决策（待确认）
 
-> `D037–D044` 已在 `DECISIONS.md` 记录为正式决策；以下 `D045–D053` 是对 D041 / D042 的细化与补充建议，**尚未写入「已定」**，确认后再转正式决策。
+> `D037–D044` 已在 `DECISIONS.md` 记录为正式决策。
+> **编号规则**：`DECISIONS.md` 的 `D0xx` 是正式决策唯一编号；本节的细化建议改用 `A01–A09`，避免与已落库的 `D045–D065` 撞车（原 D045–D053 已重编号）。确认后再按顺序转为正式决策。
+> 其中打包路线已在 2026-12-15 拍板：见 `DECISIONS.md` **D056（Capacitor）/ D057（ArkTS `Web` 壳）**，正文第 9 节即其落地细化。
 
 | ID | 拟议 | 理由 | 被放弃的方案 |
 |---|---|---|---|
-| D045 | 组件采用 manifest + renderer 双注册表（细化 D041） | 校验/AI/Worker 与 React 解耦；新增组件只加文件 | 继续用 8 类型联合 + switch |
-| D046 | 布局采用受约束 DSL（stack/grid/region/block/spacer + 12 列栅格，细化 D041） | 覆盖多场景且不开放自由坐标；可校验、可降级 | 自由画布 / 继续四槽 |
-| D047 | AI 只输出 DSL，确定性编译器补齐 | 降低模型方差；新增组件不改 prompt | 模型直接输出完整 schema |
-| D048 | 通用校验与 AI 策略分离 | 修复「手动屏也被 AI 白名单限制」 | 继续共用 `safeParseAiSpec` |
-| D049 | 状态拆 7 个 store + IndexedDB + op log | 解决 832 行上帝对象与 localStorage 写放大 | 继续单 store + localStorage |
-| D050 | 显示端优先 Capacitor，TWA 仅备选，鸿蒙 ArkTS Web 壳（补充 D040 / Q006 / Q007） | 旧机需要常亮/全屏/自启/锁任务；鸿蒙 NEXT 不能跑 APK | TWA 主方案 / 原生重写 |
-| D051 | V2.0 冻结 P2P 扩展，Cloud/Local 为主 | 降低主线风险；P2P 已可用，不需要重写 | 继续扩展 mesh/TURN |
-| D052 | 建立构建期性能预算与 CI 门禁（细化 D042） | 平台化最容易回退的是包体与帧率 | 只写文档不设门禁 |
-| D053 | v1 快照双读单写，两个发布周期后删除 v1 | 避免迁移期数据丢失 | 一次性硬切 |
+| A01 | 组件采用 manifest + renderer 双注册表（细化 D041） | 校验/AI/Worker 与 React 解耦；新增组件只加文件 | 继续用 8 类型联合 + switch |
+| A02 | 布局采用受约束 DSL（stack/grid/region/block/spacer + 12 列栅格，细化 D041） | 覆盖多场景且不开放自由坐标；可校验、可降级 | 自由画布 / 继续四槽 |
+| A03 | AI 只输出 DSL，确定性编译器补齐 | 降低模型方差；新增组件不改 prompt | 模型直接输出完整 schema |
+| A04 | 通用校验与 AI 策略分离 | 修复「手动屏也被 AI 白名单限制」 | 继续共用 `safeParseAiSpec` |
+| A05 | 状态拆 7 个 store + IndexedDB + op log | 解决 832 行上帝对象与 localStorage 写放大 | 继续单 store + localStorage |
+| A06 | ~~显示端打包路线~~ → **已转为正式决策 D056 / D057** | 旧机需要常亮/全屏/自启/锁任务；鸿蒙 NEXT 不能跑 APK | TWA 主方案 / 原生重写 |
+| A07 | V2.0 冻结 P2P 扩展，Cloud/Local 为主 | 降低主线风险；P2P 已可用，不需要重写 | 继续扩展 mesh/TURN |
+| A08 | 建立构建期性能预算与 CI 门禁（细化 D042） | 平台化最容易回退的是包体与帧率 | 只写文档不设门禁 |
+| A09 | v1 快照双读单写，两个发布周期后删除 v1 | 避免迁移期数据丢失 | 一次性硬切 |
 
 ---
 
@@ -1302,9 +1304,9 @@ CI 目前不存在（`TODO.md` 未勾选）。Phase 0 先建最小流水线：in
 2. **多屏**：V2.0 是否支持一个空间多块屏，还是先保持单屏、只做应用库？
 3. **外部数据源**：天气/日历/物流是否进入 V2.1？如果进入，是否接受「用户自行配置 API」？
 4. **P2P**：V2.0 是否保留 P2P 作为默认加速层，还是默认关闭、仅实验开关？
-5. **鸿蒙优先级**：HarmonyOS NEXT 的 ArkTS 壳是否与 Android 同期交付？
+5. **鸿蒙优先级**：已定（D057 / D062）——ArkTS `Web` 壳，与 Android 同期验证、Android 先封版。
 6. **AI 供应商**：是否支持结构化输出/流式？当前供应商是否可用 JSON schema 模式？
-7. **分发**：是否已有 Google Play / AppGallery 开发者账号与签名方案？
+7. **分发**：已定（D063）——M3 只侧载，应用市场上架为可选项；签名与账号仍在筹备。
 8. **设计令牌**：密度三档与 8 个主题是否符合预期？是否需要品牌色/自定义主题？
 9. **删除范围**：`scoring/scheduler/today` 是保留为宿舍场景包，还是彻底删除？
 
