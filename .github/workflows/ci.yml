@@ -101,17 +101,17 @@ jobs:
         with:
           version: 10
 
-      - name: 安装 Node 24
+      - name: 安装 Node 22
         uses: actions/setup-node@v4
         with:
-          # Capacitor 9 的 CLI 要求 Node >= 24；web 三个 job 仍用 Node 20
-          node-version: 24
+          # Capacitor 8 的 CLI 要求 Node >= 22；web 三个 job 仍用 Node 20
+          node-version: 22
           cache: pnpm
 
       - name: 安装 JDK 21
         uses: actions/setup-java@v4
         with:
-          # Capacitor 9 / AGP 9 的 Android 库以 Java 21 源级编译，JDK 17 无法构建
+          # Capacitor 8 / AGP 8.13 的 Android 库以 Java 21 源级编译，JDK 17 无法构建
           distribution: temurin
           java-version: '21'
 

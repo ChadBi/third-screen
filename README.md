@@ -91,7 +91,7 @@ pnpm deploy:web
 显示端可以打包成 APK 装到旧手机/旧平板上长期挂墙；控制端仍走浏览器 PWA，不打包。
 
 ```bash
-# 前置：Node 24（Capacitor CLI）、JDK 21、Android SDK（compileSdk 37）
+# 前置：Node 22（Capacitor CLI）、JDK 21、Android SDK（compileSdk 36）
 pnpm install
 pnpm check:android          # appId / 版本换算 / ABI / 权限 / 备份校验
 pnpm build:android:debug    # debug APK → android/app/build/outputs/apk/debug/

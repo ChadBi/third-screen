@@ -637,4 +637,4 @@ M3 交付物清单（对应 ROADMAP 6.2 / 6.3）：
 |---|---|
 | 2026-12-15 | 创建；确定 Capacitor 为 Android 默认方案、鸿蒙 ArkTS `Web` 壳、安装与更新边界、旧机监测项与 M3 性能验收表，登记 10 项开放问题与 6 处文档差异 |
 | 2026-12-15 | 十项开放问题按推荐拍板，转为决策 D056–D065；APK 门禁统一 12 MB、72 h 内存归属写清、ARCH / TESTING 去掉 iOS 行、ARCH 拟议决策编号改为 A01–A09，6 处差异全部关闭 |
-| 2026-12-15 | 落地 Android 壳：`applicationId` 改为用户确认的 `com.chadbi.thirdscreen`；2.2 工程结构与 2.3 构建命令按实际实现更新（`scripts/build-android.mjs`、`scripts/check-android-packaging.mjs`）；CI 增 android job（JDK 21 / Node 24，理由见该 job 注释） |
+| 2026-12-15 | 落地 Android 壳：`applicationId` 改为用户确认的 `com.chadbi.thirdscreen`；2.2 工程结构与 2.3 构建命令按实际实现更新（`scripts/build-android.mjs`、`scripts/check-android-packaging.mjs`）；CI 增 android job（JDK 21 / Node 22，理由见该 job 注释）；Capacitor 锁 8.7.1（compileSdk 36），因为 9.x 的 androidx 依赖要求 compileSdk 37 而 SDK 仓库最高只有 36 |
