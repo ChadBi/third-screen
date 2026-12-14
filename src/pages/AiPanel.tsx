@@ -1,12 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
-import { SlotLayout } from '../renderer/SlotLayout'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { migrateScreenSpec } from '../core/spec/migrate'
+import { DisplayShell } from '../renderer/DisplayShell'
 import { useSpaceStore } from '../stores/spaceStore'
-
-type ThemeVars = CSSProperties & {
-  '--font-scale'?: string
-  '--accent'?: string
-}
 
 const EXAMPLES = [
   '把屏做成深夜模式，只留时间和一句晚安',
@@ -60,17 +55,19 @@ export function AiPanel() {
     }
   }, [candidate])
 
+  const previewDoc = useMemo(
+    () =>
+      candidate?.spec
+        ? migrateScreenSpec(candidate.spec, { id: 'scr_preview', now: 0 })
+        : null,
+    [candidate],
+  )
+
   if (!space) return null
 
   const submit = () => {
     setSlow(false)
     void compilePrompt(draft)
-  }
-
-  const previewSpec = candidate?.spec ?? null
-  const previewStyle: ThemeVars = {
-    '--font-scale': String(previewSpec?.theme.fontScale ?? 1),
-    '--accent': previewSpec?.theme.accent ?? 'var(--accent)',
   }
 
   return (
@@ -131,7 +128,7 @@ export function AiPanel() {
       {error ? <p className="mt-3 text-xs text-[var(--danger)]">{error}</p> : null}
       {notice ? <p className="mt-3 text-xs text-[var(--muted)]">{notice}</p> : null}
 
-      {previewSpec && candidate ? (
+      {previewDoc && candidate ? (
         <div className="mt-5">
           <div className="flex items-baseline justify-between gap-3">
             <p className="text-xs tracking-[0.18em] text-[var(--muted)]">预览</p>
@@ -144,16 +141,18 @@ export function AiPanel() {
             style={{ aspectRatio: '9 / 16' }}
           >
             <div
-              data-theme={previewSpec.theme.mode}
               style={{
-                ...previewStyle,
                 width: '100vw',
                 height: 'calc(100vw * 16 / 9)',
                 transform: `scale(${scale})`,
               }}
               className="origin-top-left text-[var(--text)]"
             >
-              <SlotLayout spec={previewSpec} space={space} />
+              <DisplayShell
+                doc={previewDoc}
+                perfTier="high"
+                showPresent={space.members.some((member) => member.presence === 'here')}
+              />
             </div>
           </div>
 
