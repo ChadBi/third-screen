@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { DisplayShell } from '../renderer/DisplayShell'
 import { DisplayOnboarding, onboardingDone } from '../renderer/DisplayOnboarding'
 import { NightOverlay } from '../renderer/NightOverlay'
@@ -6,6 +6,8 @@ import { useNightMode } from '../renderer/use-night-mode'
 import { deriveTickerSpec, getQuietState, tickerIntervalFor } from '../core/scheduler'
 import { boardFeedItems } from '../core/board'
 import { migrateScreenSpec } from '../core/spec/migrate'
+import { formatBytes } from '../core/photoTransfer'
+import { startPhotoInbox, subscribeReceivedPhoto } from '../data/client/photoInbox'
 import { useClockNow } from '../renderer/clock-source'
 import type { WidgetRuntime } from '../renderer/runtime'
 import { useWakeLock } from '../platform/wake-lock'
@@ -65,6 +67,7 @@ function DisplayRuntime() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [wakeHintDismissed, setWakeHintDismissed] = useState(false)
   const [onboardingOpen, setOnboardingOpen] = useState(false)
+  const [photoNotice, setPhotoNotice] = useState<string | null>(null)
   const wakeState = useWakeLock(true)
   const night = useNightMode(tier, now)
 
@@ -141,6 +144,39 @@ function DisplayRuntime() {
     }
   }, [doc, events, tier, now, quiet, space])
 
+  // 照片接收只发生在屏端：校验通过才落库，当前组件是相册/照片墙时靠数据通知即时刷新。
+  const docRef = useRef(doc)
+  useEffect(() => {
+    docRef.current = doc
+  }, [doc])
+
+  useEffect(() => {
+    const stopInbox = startPhotoInbox()
+    const unsubscribe = subscribeReceivedPhoto((photo) => {
+      const onScreen = docRef.current?.blocks.some(
+        (block) =>
+          (block.widget === 'album' || block.widget === 'photo-wall') &&
+          String(block.props.albumId ?? 'default') === photo.albumId,
+      )
+      if (onScreen) return
+      setPhotoNotice(
+        photo.duplicate
+          ? '收到一张照片 · 之前已存过，未重复占用空间'
+          : `收到一张照片 · 已存到本机相册（${formatBytes(photo.bytes)}）`,
+      )
+    })
+    return () => {
+      unsubscribe()
+      stopInbox()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!photoNotice) return
+    const timer = window.setTimeout(() => setPhotoNotice(null), 4000)
+    return () => window.clearTimeout(timer)
+  }, [photoNotice])
+
   if (!space || !doc) {
     return <div className="h-[100dvh] w-full bg-[var(--bg)]" />
   }
@@ -196,6 +232,15 @@ function DisplayRuntime() {
               重试
             </button>
           ) : null}
+        </div>
+      ) : null}
+
+      {photoNotice ? (
+        <div
+          role="status"
+          className="pointer-events-none absolute bottom-14 left-1/2 z-10 -translate-x-1/2 rounded-full bg-[var(--surface)] px-3 py-1 text-[11px] text-[var(--muted)]"
+        >
+          {photoNotice}
         </div>
       ) : null}
 

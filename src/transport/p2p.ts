@@ -2,7 +2,7 @@ import type { SpaceEvent } from '../core/model'
 import { isShareableEvent } from '../core/room'
 import type { RoomSnapshot } from '../core/room'
 import type { SyncOp } from '../core/sync'
-import type { Transport, TransportStatus, Unsubscribe } from './types'
+import type { PhotoLink, Transport, TransportStatus, Unsubscribe } from './types'
 
 export type PresenceFrame =
   | { kind: 'peers'; peers: string[] }
@@ -47,6 +47,7 @@ type Handler = (event: SpaceEvent) => void
 type OpsHandler = (ops: SyncOp[]) => void
 type SnapshotHandler = (snapshot: RoomSnapshot) => void
 type StatusHandler = (status: TransportStatus) => void
+type PhotoHandler = (frame: string | ArrayBuffer) => void
 
 /**
  * 局域网模式：WebRTC DataChannel mesh（≤4 端），信令复用 Cloud WebSocket。
@@ -64,6 +65,7 @@ export class P2PTransport implements Transport {
   private opsHandlers = new Set<OpsHandler>()
   private snapshotHandlers = new Set<SnapshotHandler>()
   private statusHandlers = new Set<StatusHandler>()
+  private photoHandlers = new Set<PhotoHandler>()
   private currentStatus: TransportStatus = 'offline'
   private readyFired = false
   private closed = false
@@ -134,6 +136,34 @@ export class P2PTransport implements Transport {
     return this.currentStatus
   }
 
+  /** 照片只走已 open 的 DataChannel；云端不参与，也不排队等云端。 */
+  photoLink(): PhotoLink {
+    return this.hasOpenPeer() ? 'p2p' : 'none'
+  }
+
+  sendPhoto(frame: string | ArrayBuffer): number {
+    let buffered = -1
+    for (const peer of this.peers.values()) {
+      if (peer.state !== 'open' || !peer.channel) continue
+      try {
+        if (typeof frame === 'string') peer.channel.send(frame)
+        else peer.channel.send(frame)
+        const pending = peer.channel.bufferedAmount ?? 0
+        buffered = buffered < 0 ? pending : Math.max(buffered, pending)
+      } catch {
+        // 单条通道失败由 onclose / 心跳接管，不影响其它 peer。
+      }
+    }
+    return buffered
+  }
+
+  subscribePhoto(handler: PhotoHandler): Unsubscribe {
+    this.photoHandlers.add(handler)
+    return () => {
+      this.photoHandlers.delete(handler)
+    }
+  }
+
   close(): void {
     this.closed = true
     this.stopHeartbeat()
@@ -145,6 +175,7 @@ export class P2PTransport implements Transport {
     this.opsHandlers.clear()
     this.snapshotHandlers.clear()
     this.statusHandlers.clear()
+    this.photoHandlers.clear()
     this.setStatus('offline')
   }
 
@@ -258,6 +289,12 @@ export class P2PTransport implements Transport {
   }
 
   private attachChannel(peerId: string, peer: Peer, channel: RTCDataChannel): void {
+    // 照片数据帧是二进制；显式声明 arraybuffer，避免默认 blob 多一次转换。
+    try {
+      channel.binaryType = 'arraybuffer'
+    } catch {
+      // 个别旧内核只读该属性，接收侧仍兼容 Blob 兜底。
+    }
     channel.onopen = () => {
       const hadOpenBefore = this.hasOpenPeer()
       peer.state = 'open'
@@ -277,7 +314,18 @@ export class P2PTransport implements Transport {
   }
 
   private handleChannelMessage(peer: Peer, data: unknown): void {
-    if (typeof data !== 'string') return
+    // 照片数据帧是二进制，不参与 JSON 解析。
+    if (typeof data !== 'string') {
+      if (data instanceof ArrayBuffer) {
+        this.dispatchPhoto(data)
+        return
+      }
+      // 兜底：通道未按 arraybuffer 投递时（旧内核默认 blob）再转一次。
+      if (typeof Blob !== 'undefined' && data instanceof Blob) {
+        void data.arrayBuffer().then((buffer) => this.dispatchPhoto(buffer))
+      }
+      return
+    }
     let parsed: unknown
     try {
       parsed = JSON.parse(data)
@@ -300,10 +348,20 @@ export class P2PTransport implements Transport {
         for (const handler of this.opsHandlers) handler(ops)
         return
       }
+      // 照片控制帧（meta / nack / ack / error / cancel）交给照片订阅者；
+      // 具体字段校验在 core/photoTransfer 里做，坏帧只会被丢弃。
+      if (typeof obj.kind === 'string' && obj.kind.startsWith('photo-')) {
+        this.dispatchPhoto(data)
+        return
+      }
     }
     // 其余视为 SpaceEvent 转发；渲染层的 zod 校验由 store / renderer 负责。
     const event = parsed as SpaceEvent
     for (const handler of this.handlers) handler(event)
+  }
+
+  private dispatchPhoto(frame: string | ArrayBuffer): void {
+    for (const handler of this.photoHandlers) handler(frame)
   }
 
   private startHeartbeat(): void {
