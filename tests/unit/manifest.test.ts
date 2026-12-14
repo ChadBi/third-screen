@@ -62,6 +62,6 @@ describe('AI catalog', () => {
     const catalog = buildCatalog()
     expect(selectCatalog(catalog, '随便做一块屏', 4)).toHaveLength(4)
     expect(catalogHash(catalog)).toBe(catalogHash(buildCatalog()))
-    expect(renderCatalog(catalog)).toContain('"type": "note"')
+    expect(renderCatalog(catalog)).toContain('"widget": "note"')
   })
 })

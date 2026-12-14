@@ -1212,6 +1212,8 @@ CI 目前不存在（`TODO.md` 未勾选）。Phase 0 先建最小流水线：in
 | 测试 | 60 条回归（结构/人工/拒绝类）；非法 JSON/未知组件/未知数据源/对比度/private；patch 不丢内容；缓存与配额；P95 延迟 |
 | 退出 | 新增组件无需改 prompt；AI 结果 100% 经 DSL 校验；失败不白屏 |
 
+> 状态（2026-12-15）：在线 AI 链路已切到 DSL v2：build 输出 `ScreenDoc` 草稿，modify 输出受限 patch，Worker 与房间只接收通过六层校验的文档；控制端为「生成预览 → 确认应用」，失败展示字段级原因与 6 个 M1 场景模板。回归见 `tests/prompts/RESULTS.md`。
+
 ### Phase 6 · Android 与鸿蒙
 
 | 项 | 内容 |

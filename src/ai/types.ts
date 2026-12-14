@@ -1,21 +1,9 @@
-import type { Slot, ThemeTokens, Visibility, WidgetPropValue } from '../core/model'
+import type { ScreenDoc } from '../core/spec/types'
 
-/** 白名单来自 manifest 注册表，不再维护第二份组件字面量。 */
-export const AI_WHITELIST_VERSION = 'ai-v3'
+/** 白名单/catalog 版本；catalog 变化时缓存键自动失效。 */
+export const AI_WHITELIST_VERSION = 'ai-v4'
 
 export type Intent = 'build' | 'action' | 'modify'
-
-export interface AiWidgetDraft {
-  type: string
-  props: Record<string, WidgetPropValue>
-  visibility: Visibility
-}
-
-export interface AiSpecDraft {
-  title: string
-  theme: ThemeTokens
-  slots: Record<Slot, AiWidgetDraft[]>
-}
 
 /** OpenAI 兼容接口的消息结构，客户端与 Worker 共用。 */
 export interface ChatMessage {
@@ -23,11 +11,20 @@ export interface ChatMessage {
   content: string
 }
 
+/** 控制端可读的校验错误；字段路径与层级都保留。 */
+export interface AiIssue {
+  layer: string
+  path: Array<string | number>
+  message: string
+}
+
 export interface AiCompileResult {
   intent: Intent
-  spec: import('../core/model').ScreenSpec | null
+  /** DSL v2 文档；action 类为 null。 */
+  doc: ScreenDoc | null
   title?: string
   message?: string
+  issues?: AiIssue[]
   cached: boolean
   remaining?: number
 }

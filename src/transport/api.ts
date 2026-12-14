@@ -1,6 +1,6 @@
-import type { ScreenSpec } from '../core/model'
-import type { AiCompileResult, Intent } from '../ai/types'
-import { safeParseAiSpec } from '../ai/validate'
+import type { ScreenDoc } from '../core/spec/types'
+import { formatIssues, validateDoc } from '../core/spec/validate'
+import type { AiCompileResult, AiIssue, Intent } from '../ai/types'
 
 const SESSION_KEY = 'third-screen:cloud:v1'
 const SPACE_ID_PATTERN = /^[a-z0-9]{8,32}$/
@@ -125,6 +125,47 @@ export async function joinSpaceRequest(code: string): Promise<CloudSession> {
   return session
 }
 
+export class AiCompileError extends Error {
+  status: number
+  issues: AiIssue[]
+
+  constructor(message: string, status: number, issues: AiIssue[] = []) {
+    super(message)
+    this.name = 'AiCompileError'
+    this.status = status
+    this.issues = issues
+  }
+}
+
+function readIssues(value: unknown): AiIssue[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((item) => {
+    if (!isRecord(item) || typeof item.message !== 'string') return []
+    const layer = typeof item.layer === 'string' ? item.layer : 'issue'
+    const path = Array.isArray(item.path)
+      ? item.path.filter((part): part is string | number =>
+          typeof part === 'string' || typeof part === 'number',
+        )
+      : []
+    return [{ layer, path, message: item.message }]
+  })
+}
+
+async function aiFailureFrom(response: Response): Promise<AiCompileError> {
+  let payload: unknown = null
+  try {
+    payload = await response.json()
+  } catch {
+    // 非 JSON 错误体按状态码给通用文案
+  }
+
+  const message =
+    isRecord(payload) && typeof payload.message === 'string'
+      ? payload.message
+      : aiFailure(response.status).message
+  return new AiCompileError(message, response.status, isRecord(payload) ? readIssues(payload.issues) : [])
+}
+
 function aiFailure(status: number): Error {
   if (status === 400) return new Error('请换一句更具体的描述')
   if (status === 401) return new Error('空间令牌无效')
@@ -143,14 +184,14 @@ function readIntent(value: unknown): Intent {
 export async function compilePromptRequest(
   session: CloudSession,
   prompt: string,
-  currentSpec?: ScreenSpec,
+  currentDoc?: ScreenDoc,
 ): Promise<AiCompileResult> {
   const response = await postJson(
     '/api/ai/compile',
-    { spaceId: session.spaceId, prompt, currentSpec },
+    { spaceId: session.spaceId, prompt, currentDoc },
     session.token,
   )
-  if (!response.ok) throw aiFailure(response.status)
+  if (!response.ok) throw await aiFailureFrom(response)
 
   const payload: unknown = await response.json()
   if (!isRecord(payload)) throw new Error('云端返回的数据不合法')
@@ -159,21 +200,25 @@ export async function compilePromptRequest(
   const cached = payload.cached === true
   const remaining = typeof payload.remaining === 'number' ? payload.remaining : undefined
   const message = typeof payload.message === 'string' ? payload.message : undefined
+  const issues = readIssues(payload.issues)
 
-  if (payload.spec === null || intent === 'action') {
-    return { intent, spec: null, cached, remaining, message }
+  if (payload.doc === null || intent === 'action') {
+    return { intent, doc: null, cached, remaining, message, issues }
   }
 
-  const validated = safeParseAiSpec(payload.spec)
-  if (!validated.ok) throw new Error('模型返回的屏不合法，已保留上一版')
+  const validated = validateDoc(payload.doc, { origin: 'ai' })
+  if (!validated.ok) {
+    throw new AiCompileError(`模型返回的屏不合法：${formatIssues(validated.issues)}`, 422, validated.issues)
+  }
 
   return {
     intent,
-    spec: validated.spec,
-    title: validated.spec.meta.title,
+    doc: validated.doc,
+    title: validated.doc.title,
     cached,
     remaining,
     message,
+    issues,
   }
 }
 

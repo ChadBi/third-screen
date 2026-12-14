@@ -11,12 +11,21 @@ export function extractJsonText(raw: string): string | null {
   const candidate = (fenced?.[1] ?? trimmed).trim()
 
   if (candidate.startsWith('{') && candidate.endsWith('}')) return candidate
+  if (candidate.startsWith('[') && candidate.endsWith(']')) return candidate
 
-  const start = candidate.indexOf('{')
-  const end = candidate.lastIndexOf('}')
-  if (start === -1 || end <= start) return null
+  const objStart = candidate.indexOf('{')
+  const objEnd = candidate.lastIndexOf('}')
+  const arrStart = candidate.indexOf('[')
+  const arrEnd = candidate.lastIndexOf(']')
 
-  return candidate.slice(start, end + 1)
+  // patch 是数组；文档是对象。按最先出现的括号决定截取哪一段。
+  if (objStart !== -1 && objEnd > objStart && (arrStart === -1 || objStart < arrStart)) {
+    return candidate.slice(objStart, objEnd + 1)
+  }
+  if (arrStart !== -1 && arrEnd > arrStart) {
+    return candidate.slice(arrStart, arrEnd + 1)
+  }
+  return null
 }
 
 export function parseCompiledSpec(raw: string): ParseResult {
