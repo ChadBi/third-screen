@@ -55,7 +55,7 @@ run('pnpm', ['build'])
 run('node', ['scripts/check-budget.mjs'])
 run('pnpm', ['exec', 'cap', 'copy', 'android'])
 
-run(process.platform === 'win32' ? 'gradlew.bat' : './gradlew', [gradleTask], {
+run(process.platform === 'win32' ? 'gradlew.bat' : './gradlew', [gradleTask, '--no-daemon'], {
   cwd: join(root, 'android'),
 })
 
