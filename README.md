@@ -4,7 +4,7 @@
 
 闲置的旧手机 / 旧平板，说一句话就能变成此刻需要的屏：相册、时钟、信息板、待办、日历、记事本、聊天墙、语音便签、画板……用途不预设，场景不限定。核心是 **一句话造屏** 与 **可组合的组件平台**，而不是某一类固定看板。
 
-**当前状态**：v2.0.0 已发布（2026-12-15），平台化重构交付 M1 平台底座与六组件、M2 八组件与编辑器、M3 Android 显示端壳、M4 性能与稳定性收尾。平台化技术方案见 [docs/ARCHITECTURE-V2.md](docs/ARCHITECTURE-V2.md)，里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)，发布说明见 [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md)。
+**当前状态**：v2.1.0 已发布（2026-12-15），在 v2.0.0 平台底座之上补齐显示端加入空间、照片上屏、夜间守护、10 个场景模板与鸿蒙 Web 壳。平台化技术方案见 [docs/ARCHITECTURE-V2.md](docs/ARCHITECTURE-V2.md)，里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)，发布说明见 [docs/releases/v2.1.0.md](docs/releases/v2.1.0.md)。
 
 ---
 
@@ -45,7 +45,7 @@ pnpm typecheck
 pnpm build
 ```
 
-当前可运行版本为 v2.0.0：14 个组件（时钟、相册、信息板、待办、日历、记事本、日程、天气、计时、聊天墙、画板、语音便签、照片墙、每日一句）、受约束布局引擎、一句话造屏 DSL v2、可视化编辑器、跨端同步（单机 / 局域网 / 云端）、PWA 与 Android 显示端壳。AI 需要 Worker 与云端空间，不启动 Worker 时仍可完整体验单机双标签页模式。发布说明与安装步骤见 [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md)，交付与回滚见 [docs/RELEASE.md](docs/RELEASE.md)。
+当前可运行版本为 v2.1.0：14 个组件（时钟、相册、信息板、待办、日历、记事本、日程、天气、计时、聊天墙、画板、语音便签、照片墙、每日一句）、受约束布局引擎、一句话造屏 DSL v2、10 个场景模板、可视化编辑器、跨端同步（单机 / 局域网 / 云端）、App 加入空间与照片上屏、夜间守护、PWA、Android 显示端壳与鸿蒙 Web 壳。AI 需要 Worker 与云端空间，不启动 Worker 时仍可完整体验单机双标签页模式。发布说明与安装步骤见 [docs/releases/v2.1.0.md](docs/releases/v2.1.0.md)，交付与回滚见 [docs/RELEASE.md](docs/RELEASE.md)。
 
 ### AI 配置
 

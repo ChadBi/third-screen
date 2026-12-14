@@ -2,7 +2,9 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
-## [Unreleased]
+## [2.1.0] - 2026-12-15
+
+> 显示端接入空间与照片上屏，加夜间守护、10 个场景模板与鸿蒙 Web 壳；发布说明见 `docs/releases/v2.1.0.md`。
 
 ### Added
 
@@ -22,6 +24,18 @@
 
 - App 未注入 `VITE_API_BASE` 时不再以 `https://localhost/api` 请求云端；打包后的 App 默认回落线上 Worker，自建部署仍以注入值为准。
 - 文档同步：上手引导与 v2.0.0 发布说明移除「APK 不能配对 / 无法远程改屏」的旧表述。
+
+### Docs
+
+- 新增 `docs/releases/v2.1.0.md` 发布说明（加入空间、照片上屏、夜间守护、10 模板、鸿蒙壳、CI 稳定性、性能数据、已知限制、升级与安装）。
+- 新增 `docs/specs/M3-harmony-shell.md` 鸿蒙壳规格与验证清单，`harmony/README.md` 标注未在 DevEco 编译验证；`docs/specs/M3-packaging.md` 3.2 结构与脚本按实际实现更新。
+- 新增 `docs/guides/quick-start.md`（v2.0 上手引导）与 `docs/guides/ideas-v2.1.md`（v2.1 创意清单）。
+
+### Notes
+
+- 版本口径：`2.1.0`，Android / 鸿蒙 `versionCode 20100` / `versionName 2.1.0`，Worker `/health` 同步为 `2.1.0`。
+- 包体与性能（本机 `pnpm check:budget`）：首屏 JS gzip **69.28 KB**、首次加载合计 **76.45 KB**、CSS 6.66 KB；debug APK 单 ABI **4.09 MB**。
+- 口径与局限：真机长稳、真实模型回归、鸿蒙编译与上机仍待测，见 `docs/releases/v2.1.0.md` 第 9 节。
 
 ## [2.0.0] - 2026-12-15
 
