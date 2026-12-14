@@ -1,6 +1,7 @@
 # 第三块屏 · 技术架构
 
-> 状态：v1.0 实现稿 · 2026-12-07
+> 状态：v1.1 实现稿 · 2026-12-07（2026-12-15 加注）
+> 本文描述 v1.1 已实现的架构。v2 目标架构（组件注册表、布局引擎、`ScreenSpec v2` / DSL、本地数据层、App 打包）按 `docs/ROADMAP.md` 在 M1–M3 落地，落地时同步本文。
 > 与 `docs/PRODUCT.md` 配套；实现偏离本文档时，先更新文档或补一条 `docs/DECISIONS.md`。
 
 ---
@@ -276,6 +277,8 @@ pnpm smoke
 
 ## 10. 兼容与降级
 
+> 下表为 v1.1 的兼容承诺。v2 起按 D038 不做 iOS，Android 8+ 与鸿蒙优先，详见 `docs/PRODUCT.md` 与 `docs/ROADMAP.md` M3。
+
 | 设备 | 承诺 |
 |---|---|
 | Android 8–9 | Chrome 138 及以下仍完整支持 Service Worker / BroadcastChannel / Wake Lock |
@@ -297,6 +300,8 @@ PWA：`public/manifest.webmanifest` 提供安装信息（`display=standalone`）
 ---
 
 ## 11. 性能预算
+
+> v2 起预算、测量方法与分里程碑门禁以 `docs/ROADMAP.md` 第 3 节为唯一来源；下表为 v1.1 的历史预算，仅作参考。
 
 | 指标 | 目标 |
 |---|---|
