@@ -1,6 +1,6 @@
 # 第三块屏 · 测试策略
 
-> 状态：v1.0 · 2026-12-07
+> 状态：v1.0 · 2026-12-07（2026-12-15 加注：v2 的 M1 组件用例、26 条 AI mock DSL v2 回归与性能门禁已回填；真实模型 40 条回归按 `docs/ROADMAP.md` 在 M4 补齐）
 > 目标：让"一句话造屏"和"多端同步"变成可回归的工程能力，而不是运气。
 
 ---
@@ -14,6 +14,13 @@
 | E2E | 双标签页、两设备、断网、静默 | Playwright | 每个版本封版前 |
 | 人工 | 旧设备、真实空间、可读性 | 设备矩阵 | 每个版本封版前 |
 
+### CI 基线（2026-12-15）
+
+- `.github/workflows/ci.yml`：push 与 PR 触发；ubuntu-latest + Node 20 + pnpm 10，依次执行 `pnpm lint`、`pnpm typecheck`、`pnpm test`（Vitest）。不配置任何密钥，AI 相关测试走 `AI_MOCK=1`。
+- `.github/workflows/e2e.yml`：仅定时（UTC 18:00，即北京时间次日 02:00）与手动 `workflow_dispatch` 触发；Node 22（wrangler 4 要求 ≥ 22.12）、安装 Chromium 后执行 `pnpm test:e2e`（自动拉起 `vite` 与 `wrangler dev --var AI_MOCK:1`），失败上传 `playwright-report` / `test-results`。不进 PR 主流程，不阻塞合并。
+- 定时任务只在 workflow 已存在于默认分支后生效；分支上的改动可用 `workflow_dispatch` 手动验证。
+- 本地等价命令与 CI 一致：`pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm test`。
+
 ---
 
 ## 2. 必测单元
@@ -26,11 +33,40 @@
 - **模板与今天**：3 个模板均通过 Schema；节日 / 星期 / 时段都能给出理由；模板切换不复制成员与规则。
 - **投票聚合**：一人一票、后投覆盖前投、非本投票事件不计入。
 - **设备判定**：内存 / CPU / 慢网 / 省流量 / 低电量任一命中即低配；充电中不因低电量降级；缺信息不误判。
+- **性能分档（M4）**：三档阈值与优先级（低端 > 中端 > 高端）；3G 只降中端、2G 降低端；中端轮播翻倍、低端 ticker 停表；待办窗口 high / mid / low 三种行数。
+- **chunk 韧性（M4）**：懒加载失败重试一次且第二次仍失败要抛出；识别浏览器与 bundler 的 chunk 错误文案，普通业务错误不触发整页刷新。
 - **清空事件**：`reset` 丢弃留言 / 投票 / 历史，保留成员与规则，并把屏切到新的今天；非法屏被 Schema 拒绝。
+- **M1 组件配置**：六个 manifest 的 strict props、默认值与边界（label ≤12、maxVisible 3–20、pageSize 200–2000、month `YYYY-MM`、轮播 5–3600 秒）。
+- **M1 时间与轮播**：clock 分钟边界刷新、时区/跨年/12 小时制；低配轮播下限 10 秒、洗牌不连续重复。
+- **M1 今日语义**：today 视图包含今天/逾期/无日期，排除未来；200 条待办窗口只挂载固定行数，低配固定 5 条。
+- **M1 日历**：闰年 2 月、跨年补位、周一起始、6×7 固定网格、事件点溢出 `+`。
+- **M1 记事本**：分页稳定、页码收敛、20,000 字上限、500ms 自动保存常量。
+- **M1 隐私**：board feed 排除 `private` 与无人在场的 `present`；album / notebook 数据源 privacy 为 `local`，正文与照片不进入 ScreenDoc。
+- **M1 同步合并**：字段级 LWW 全序（lamport → 时刻 → actor → 值）；两端改不同字段都保留；重复 op 幂等；先删后改不复活；离线重连双向回推收敛；payload schema 拒绝 album / notebook 与 `private` 日历。
+- **PWA 可安装性**：manifest 必需字段、192/512/maskable PNG 实际尺寸、Service Worker 预缓存应用壳与离线导航回退。
 
 ---
 
-## 3. 20 条 prompt 回归集
+## 3. prompt 回归集
+
+### 3.1 M1 DSL v2 mock 回归（26 条）
+
+> 判定口径：技术通过 = 返回 200 且 `doc` 通过六层校验；同时检查主组件命中、六类组件覆盖、modify 不丢内容。
+>
+> 运行：先 `pnpm dev:api`（`AI_MOCK=1`），再 `pnpm test:prompts`；CI 级的离线回归在 `tests/unit/dsl-prompt-regression.test.ts`。
+
+| 类别 | 条数 | 覆盖 |
+|---|---|---|
+| 时钟 / 相册 / 信息板 | 3 + 3 + 3 | `clock` / `album` / `board` |
+| 待办 / 月历 / 记事本 | 3 + 3 + 3 | `todo` / `calendar` / `notebook` |
+| 回归组件 | 5 | `vote` / `countdown` / `timer` / `list` / `weather` |
+| modify | 3 | 字号、主题、密度 patch，保留原有块与文案 |
+
+结果：26/26 通过（100%），P95 35 ms；原始数据见 `tests/prompts/results.json`，人工判定见 `tests/prompts/RESULTS.md`。
+
+### 3.2 v0.4 真实模型历史记录（20 条）
+
+> 以下是 v0.4 的真实模型回归，保留作对照；M1 DSL v2 的真实模型 40 条回归顺延 M4。
 
 > 每次改动 AI 链路或 Schema 都必须全量跑。判定：✅ 可直接用 / ⚠️ 需微调 / ⛔ 应拒绝。
 >
@@ -71,16 +107,16 @@
 | Android 8 旧机 | Chrome 138 | 显示端 | 常亮、低配、离线 |
 | Android 10 | 最新 Chrome | 显示端 | 全流程 |
 | Android 14 | 最新 Chrome | 控制端 | 造屏、留言 |
-| iOS 16.4+ | Safari | 控制端 | 造屏、加入空间 |
-| iOS 18 | Safari | 控制端 | 同上 |
-| 桌面 | Chrome / Edge / Safari | 双端 | 双标签页演示 |
+| 桌面 | Chrome / Edge | 双端 | 双标签页演示 |
 | 720×1280 | — | 显示端 | 竖屏布局 |
 | 1280×720 | — | 显示端 | 横屏布局 |
 | 1024×768 | — | 显示端 | 4:3 平板布局（v0.8） |
 | 360×800 | — | 控制端 | 单列不溢出（v0.8） |
 | 1280×800 | — | 控制端 | 双列不溢出（v0.8） |
 
-> v0.6 自动覆盖桌面 Chromium 1920×1080 与 720×1280 / 1280×720 视口；Android 8 / 10 / 14 与 iOS 实体机记录并入 v0.7 设备矩阵报告，未实测前不宣称通过。
+> v0.6 自动覆盖桌面 Chromium 1920×1080 与 720×1280 / 1280×720 视口；Android 8 / 10 / 14 实体机记录并入设备矩阵报告，未实测前不宣称通过。
+>
+> v2 起按 D038 不做 iOS：不保留 iOS 测试行，Safari 能打开属巧合，不测试、不修复。M3 起设备矩阵扩展为 App 形态，见 `docs/specs/M3-packaging.md` 6.2。
 
 ---
 
@@ -110,6 +146,29 @@
 > v0.8 新增 `tests/e2e/layout.spec.ts`：手机 / 桌面 / 平板三种视口与 PWA Manifest 解析。
 >
 > v0.9 新增 `tests/e2e/delivery.spec.ts`：版本展示与空间数据导出（校验不含 private）。
+>
+> M4 新增 `tests/e2e/onboarding.spec.ts`：首次打开显示端展示三步引导（全屏 / 保持充电 / 添加到主屏或安装 App），跳过并刷新后不再出现。`device.spec.ts` 的断网用例扩展为「断网保留最后一帧 → 恢复联网 → 新留言继续上屏」。
+>
+> v2 · M1（2026-12-15）新增四组组件 E2E，合计 30 条：
+>
+> | 文件 | 覆盖 |
+> |---|---|
+> | `tests/e2e/m1-widgets.spec.ts` | 六组件的空态 / 正常渲染 / 关键交互；200 条待办窗口化；六组件同屏 720×1280 不溢出 |
+> | `tests/e2e/m1-data-sync.spec.ts` | 控制端→屏端四条数据通路（todo / notebook / calendar / album）+ 单机同步延迟 P95 |
+> | `tests/e2e/m1-privacy.spec.ts` | notebook 正文、album 照片、board private 留言不进屏端 / 不进空间快照 / 不进导出；跨设备只看到空态 |
+> | `tests/e2e/m1-low-tier.spec.ts` | `perfTier=low`：待办 5 条 + 还有 N 项、clock 去秒、board / album 停止轮播、无过渡 |
+>
+> 共享夹具在 `tests/e2e/m1-fixtures.ts`（写 ScreenDoc、写 IndexedDB、假时钟、左滑手势）。
+> 已知缺口一律用 `test.fail(...)` 标注并写明 BUG 编号：缺陷修复后该用例会转为失败，提醒移除标记而不是偷偷变绿。
+>
+> `feat/bugfix-m1`（2026-12-15）摘除了全部 4 条 `test.fail`，并补两条确定性回归：
+>
+> - `m1-data-sync.spec.ts › 文档 props 改动应立即同步到已打开的屏端`（BUG-01：`doc` 域 op 推送）
+> - `m1-widgets.spec.ts › todo：200 条滚到底能看到最后一条`（BUG-02：窗口行数按容器高度换算）
+> - `m1-widgets.spec.ts › album：只读屏端点击/滑动切到下一张`（BUG-03）、`notebook：flip 模式左右滑动翻页`（BUG-04）
+> - 单测：`room.test.ts › mergeRoomSnapshot（FLAKE-01 回归）` 锁「快照 + 增量」幂等合并语义；`sync-schema` / `sync-reconnect` 补 `doc` 域校验与 LWW；`widgets-todo` 补 `todoWindowSize`。
+>
+> 待办窗口化口径随之改为「挂载 = 视口行数 + 1 缓冲」（720×1280 的 hero 下 22 行），不再是固定 14 行。
 
 ---
 
@@ -121,13 +180,44 @@
 | 同步 | 3 端连续 100 条事件 | 无丢失、无重复，P95 ≤ 500ms |
 | 长稳 | 显示端连续 2 小时 | 无崩溃、无内存持续增长、不熄屏 |
 | 降级 | 连续 3 次心跳失败 | 5 秒内进入降级态 |
-| AI | 20 条 prompt × 3 轮 | 通过率与可接受率达标 |
+| AI | 26 条 mock DSL v2 prompt（六类组件 + modify）；真实模型 40 条顺延 M4 | 通过率与可接受率达标 |
 
 > v0.7 实测：应用壳 gzip 125.47 KB（预算 ≤ 200 KB）；单测 72 条、E2E 20 条全绿；生产 `pnpm smoke` 6 项通过（`/health` 1.0.1 / 控制端 / 屏端 / Service Worker / Manifest / robots.txt）。
 >
 > v1.0.1 生产 Lighthouse（移动端模拟）：性能 99 / 无障碍 100 / 最佳实践 100 / SEO 100；FCP 1.1s、LCP 1.1s、TBT 90ms、CLS 0。实体旧机长稳仍未实测，未测前不宣称设备矩阵全部通过。
 >
 > v1.1 新增测试：单测 +30（protocol 11 / cloud-signaling 6 / p2p 7 / negotiator 6），E2E +1（p2p 双端建链与断网恢复）；合计 102 单测、21 E2E 全绿。P2P 在 localhost loopback 验证，实体双机长稳待测（见 RELEASE 已知问题）。`?noP2P=1` 为测试隔离开关，强制纯 Cloud 路径。
+>
+> M1 同步与 PWA：单测新增 `sync-merge` / `sync-reconnect` / `sync-schema` / `pwa` 四组，覆盖字段级合并、冲突、离线重连、重放去重、payload 白名单与安装物料；全套 241 单测全绿。构建预算：单 chunk 150.36 KB gzip（≤160）、JS 合计 160.98 KB（≤170）、首次加载 167.15 KB。双机跨端实测与 Lighthouse 安装性仍需在真实环境补测。
+> M2 首批 4 组件：新增 `widgets-agenda` / `widgets-weather` / `widgets-timer` / `widgets-quote` / `calendar-v2` 五组共 72 条单测（配置校验、状态机、边界、低端降级、旧事件迁移），全套 313 单测全绿。预算改为首屏 / 懒加载分开统计：首屏 JS 152.21 KB gzip（≤170）、首次加载 158.50 KB（≤280）、懒加载单 chunk ≤30 KB。三视口截图、旧机实测与天气真实网络回归待补。
+> M2 第二批 4 组件与编辑器：新增 `widgets-chat-wall` / `widgets-drawing` / `widgets-voice-note` / `widgets-photo-wall` / `editor` 五组共 63 条单测（正序与 private 过滤、笔迹归一化/24 KB/低配 200 笔、音频上限与本机存储边界、照片选择与每日轮换、补丁撤销/字段冲突跳过/20 步历史上限），全套 376 单测全绿。首屏 JS 145.68 KB gzip（≤170）、首次加载 152.44 KB、编辑器懒加载 12.39 KB（≤30）。双机语音/照片本机隔离、旧机录音与真实手绘手感待补。
+> v2 · M1 性能冒烟（2026-12-15，基线 `develop@b15dafe`，已含 M1 同步与 M2 两批组件）：`pnpm test:perf`（`playwright.perf.config.ts`，生产构建 + `vite preview`，CPU 4× 降速，720×1280，单 worker 串行）。门槛取 `docs/ROADMAP.md` 3.2 的 M1 列。实测：
+>
+> | 指标 | 实测 | 门槛 | 结论 |
+> |---|---|---|---|
+> | 首屏可交互（CPU 4× + 4G 模拟） | 767 ms | ≤ 3000 ms | 通过 |
+> | 首屏最长任务 | 198 ms | ≤ 200 ms | 通过（余量 2 ms） |
+> | JS 堆 | 5.6 MB | ≤ 150 MB | 通过 |
+> | 静止帧率 | 62.3 fps | ≥ 30 fps | 通过 |
+> | 轮播帧率 | 62.5 fps | ≥ 24 fps | 通过 |
+> | 200 条待办滚动帧率 | 62.5 fps，挂载 22 行 | ≥ 30 fps，挂载 ≤ 24 行 | 通过 |
+> | 首屏 JS（gzip） | 145.68 KB | ≤ 170 KB | 通过（`pnpm check:budget`） |
+> | 首次加载合计（gzip） | 152.44 KB | ≤ 280 KB | 通过 |
+>
+> 局限：headless Chromium + 桌面 CPU，只能当回归趋势；Android 8 实体机长稳与真实 60Hz 屏仍需人工记录。实测原始数据写入 `tests/perf/results/m1-perf.json`（不入库）。
+>
+> `feat/bugfix-m1` 复测（2026-12-15，修 BUG-02 后窗口由 14 行变 22 行）：首屏可交互 752 ms、最长任务 194 ms、静止 62.3 fps、轮播 62.5 fps、200 条滚动 62.5 fps（挂载 22 行，长任务 0）。帧率与长任务未退化，挂载行数上限同步由 20 调为 24（= 视口行数 21 + 1 缓冲）。首屏 JS 146.37 KB gzip、首次加载 153.13 KB。
+>
+> v2 · M4 性能与稳定性（2026-12-15，`feat/m4-hardening`，基线 `develop@9485dfb`）：门禁收紧为首屏可交互 ≤1.0s、首屏无 >150ms 长任务（D078）。路由拆包后本机实测首屏 858 ms、最长任务 93 ms（改造前 765 ms / 217 ms）；静止 62.5 fps、轮播 62.5 fps、200 条滚动 62.5 fps（自动判定为 mid，挂载 21 行）；入口 JS 69.26 KB gzip、共享按需 chunk 合计 107.74 KB、首次加载 76.19 KB。完整对比见 `docs/reports/M4-perf.md`。
+>
+> M4 新增自动化：
+>
+> - 单测：`perf-tier`（三档阈值 / ticker 节奏）、`chunk-retry`（chunk 失败重试一次、错误文案识别）、`widgets-album` 与 `widgets-todo` 补中端行为。
+> - E2E：`onboarding.spec.ts`（首次三步引导、跳过后续不重复）、`device.spec.ts` 断网保留最后一帧并在恢复联网后继续接收新留言。
+> - 性能：`tests/perf/m4-memory.spec.ts` 连续切换组件 50 次、强制 GC 后堆增长 ≤12MB；连续重载 50 次不白屏且最坏堆 ≤150MB。实测 +1.28MB / 4.12MB。
+> - 测试隔离开关：`?noOnboarding=1` 跳过首次引导（与 `?noP2P=1` 同口径）。
+>
+> 三档行为验收口径：轮播（high 原速 / mid 翻倍 / low 停播）、动画（high 完整 / mid 仅透明度 / low 全关）、待办窗口化（high 视口+1 / mid 视口 / low 固定 5 条），由单测与 `data-perf` 属性共同锁定。
 
 ---
 
@@ -148,6 +238,7 @@
 - [ ] `pnpm typecheck` 通过
 - [ ] `pnpm test` 通过
 - [ ] `pnpm test:e2e` 通过（含云端同步与断线补发）
+- [ ] 改动组件渲染 / 数据层时 `pnpm test:perf` 通过（CPU 4× 冒烟，不进 PR 主流程）
 - [ ] 新增/修改的 Schema 已加入回归集
 - [ ] 旧设备手动冒烟（至少 Android 8 旧机 + 桌面）
 - [ ] 断网场景手动验证

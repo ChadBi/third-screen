@@ -1,20 +1,28 @@
 import { classifyIntent } from '../src/ai/intent'
-import { parseCompiledSpec } from '../src/ai/parse'
-import { buildCompileMessages, buildRepairMessages } from '../src/ai/prompt'
+import { compileDslText, patchDslText } from '../src/ai/compiler'
+import { mockCompileRaw, mockPatchRaw } from '../src/ai/mock'
+import {
+  AI_CATALOG_HASH,
+  buildCompileMessages,
+  buildPatchMessages,
+  buildPatchRepairMessages,
+  buildRepairMessages,
+} from '../src/ai/prompt'
 import { AI_WHITELIST_VERSION } from '../src/ai/types'
-import type { AiSpecResult } from '../src/ai/validate'
-import { safeParseAiSpec } from '../src/ai/validate'
-import type { ScreenSpec } from '../src/core/model'
+import type { ScreenDoc } from '../src/core/spec/types'
+import type { ValidationIssue } from '../src/core/spec/validate'
+import { formatIssues, validateDoc } from '../src/core/spec/validate'
 import { requestCompletion } from './ai'
 import { randomHex } from './crypto'
 import type { Env } from './env'
 import { empty, json, readJson } from './http'
 import { Registry } from './registry'
 import { Room } from './room'
+import { handleWeather } from './weather'
 
 export { Registry, Room }
 
-const VERSION = '1.1.0'
+const VERSION = '2.0.0'
 const SPACE_ID_PATTERN = /^[a-z0-9]{8,32}$/
 const ROOM_ROUTE = /^\/api\/rooms\/([a-z0-9]{8,32})\/(ws|snapshot|code)$/
 
@@ -129,13 +137,24 @@ function callRoomAi(
   )
 }
 
+function invalidDoc(issues: ValidationIssue[]): Response {
+  return json(
+    {
+      error: 'invalid_doc',
+      message: `模型返回的屏不合法：${formatIssues(issues)}`,
+      issues,
+    },
+    422,
+  )
+}
+
 async function handleAiCompile(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url)
   const token = tokenFrom(request, url)
   const payload = await readJson<{
     spaceId?: string
     prompt?: string
-    currentSpec?: unknown
+    currentDoc?: unknown
   }>(request)
 
   const spaceId = payload?.spaceId?.trim() ?? ''
@@ -149,24 +168,38 @@ async function handleAiCompile(request: Request, env: Env): Promise<Response> {
   if (intent === 'action') {
     return json({
       intent,
-      spec: null,
+      doc: null,
       cached: false,
       message: '这是一条状态或动作，不生成新屏',
     })
   }
 
-  let currentSpec: ScreenSpec | undefined
-  if (intent === 'modify' && payload?.currentSpec) {
-    const parsed = safeParseAiSpec(payload.currentSpec)
-    if (parsed.ok) currentSpec = parsed.spec
+  let currentDoc: ScreenDoc | undefined
+  if (intent === 'modify') {
+    if (!payload?.currentDoc) {
+      return json({ error: 'invalid_doc', message: '修改屏幕需要先有一份当前文档' }, 400)
+    }
+    const checked = validateDoc(payload.currentDoc, { origin: 'manual' })
+    if (!checked.ok) {
+      return json(
+        {
+          error: 'invalid_doc',
+          message: `当前屏幕文档不合法：${formatIssues(checked.issues)}`,
+          issues: checked.issues,
+        },
+        400,
+      )
+    }
+    currentDoc = checked.doc
   }
 
   const normalized = prompt.replace(/\s+/g, ' ')
   const key = [
     spaceId,
     AI_WHITELIST_VERSION,
+    AI_CATALOG_HASH,
     hashKey(normalized),
-    intent === 'modify' ? hashKey(JSON.stringify(currentSpec ?? null)) : '',
+    intent === 'modify' ? hashKey(JSON.stringify(currentDoc ?? null)) : '',
   ]
     .filter(Boolean)
     .join(':')
@@ -177,63 +210,82 @@ async function handleAiCompile(request: Request, env: Env): Promise<Response> {
 
   const prepared = (await prepare.json()) as {
     status?: 'ok' | 'cached'
-    spec?: unknown
+    doc?: unknown
     remaining?: number
   }
 
   if (prepared.status === 'cached') {
-    const cached = safeParseAiSpec(prepared.spec)
+    const cached = validateDoc(prepared.doc, { origin: 'ai' })
     if (cached.ok) {
       return json({
         intent,
-        spec: cached.spec,
-        title: cached.spec.meta.title,
+        doc: cached.doc,
+        title: cached.doc.title,
         cached: true,
         remaining: prepared.remaining,
       })
     }
   }
 
-  const result = await requestCompletion(
-    env,
-    buildCompileMessages(prompt, { currentSpec }),
-    prompt,
-  )
-  if (!result.ok) return aiError(result.error)
+  let doc: ScreenDoc
 
-  const parsed = parseCompiledSpec(result.raw)
-  let validated: AiSpecResult = parsed.ok
-    ? safeParseAiSpec(parsed.value)
-    : { ok: false, error: parsed.error }
-
-  if (!validated.ok) {
-    const repair = await requestCompletion(
+  if (intent === 'modify' && currentDoc) {
+    const first = await requestCompletion(
       env,
-      buildRepairMessages(prompt, result.raw, validated.error, { currentSpec }),
-      prompt,
+      buildPatchMessages(prompt, currentDoc),
+      mockPatchRaw(prompt, currentDoc),
     )
-    if (!repair.ok) return aiError(repair.error)
+    if (!first.ok) return aiError(first.error)
 
-    const reparsed = parseCompiledSpec(repair.raw)
-    validated = reparsed.ok
-      ? safeParseAiSpec(reparsed.value)
-      : { ok: false, error: reparsed.error }
+    let patched = patchDslText(currentDoc, first.raw)
+    if (!patched.ok) {
+      const repair = await requestCompletion(
+        env,
+        buildPatchRepairMessages(prompt, currentDoc, first.raw, formatIssues(patched.issues)),
+        mockPatchRaw(prompt, currentDoc),
+      )
+      if (!repair.ok) return aiError(repair.error)
+      patched = patchDslText(currentDoc, repair.raw)
+    }
+
+    if (!patched.ok) return invalidDoc(patched.issues)
+    doc = patched.doc
+  } else {
+    const first = await requestCompletion(
+      env,
+      buildCompileMessages(prompt),
+      mockCompileRaw(prompt),
+    )
+    if (!first.ok) return aiError(first.error)
+
+    let compiled = compileDslText(first.raw, {
+      origin: 'ai',
+      id: `scr_ai_${hashKey(`${spaceId}:${normalized}`)}`,
+    })
+    if (!compiled.ok) {
+      const repair = await requestCompletion(
+        env,
+        buildRepairMessages(prompt, first.raw, formatIssues(compiled.issues)),
+        mockCompileRaw(prompt),
+      )
+      if (!repair.ok) return aiError(repair.error)
+      compiled = compileDslText(repair.raw, {
+        origin: 'ai',
+        id: `scr_ai_${hashKey(`${spaceId}:${normalized}`)}`,
+      })
+    }
+
+    if (!compiled.ok) return invalidDoc(compiled.issues)
+    doc = compiled.doc
   }
 
-  if (!validated.ok) {
-    return json({ error: 'invalid_spec', message: validated.error }, 422)
-  }
-
-  const written = await callRoomAi(env, spaceId, token, '/ai/complete', {
-    key,
-    spec: validated.spec,
-  })
+  const written = await callRoomAi(env, spaceId, token, '/ai/complete', { key, doc })
   if (!written.ok) return json({ error: 'ai_cache_failed' }, 503)
 
   return json({
     intent,
-    spec: validated.spec,
-    title: validated.spec.meta.title,
+    doc,
+    title: doc.title,
     cached: false,
     remaining: prepared.remaining,
   })
@@ -322,6 +374,10 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     } catch {
       return json({ error: 'internal_error' }, 500)
     }
+  }
+
+  if (url.pathname === '/api/v2/weather' && request.method === 'GET') {
+    return handleWeather(request)
   }
 
   const match = ROOM_ROUTE.exec(url.pathname)

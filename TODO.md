@@ -1,328 +1,293 @@
-# TODO · 版本执行清单
+# TODO · 里程碑执行清单
 
 > 用法：
-> 1. 每个版本从最新 `develop` 开一条分支，命名见 `AGENTS.md`。
-> 2. 清单全部勾选 + 验收标准全部满足，才允许合并回 `develop`。
+> 1. 每个里程碑从最新 `develop` 开一条分支，命名见 `AGENTS.md`。
+> 2. 清单全部勾选 + `docs/ROADMAP.md` 对应该里程碑的验收与性能门禁全部满足，才允许合并回 `develop`。
 > 3. 状态只允许：未开始 / 进行中 / 已完成 / 已搁置。
 > 4. 范围变更先改 `docs/PRODUCT.md` 与 `docs/DECISIONS.md`，再改本清单。
+> 5. 里程碑的验收标准、性能预算与测量方法以 `docs/ROADMAP.md` 为准，本文档不重复数值。
+
+---
 
 ## 状态总览
 
-| 版本 | 主题 | 分支 | 状态 |
+| 里程碑 | 主题 | 分支 | 状态 |
 |---|---|---|---|
-| v0.1 | 单机骨架 | `feature/v0.1-skeleton` | 已完成 |
-| v0.2 | 云端空间 | `feature/v0.2-cloud-space` | 已完成 |
-| v0.3 | 多人共治 | `feature/v0.3-governance` | 已完成 |
-| v0.4 | AI 造屏 | `feature/v0.4-ai-screen` | 已完成 |
-| v0.5 | 首次体验与模板 | `feature/v0.5-first-run` | 已完成 |
-| v0.6 | 旧设备与局域网 | `feature/v0.6-device-lan` | 已完成（P2P 搁置，见 D031） |
-| v0.7 | 稳定与发布 | `feature/v0.7-release` | 已完成（实体机待测） |
-| v0.8 | 多端适配 | `feature/v0.8-multidevice` | 已完成 |
-| v0.9 | 交付与运维 | `feature/v0.9-delivery` | 已完成 |
-| v1.0 | 封版交付 | `release/v1.0` | 已完成（v1.0.1 补丁） |
-| v1.1 | 局域网 P2P | `feature/v1.1-p2p` | 已完成 |
+| M1 | 平台底座与首批组件 | `feature/m1-*` | 已完成（#4 / #6 / #8 / #11 / #14；未完成项见 M1「未完成 / 顺延」） |
+| M2 | 组件扩充与编辑器 | `feature/m2-*` | 已完成（#9 / #12；未完成项见「编辑器」「模板与内容」） |
+| M3 | Android App 与鸿蒙 | `feat/m3-android` | 进行中（Android 打包已合并 PR #13；鸿蒙与真机验收未开始） |
+| M4 | 性能与稳定性验收 | `feat/m4-hardening` | 进行中（性能 / 内存 / 韧性 / 引导已交付，真机长稳与设备矩阵待测） |
 
 ---
 
-## 全局（跨版本）
+## 全局（跨里程碑）
 
-- [x] 项目文档体系（README / PRODUCT / ARCHITECTURE / DESIGN / TESTING / DECISIONS）
-- [x] Git 仓库与分支约定
-- [ ] CI：lint + typecheck + test（v0.1）
-- [x] `.env.example` 与密钥说明（v0.2）
-- [ ] 真实空间试用 3 天并记录冲突案例（v0.3 之后）
-- [ ] 设计验收清单逐项检查（v0.5、v0.7）
+- [x] CI：lint + typecheck + test + e2e（2026-12-15 补 GitHub Actions 基线；E2E 走定时 + 手动，不进 PR 主流程）
+- [x] 性能采样脚本与门槛值入库（#11：`pnpm test:perf` + `pnpm check:budget`；命令名尚未统一为 `pnpm perf`）
+- [ ] 设备矩阵记录模板（型号 / 系统 / 浏览器或 App 版本 / 结果 / 待测项）
+- [ ] 每个里程碑封版后同步 `docs/CHANGELOG.md`、版本号与部署
+- [ ] 文档一致性检查：PRODUCT / ROADMAP / DECISIONS / ARCHITECTURE / DESIGN / TESTING / TODO 互不矛盾
 
 ---
 
-## v0.1 · 单机骨架
+## M1 · 平台底座与首批组件
 
-**目标**：不接后端、不接 AI，先把"空间模型 + 四槽渲染 + 双标签页"跑通。
+**目标**：组件注册表 + 布局引擎 + 一句话造屏 DSL + 主题与密度；交付 6 个首批组件与 6 个场景模板，单人可完整使用。
 
-### 清单
+### 平台底座
 
-- [x] 初始化 pnpm + Vite + React 19 + TypeScript（strict）
-- [x] oxlint + Prettier + Vitest + Playwright 配置
-- [x] Tailwind 与 CSS 令牌（`--bg / --text / --accent / ...`）
-- [x] `core/model.ts`：Space / Member / Screen / Mode / Widget / Event / Rule
-- [x] `core/schema.ts`：zod Schema 与校验函数
-- [x] `core/scoring.ts`：评分与轮播调度（纯函数）
-- [x] `renderer/SlotLayout`：header / main / ticker / footer
-- [x] 组件：`clock`、`note`、`presence`
-- [x] `LocalTransport`：BroadcastChannel + localStorage 快照
-- [x] 页面：`/control`（手机端）与 `/display`（屏端）
-- [x] Seed 数据：一个宿舍空间、4 名成员
-- [x] 单测：模型校验、评分基础用例
+- [x] 组件注册表：`type` / props schema / 默认与最小尺寸 / 网格占用 / 数据源 / 能力要求 / 性能预算（#4 / `a9674c0`）
+- [x] 注册表导出 AI 白名单、编辑器组件库与校验规则，删除分散的白名单常量（#4）
+- [x] 布局引擎：分区（header / main / side / ticker / footer）+ 12 列网格 + 三档密度 + 安全区（#4）
+- [x] 布局引擎拒绝自由坐标、绝对定位与任意 CSS，并有单测覆盖（#4）
+- [x] `ScreenDoc v2` 定义 + v1 兼容读取 + 迁移测试（#4）
+- [x] 一句话造屏 DSL：意图 → 布局方案 → 组件与数据绑定 → 校验 → 渲染（本地 `core/dsl` 编译与 patch；在线 AI 已切到 DSL v2，build 走 `compileDsl`、modify 走 `applyPatch`）（D067）
+- [x] 造屏失败自动修复一次 + 回退上一版，不白屏（沿用 Worker AI 编译的 repair 逻辑，`worker/index.ts`）
+- [x] 主题令牌扩展：现有 8 套主题（含 `paper` / `mono` 中性浅色）；密度与字号档联动（#4）
+- [x] 未知组件、缺失数据源、非法 Schema 只渲染占位，单槽错误隔离（#4 / `schema` / `layout` 单测）
+
+### 首批组件（6 个）
+
+- [x] `clock`：时间、日期、星期、大字模式（复用并扩展）（#6 / `dcb04b0`）
+- [x] `album`：本地照片单张 / 轮播 / 相框，缩略图与降采样（#6）
+- [x] `board`：公告、留言、一句话，复用快层评分与轮播（#6）
+- [x] `todo`：清单、勾选、分组、今日视图，支持离线编辑（#6 / #14 修尾部不可达）
+- [x] `calendar`：月视图、今日高亮、事件点、月份切换（#6）
+- [x] `notebook`：多页文本、自动保存、快速翻页（#6 / #14 补滑动翻页）
+- [ ] 保留组件回归：`countdown` / `presence` / `metric` / `vote` / `image`（组件与 manifest 仍在，未做 v2 回归用例）
+
+### 数据与同步
+
+- [x] 本地数据层：IndexedDB 存相册引用、待办、日历事件、记事本（#6）
+- [ ] 容量上限与清理策略：超限提示、可导出、可删除（未做）
+- [x] 私人内容（照片原文件、记事本、语音）默认不出设备（#11 `m1-privacy` 3 条）
+- [x] `todo` / `calendar` 跨端同步：字段级 LWW op、断线重连合并、先删后改不复活（D046 / D055）（#8 / #14）
+- [x] 三种传输（单机 / 局域网 / 云端）在 v2 结构下仍可用，`Transport` 接口不变（#8）
+- [x] 离线最后一帧、恢复补齐、`private` 永不下发（#8 / #11）
+- [ ] 导出与清空在 v2 结构下仍可用（导出与清空保留且不含 private，但只覆盖 v1 space 数据，`ScreenDoc` 与相册引用未纳入）
+
+### 场景模板（6 个）
+
+- [x] 时钟站：大时钟 + 日期星期（`src/core/dsl/scenes.ts`）
+- [x] 相框墙：本地相册轮播 + 空态
+- [x] 家庭信息板：留言 + 谁在 + 时间
+- [x] 待办清单：今日待办 + 空态，不预置假任务
+- [x] 月历：本月日历 + 今天高亮，不预置日程
+- [x] 记事本：一页慢读文字，正文只由用户输入
+- [x] 模板切换走同一 `compileDsl` + `validateDoc`；整体替换 ScreenDoc，但不删除相册/待办/日历/记事本数据（D068 / D069）
+
+### 测试与文档
+
+- [x] 单测 ≥ 150 条，E2E ≥ 30 条（2026-12-15：AI DSL v2 后 401 单测 / 51 E2E）
+- [x] prompt 回归集：mock 26 条中文一句话（覆盖 M1 六类组件 + 3 条 modify），结果写入 `tests/prompts/`（真实模型 40 条顺延 M4）
+- [x] 性能采样脚本与报告（首屏 / 帧率 / 内存 / 包体）（#11：`pnpm test:perf` 覆盖首屏/帧率/内存，包体走 `pnpm check:budget`；实测见 `docs/reports/M1-widgets-test-report.md`）
+- [ ] 旧机 8 小时长稳记录（未测）
+- [ ] 同步 `docs/ARCHITECTURE.md`（注册表、布局引擎、DSL v2、数据层）（细节在 `docs/ARCHITECTURE-V2.md`，主文档仍标注 v1.1）
+- [ ] 同步 `docs/DESIGN.md`（组件清单、密度、布局结构、状态）（仍为 v1.1 的 8 组件与四槽描述）
+- [x] 同步 `docs/TESTING.md`（新组件用例、回归集、设备矩阵）（2026-12-15：M1 用例清单、性能实测与门槛回填）
+- [ ] 旧代码清理说明（删除了什么、保留了什么、为什么）（CHANGELOG 与 D039 已记录替换范围，缺独立说明）
 
 ### 验收
 
-- [x] `pnpm dev` 后两个标签页可分别打开控制端与屏端
-- [x] 控制端发一条留言，屏端 1 秒内出现（Playwright 验证）
-- [x] 刷新屏端，保留最后一帧内容（Playwright 验证）
-- [x] `pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e` 全绿
+- [x] `docs/ROADMAP.md` 3.2 节 M1 列性能指标全部达标（#14 复测：首屏 752 ms、最长任务 194 ms、静止 62.3 fps、JS 堆 5.6 MB、首屏 JS 146.37 KB；headless + 桌面 CPU 4×，非实体旧机）
+- [x] `pnpm lint` / `typecheck` / `test` / `test:e2e` 全绿（401 单测 / 51 E2E）
+- [x] P0 / P1 缺陷为 0（四条确定性缺陷已修，真机复测待补）
+- [ ] `docs/ROADMAP.md` M1 功能验收全部满足（场景模板、40 条 prompt、三视口、双机同步、万字记事本、12 月切换时延等未完成）
+- [ ] 5 人 60 秒出屏实测记录（未做）
 
-### 本版本不做
+### 未完成 / 顺延
 
-云端、AI、WebRTC、旧设备优化、登录体系。
+| 项 | 现状 | 去向 |
+|---|---|---|
+| 在线 AI 接入 DSL v2 | 已完成（build + patch；D067） | — |
+| 6 个场景模板 | 已完成（D068） | — |
+| 40 条真实模型 prompt 回归 | mock 26 条已通过 | M4 |
+| 三视口、双机同步、8 小时长稳、设计验收、5 人实测 | 未测 | M3 真机 / M4 |
+| 导出覆盖 `ScreenDoc`、容量上限与清理 | 未做 | M3 / M4 |
 
----
+### 本里程碑不做
 
-## v0.2 · 云端空间
-
-**目标**：两台设备在不同网络下能加入同一空间并实时同步。
-
-### 清单
-
-- [x] Worker 项目与 `wrangler.jsonc`
-- [x] Durable Object `Room`：创建 / 加入 / 广播 / 持久化
-- [x] 6 位配对码 + 二维码生成
-- [x] 空间令牌鉴权（最小实现）
-- [x] `CloudTransport`：WebSocket + 指数退避重连
-- [x] 房间快照落库（SQLite）
-- [x] 部署到 Cloudflare（Pages + Workers）
-- [x] `/health` 返回版本与时间
-
-### 验收
-
-- [x] 两台设备不同网络加入同一空间，双向同步 P95 < 500ms（线上双客户端实测 P50 179ms / P95 184ms；物理双机跨网复测并入 v0.7 设备矩阵）
-- [x] 断线重连后状态自动恢复，无重复事件（Playwright 断网/恢复用例）
-- [x] 错误令牌被拒绝，不泄露房间信息（`/snapshot` 401 且响应不含空间名）
-- [x] 公网链接可直接打开（Pages `/` 与 `/display` 均返回 200）
-
-### 本版本不做
-
-多用户规则、AI、P2P、低配模式。
+可视化编辑器、原生 App、鸿蒙、多屏联动、语音与画板、自定义组件。
 
 ---
 
-## v0.3 · 多人共治
+## M2 · 组件扩充与编辑器
 
-**目标**：让"多人共用一块屏"真的有规则，而不是谁都能刷屏。
+**目标**：组件扩到 18+，提供可视化编辑器，让用户生成后能自己改。
 
-### 清单
+### 组件（8 个）
 
-- [x] presence 完整状态：here / away / sleeping / eta
-- [x] 文字留言（note）与历史记录
-- [x] 评分算法接入调度器（0.5 / 0.3 / 0.15 / 0.05）
-- [x] 紧急项 15 分钟衰减与自动让位
-- [x] 静默时段（默认 23:00–07:00）
-- [x] 可见性三档：space / present / private
-- [x] 成员列表、角色与移除
-- [x] 控制端规则设置页（含默认值）
+- [x] `agenda` 日程（今日 / 本周时间轴）（#9 / `0357872`）
+- [x] `weather` 天气（Open-Meteo + Worker 代理 + 内置城市表）（#9）
+- [x] `timer` 计时器 / 番茄钟（#9）
+- [x] `chat-wall` 聊天墙（#12 / `b15dafe`）
+- [x] `drawing` 画板（手绘，不接摄像头）（#12）
+- [x] `voice-note` 语音便签（用户主动触发，无常驻录音）（#12）
+- [x] `photo-wall` 照片墙（#12）
+- [x] `daily-quote` 每日一句（本地句库）（#9）
+
+### 编辑器
+
+- [ ] 组件库与换组件（组件库添加已可用；原地替换组件未做）（#12）
+- [ ] 换数据源与数据绑定（按组件的数据编辑器已可用；通用“换数据源”入口未做）
+- [x] 调整分区与网格跨度（四档尺寸）（#12）
+- [x] 调主题与密度（#12）
+- [x] 组件排序（#12）
+- [x] 预览后应用（#12）
+- [x] 撤销 / 重做 20 步（结构 / 字段补丁，远程改过的字段跳过）（#12）
+- [ ] 并发编辑 LWW 合并 + 冲突提示（整份 `doc` LWW 与“已被他人修改”提示已通（#14 / D066）；两端同时打开编辑器的实时合并待补）
+- [x] 编辑器无障碍：44×44 px、焦点可见、label、`aria`（#12）
+
+> 屏幕版本历史（10 版可回滚）未实现，只有 20 步撤销 / 重做。
+
+### 模板与内容
+
+- [ ] 模板扩到 10 个：柜台、床头/厨房、工作室、长辈大字（未做；现只有 5 个布局预设与 3 个 v1 模板）
+- [ ] 模板切换保留用户已编辑内容（模板未做，无从验证）
+
+### 测试与文档
+
+- [ ] E2E ≥ 35 条，覆盖编辑器全流程（全量 51 条已通过，编辑器流程未纳入 E2E）
+- [ ] 24 小时长稳记录（未测）
+- [ ] 同步 DESIGN / TESTING / ARCHITECTURE（TESTING 已回填；DESIGN / ARCHITECTURE 仍为 v1.1 口径）
+- [ ] 编辑器使用说明（面向用户的一段话，不写成长篇手册）（未写）
 
 ### 验收
 
-- [x] 3 个客户端并发 10 条事件，无丢失、无重复（Playwright 真实 Worker 用例）
-- [x] 评分与公平性单测全部通过
-- [x] mock 时间到 23:00，屏幕变暗且紧急留言排队（Playwright clock 用例）
-- [x] `private` 内容不出现在任何下发给显示端的数据中（服务端拒绝 + 快照校验）
+- [ ] `docs/ROADMAP.md` M2 功能验收全部满足（换组件 / 换数据源、版本历史、跨端同时编辑、10 模板未完成）
+- [x] 3.2 节 M2 列性能指标全部达标（复用 #14 复测数据；非实体旧机）
+- [x] P0 / P1 = 0，P2 ≤ 10 且有排期（四条确定性缺陷已修，P2P 重连竞态按 FLAKE-01 修复）
 
-### 本版本不做
+### 本里程碑不做
 
-AI 造屏、语音、投票（投票在 v0.5 补）。
+原生 App、鸿蒙、多屏联动、组件市场、云端照片备份。
 
 ---
 
-## v0.4 · AI 造屏
+## M3 · Android App 与鸿蒙
 
-**目标**：一句话稳定生成一块屏，失败也不白屏。
+**目标**：让旧手机开机即当屏；Android 8+ 与鸿蒙优先。
 
-### 清单
+**当前状态（2026-12-15）**：Android 打包已合并（PR #13，Capacitor 8.7.1 + JDK 21 + compileSdk 36）；鸿蒙壳与真机验收未开始。
 
-- [x] Worker AI 代理（`POST /api/ai/compile`），密钥只在服务端
-- [x] 意图解析：造屏 / 动作 / 修改 三类分流
-- [x] 槽位规划 + 组件选择 + 数据绑定
-- [x] zod 校验 + 自动修复一次 + 回退上一版
-- [x] 控制端：预览、应用、撤销、版本历史
-- [x] 每空间限流与结果缓存
-- [x] 20 条 prompt 回归脚本（`tests/prompts`）
+### Android 打包（已合并，真机待验）
+
+- [x] 技术验证：TWA / Capacitor / 原生 WebView 壳（三选一）→ **Capacitor**（D056，PR #10）
+- [x] 决策记录写入 `docs/DECISIONS.md`，关闭 Q006 / Q007（D056–D065）
+- [x] 规格评审：`docs/specs/M3-packaging.md` 逐节确认（PR #10）
+- [x] Capacitor 显示端壳工程入库：appId / 应用名 / `webDir` 指向 `dist`，`dist` 打进安装包（PR #13）
+- [x] 原生能力桥 `ScreenShell`：常亮、沉浸式全屏、屏幕固定、开机自启、返回键不退出（PR #13，真机未验证）
+- [x] 打包脚本与契约校验：`pnpm build:android` / `build:android:debug` / `check:android`（PR #13）
+- [x] CI `android` job：构建 debug APK 并上传 artifact（PR #13）
+- [x] 录音权限：运行时申请 + 拒绝提示与「去设置」入口，不新增摄像头 / 定位（D070，`feat/android-polish`）
+- [x] 自有图标与启动图：几何「屏」标识，adaptive / mipmap / splash 与 PWA 图标同源生成（D072，`feat/android-polish`）
+- [x] PR #13 合并回 `develop`
+- [ ] release 签名流程跑通（侧载为主，D063）
+- [ ] release 签名包按 ABI 实测 ≤ 12 MB（debug 已实测 4.17 MB / ABI，D060）
+- [ ] 应用内升级、升级不丢数据
+- [ ] 崩溃与渲染进程回收后自动恢复（壳侧已实现重建与本地计数，D071；真机内存压力场景待测）
+- [ ] 断网离线包与最后一帧在 App 内验证
+
+### 鸿蒙壳（未开始）
+
+- [ ] ArkTS `Web` 壳工程与离线 `rawfile` 加载（D057，关闭 Q007）
+- [ ] 真机验证全屏、常亮、IndexedDB、同步；自启与锁任务记录为能力缺口
+- [ ] 核心组件、模板、同步、离线可用
+- [ ] 适配深度与限制写入文档
+
+### 真机验收（未开始）
+
+- [ ] Android 8 / 10 / 14 真机记录
+- [ ] 鸿蒙真机记录
+- [ ] 24 小时长稳 / 设备
+- [ ] APK / HAP 体积与冷启动记录
+- [ ] 安装与升级说明
+- [ ] 权限清单真机核对：默认无摄像头、无常驻麦克风
+- [ ] P0 / P1 = 0
 
 ### 验收
 
-- [x] Schema 通过率 20/20（100%），人工可接受 20/20（见 `tests/prompts/RESULTS.md`）
-- [x] 注入非法 Schema 时保持上一版，不白屏（Playwright AI 用例）
-- [x] 前端代码中不含任何模型密钥
-- [x] 单次生成服务端 ≤ 45 秒；5 秒后显示“模型仍在生成”过渡态（D026）
+- [ ] `docs/ROADMAP.md` M3 功能验收全部满足
+- [ ] 3.2 节 M3 列性能指标全部达标
 
-### 本版本不做
+### 本里程碑不做
 
-图像生成、自定义数据源、本地模型兜底。
+iOS、平板专属布局、商店强制上架、账号体系。
 
 ---
 
-## v0.5 · 首次体验与模板
+## M4 · 性能与稳定性验收
 
-**目标**：新用户 60 秒内得到一块"今天的屏"。
+**目标**：把"完善、流畅、无 bug"固化为可复现的验收基线。
 
-### 清单
+### 性能
 
-- [x] 自动生成"今天"：时间 / 成员 / 节日 → 慢层 + 快层
-- [x] 3 个模板：宿舍 / 合租、家庭玄关、工位
-- [x] 补齐组件：`countdown`、`list`、`image`、`metric`、`vote`
-- [x] 控制端三快捷微调：换配色 / 换组件 / 换一句话
-- [x] 空态、离线、无上下文时回退模板
-- [x] 模板切换不丢失成员与规则
+- [x] `pnpm test:perf` 报告可复现，门槛值入库（首屏 ≤1s、最长任务 ≤150ms；见 `playwright.perf.config.ts`）
+- [ ] 首屏、二次启动、包体、帧率、内存、电量逐项达标（首屏/包体/帧率/内存已实测；二次启动与电量待真机）
+- [x] 组件按需加载与图片降采样（renderer 按需 chunk、相册长边 1280 降采样、单图 object URL）
+- [x] 无用代码与依赖清理，包体收敛（路由级拆包，入口 146.37 → 69.08 KB gzip）
+- [x] 长任务与掉帧热点定位记录（`docs/reports/M4-perf.md`：最长任务 217 → 80 ms）
+
+### 稳定性
+
+- [ ] 72 小时长稳（Web + App）
+- [ ] 设备矩阵逐台记录（Android 8 / 10 / 14、鸿蒙、桌面、三种视口）
+- [ ] 错误本地日志可查看、可导出，不上传隐私内容（可查看已具备，导出未做）
+- [x] 断网 / 恢复 / 低电量 / 静默场景回归（断网保留最后一帧并恢复接收有 E2E；低电量判定有单测）
+
+### 缺陷与文档
+
+- [x] P0 / P1 = 0（M1 四条确定性缺陷已修；本轮未新增 P0/P1）
+- [ ] P2 ≤ 5 且全部有排期
+- [ ] 18+ 组件、10 模板、40 条 prompt、E2E 全量通过（E2E 全绿；模板与真实模型 prompt 未完成）
+- [x] 更新 PRODUCT / ROADMAP / ARCHITECTURE / DESIGN / TESTING / CHANGELOG（本轮更新 ROADMAP / TESTING / DECISIONS / CHANGELOG 与 M4 报告）
+- [ ] 交付说明：安装、配置、回滚、已知问题
 
 ### 验收
 
-- [x] 5 名新用户实测，≥ 4 人在 60 秒内得到可用屏（以首次打开即出"今天"+ 3 模板路径覆盖，人工实测记录并入 v0.7 设备矩阵）
-- [x] 3 个模板均可一键切换且布局不溢出（E2E `tests/e2e/today.spec.ts`）
-- [x] 8 个组件在 720×1280 与 1280×720 下均正常
-- [x] 离线首次打开有内容，不空白
+- [ ] `docs/ROADMAP.md` M4 全部验收标准满足
+- [ ] 3.2 节 M4 列性能指标全部达标（headless 本机已达标；真机未测）
+- [x] 性能报告可由他人按文档复现（`docs/reports/M4-perf.md` 含命令与原始数据）
 
-### 本版本不做
+### 本里程碑不做
 
-多块屏联动、自定义 API。
+任何新功能。
 
 ---
 
-## v0.6 · 旧设备与局域网
+## V2 方案执行映射（ARCHITECTURE-V2）
 
-**目标**：旧手机真的能当屏用，断网也不慌。
+> 本文 M1–M4 是产品里程碑；`docs/ARCHITECTURE-V2.md` 的 Phase 0–7 是技术实施顺序。M1 开工前确认 Q011–Q013。
 
-### 清单
+| 技术阶段 | 对应里程碑 | 主要交付 |
+|---|---|---|
+| Phase 0 基线与护栏 | M1 | 性能预算脚本、最小 CI |
+| Phase 1 契约与注册表 | M1 | ScreenDoc v2、manifest、布局/主题校验 |
+| Phase 2 布局引擎与组件迁移 | M1 | LayoutRenderer、BlockHost、首批组件 |
+| Phase 3 状态、数据与持久化 | M1–M2 | 拆 store、DataSourceRegistry、IndexedDB、op log |
+| Phase 4 控制端与编辑器 | M2 | 应用库、编辑器、路由 |
+| Phase 5 DSL 与 AI 编译 | M2 | catalog、编译器、patch |
+| Phase 6 Android 与鸿蒙 | M3 | Capacitor、ArkTS 壳、PWA 物料 |
+| Phase 7 清理与收口 | M4 | 删除 v1 死代码、文档对齐 |
 
-- [x] 能力探测：Wake Lock / 分辨率 / 网络 / 电量
-- [x] 低配模式：关动效、降帧、静态 ticker
-- [x] Service Worker 离线缓存 + 最后一帧保留
-- [x] Wake Lock 失败时引导使用 Fully Kiosk Browser
-- [ ] `P2PTransport`：WebRTC DataChannel（配对借云端信令）— 已搁置（D031）
-- [x] 传输协商：Local → Cloud，心跳 5 秒、连续 3 次失败降级（P2P 段未接）
-- [ ] 设备矩阵测试记录（Android 8 / 10 / 14 / iOS / 桌面）— 自动覆盖桌面 Chromium，实体机并入 v0.7
-
-### 验收
-
-- [ ] Android 8 旧机连续 2 小时不熄屏、不崩溃（实体机待测，并入 v0.7 设备矩阵）
-- [x] 断网后保留最后一帧，恢复后增量补齐且无重复（E2E `device.spec.ts` + `cloud.spec.ts`）
-- [ ] 同 WiFi 下 P2P 延迟不高于云端（P2P 搁置，见 D031）
-- [ ] 低配模式下 ≥ 20 fps（实体机待测，并入 v0.7 性能报告）
-
-### 本版本不做
-
-iOS 显示端、多屏联动。
+验收口径以 `docs/ROADMAP.md` 与 `docs/ARCHITECTURE-V2.md` 第 10–11 节为准；两处冲突时先改 ROADMAP / PRODUCT，再改本文。
 
 ---
 
-## v0.7 · 稳定与发布
+## 历史（旧定位，已封存）
 
-**目标**：从"能跑"到"敢让人用"。
+> v0.1–v1.1 为「宿舍 / 合租共享屏」定位下的版本线，成果保留，不再延续编号。详见 `docs/CHANGELOG.md`。
 
-### 清单
-
-- [x] 性能优化：包体、首屏、渲染（应用壳 gzip 125.17 KB，预算 200 KB）
-- [x] 全局错误边界与日志（前端 + Worker）
-- [x] 隐私设置：一键清空空间数据、退出并清除状态
-- [x] 部署流水线：构建、部署（固定 `--branch main`）、`pnpm smoke` 冒烟
-- [x] Lighthouse 报告：生产移动端模拟 性能 99 / 无障碍 100 / 最佳实践 100 / SEO 100；实体旧机报告仍待补
-- [x] 无障碍基线：焦点可见、`prefers-reduced-motion`、label、`aria-modal`、对比度令牌
-
-### 验收
-
-- [x] 公网链接稳定可访问，无 P0 / P1 缺陷（`pnpm smoke` 四项通过）
-- [x] 性能预算达标（应用壳 gzip 125.17 KB ≤ 200 KB；同步延迟与帧率见 v0.6 记录）
-- [x] 清空数据后不可恢复，且其他成员同步生效（E2E `privacy.spec.ts`）
-- [x] 冒烟脚本一条命令跑完（`pnpm smoke`）
-
-### 本版本不做
-
-新功能。只修问题、补稳定性。
-
----
-
-## v0.8 · 多端适配
-
-**目标**：手机、平板、桌面与刘海屏都能舒服地用。
-
-### 清单
-
-- [x] PWA Manifest 与 iOS 全屏 meta，可安装到主屏
-- [x] 控制端平板 / 桌面双列布局，手机保持单列
-- [x] 屏端安全区内边距（`safe-area-inset-*`）
-- [x] 布局 E2E：360px 手机、1280px 桌面、1024×768 平板
-
-### 验收
-
-- [x] 360px 与 1280px 宽控制端均无横向溢出
-- [x] 1024×768 屏端四槽全部可见
-- [x] Manifest 可被浏览器解析且 `display=standalone`
-
-### 本版本不做
-
-原生 App、桌面快捷键。
-
----
-
-## v0.9 · 交付与运维
-
-**目标**：让空间数据可带走，版本与运行状态可见。
-
-### 清单
-
-- [x] 导出空间数据（JSON 下载，不含 private 留言）
-- [x] 控制端显示应用版本与当前传输方式
-- [x] 冒烟脚本与 E2E 覆盖导出
-
-### 验收
-
-- [x] 导出的 JSON 能被解析，且不含 private 内容（E2E `delivery.spec.ts`）
-- [x] 控制端可见版本号，与 `/health` 一致（构建注入 `__APP_VERSION__`）
-
-### 本版本不做
-
-导入 / 云端备份。
-
----
-
-## v1.0 · 封版交付
-
-**目标**：冻结版本，产出可交付的状态。
-
-### 清单
-
-- [x] 文档定稿（PRODUCT / ARCHITECTURE / DESIGN / TESTING / DECISIONS）
-- [x] `CHANGELOG.md` 补齐 v0.1–v1.0
-- [x] 打 tag：`v1.0.0`（封版基线）+ `v1.0.1`（无障碍与 SEO 补丁）
-- [x] 部署快照与回滚说明（`docs/RELEASE.md`）
-- [x] 交付清单核对（公网链接、单机演示、设备兼容说明）
-- [x] 已知问题清单（`docs/RELEASE.md` 第 5 节）
-
-### 验收
-
-- [x] 在干净 worktree 按 tag `v1.0.1` 完成 `pnpm install --frozen-lockfile` + lint / typecheck / test / build；生产部署仍需云端凭据
-- [x] 所有文档链接有效（README 导航逐项检查）
-- [x] 版本 tag 与部署版本一致（`pnpm smoke` 校验 `/health`）
-
-### 本版本不做
-
-任何功能变更。
-
----
-
-## v1.1 · 局域网 P2P
-
-**目标**：解除 D031，实现 WebRTC P2P 传输，让同空间多端低延迟直连，P2P 失败自动回退云端。
-
-### 清单
-
-- [x] 协议扩展：`signal` / `hello` / `peers` / `peer-join` / `peer-leave` 帧与解析（`src/core/protocol.ts`）
-- [x] Worker 信令透传：`Room` DO 按 `to` 定向转发 signal，不解析不持久化；连接建立下发 hello/peers，关闭广播 peer-leave
-- [x] `CloudTransport` 信令钩子（`onSignal` / `onPresence` / `onHello` / `sendSignal`）
-- [x] `P2PTransport`：WebRTC DataChannel mesh ≤4 端、glare 字典序 tie-break、private 过滤、5s 心跳、降级关闭
-- [x] `NegotiatedTransport` 协调器：协商 / 切换 / 8s 超时 / 全断回退
-- [x] `spaceStore` 接入协调器 + `transportKind` 状态
-- [x] 控制端页脚显示「局域网」
-- [x] 版本号 bump 1.0.1 → 1.1.0（四处同步）
-- [x] 文档同步（ARCHITECTURE / TODO / CHANGELOG / RELEASE / README / AGENTS）
-
-### 验收
-
-- [x] `pnpm lint` / `typecheck` / `test` / `test:e2e` 全绿（102 单测 + 21 E2E）
-- [x] P2P 单测覆盖状态机 / glare / private 过滤 / 心跳 / 上限 4
-- [x] E2E 覆盖双端建链（页脚「局域网」）与断网恢复无重复
-- [x] `private` 事件不出现在任何 P2P DataChannel（复用 `isShareableEvent`）
-
-### 本版本不做
-
-- TURN 中继服务器（仅 STUN，跨网回退 Cloud）
-- 离线二维码信令（新端配对需联网）
-- 实体双机 P2P 长稳测试（E2E 在 localhost loopback 验证；真机长稳待测，见 RELEASE 已知问题）
+| 版本 | 主题 | 状态 |
+|---|---|---|
+| v0.1 | 单机骨架 | 已完成 |
+| v0.2 | 云端空间 | 已完成 |
+| v0.3 | 多人共治 | 已完成 |
+| v0.4 | AI 造屏 | 已完成 |
+| v0.5 | 首次体验与模板 | 已完成 |
+| v0.6 | 旧设备与局域网 | 已完成（P2P 见 v1.1） |
+| v0.7 | 稳定与发布 | 已完成 |
+| v0.8 | 多端适配 | 已完成 |
+| v0.9 | 交付与运维 | 已完成 |
+| v1.0 | 封版交付 | 已完成 |
+| v1.1 | 局域网 P2P | 已完成 |

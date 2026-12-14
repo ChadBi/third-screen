@@ -13,7 +13,10 @@ import type {
   VoteEvent,
   Widget,
 } from '../core/model'
-import { MAX_EVENTS, createPresetMode, normalizeMode, reduceRoom } from '../core/room'
+import type { ScreenDoc } from '../core/spec/types'
+import { buildSceneDoc, sceneById } from '../core/dsl/scenes'
+import { formatIssues } from '../core/spec/validate'
+import { MAX_EVENTS, createPresetMode, mergeRoomSnapshot, normalizeMode, reduceRoom } from '../core/room'
 import type { RoomSnapshot } from '../core/room'
 import { safeValidateScreenSpec, safeValidateSpaceEvent } from '../core/schema'
 import { TEMPLATES, buildTemplateSpec, templateForSpaceType } from '../core/templates'
@@ -27,6 +30,7 @@ import {
   ME_ID,
 } from '../data/seed'
 import {
+  AiCompileError,
   clearCloudSession,
   compilePromptRequest,
   createSpaceRequest,
@@ -42,11 +46,19 @@ import { LocalTransport } from '../transport/local'
 import { NegotiatedTransport } from '../transport/negotiator'
 import type { Transport, TransportKind, TransportStatus } from '../transport/types'
 import { probeCapabilities } from '../platform/capabilities'
+import { isDisplayRoute } from '../platform/route'
+import { useDocStore } from './docStore'
+import {
+  flushPendingOps,
+  initSync,
+  receiveOps,
+  receiveSnapshot,
+  setSyncBridge,
+} from '../data/client/sync'
 
 const SNAPSHOT_VERSION = 1
-const IS_DISPLAY =
-  typeof window !== 'undefined' &&
-  window.location.pathname.replace(/\/+$/, '').endsWith('/display')
+// Android App 内 URL 不一定是 /display，统一由路由判定，保证 private 内容不进屏端。
+const IS_DISPLAY = isDisplayRoute()
 
 export interface NoteOptions {
   priority: EventPriority
@@ -55,7 +67,7 @@ export interface NoteOptions {
 }
 
 export interface AiCandidate {
-  spec: ScreenSpec
+  doc: ScreenDoc
   title: string
   prompt: string
   intent: Intent
@@ -77,6 +89,7 @@ interface SpaceStore {
   cloudError: string | null
   aiBusy: boolean
   aiError: string | null
+  aiIssues: string[]
   aiNotice: string | null
   aiCandidate: AiCandidate | null
   todayNotice: string | null
@@ -87,6 +100,7 @@ interface SpaceStore {
   updateRules: (rules: RuleSet) => void
   compilePrompt: (prompt: string) => Promise<void>
   applyAiCandidate: () => void
+  applySceneTemplate: (id: string) => void
   undoMode: () => void
   applyTemplate: (id: TemplateId) => void
   cycleTheme: () => void
@@ -281,6 +295,7 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
   cloudError: null,
   aiBusy: false,
   aiError: null,
+  aiIssues: [],
   aiNotice: null,
   aiCandidate: null,
   todayNotice: null,
@@ -315,6 +330,9 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
     })
     persist({ space, spec, mode, events })
 
+    // todo / calendar 的字段级同步状态独立持久化，与本机数据层共用同一空间 id（D046）。
+    void initSync(space.id)
+
     if (transport) return
 
     // 测试隔离：URL 带 noP2P 时强制走纯 Cloud，便于验证断线补发等纯云端行为。
@@ -332,6 +350,19 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
 
     transport.subscribeStatus((status) => {
       set({ status, online: status === 'online' })
+      if (status === 'online') flushPendingOps()
+    })
+
+    transport.subscribeOps((ops) => {
+      void receiveOps(ops)
+    })
+
+    setSyncBridge({
+      sendOps: (ops) => {
+        if (!transport || transport.status() === 'offline') return false
+        transport.sendOps(ops)
+        return true
+      },
     })
 
     transport.subscribeSnapshot((incoming) => {
@@ -340,12 +371,21 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
       const validation = safeValidateScreenSpec(incoming.spec)
       if (!validation.ok) return
 
-      const next: RoomSnapshot = {
+      const snapshot: RoomSnapshot = {
         space: incoming.space,
         spec: validation.spec,
         mode: normalizeMode(incoming.mode, validation.spec),
         events: incoming.events.filter((event) => safeValidateSpaceEvent(event)).slice(0, MAX_EVENTS),
       }
+
+      // 快照可能早于 P2P 直达事件落库，合并而不是整表替换，避免消息短暂消失（FLAKE-01）。
+      const local: RoomSnapshot = {
+        space: get().space ?? snapshot.space,
+        spec: get().spec ?? snapshot.spec,
+        mode: get().mode,
+        events: get().events,
+      }
+      const next = mergeRoomSnapshot(local, snapshot)
 
       set({
         space: next.space,
@@ -355,6 +395,9 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
         aiCandidate: null,
       })
       persist(next)
+
+      // 新端入房或断线重连：合并快照里的 todo / calendar 全量状态。
+      void receiveSnapshot(incoming.sync)
     })
 
     transport.subscribe((event) => {
@@ -496,84 +539,107 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
 
   compilePrompt: async (prompt) => {
     const trimmed = prompt.trim()
-    const { cloud, spec, aiBusy } = get()
+    const { cloud, aiBusy } = get()
 
     if (!trimmed) {
-      set({ aiError: '先写一句你想让屏显示什么', aiNotice: null })
+      set({ aiError: '先写一句你想让屏显示什么', aiIssues: [], aiNotice: null })
       return
     }
     if (!cloud) {
-      set({ aiError: 'AI 造屏需要先创建云端空间', aiNotice: null })
+      set({ aiError: 'AI 造屏需要先创建云端空间', aiIssues: [], aiNotice: null })
       return
     }
     if (aiBusy) return
 
-    set({ aiBusy: true, aiError: null, aiNotice: null })
+    set({ aiBusy: true, aiError: null, aiIssues: [], aiNotice: null, aiCandidate: null })
     try {
-      const result = await compilePromptRequest(cloud, trimmed, spec ?? undefined)
+      const docStore = useDocStore.getState()
+      if (!docStore.doc) docStore.ensureDoc()
+      const currentDoc = useDocStore.getState().doc ?? undefined
+      const result = await compilePromptRequest(cloud, trimmed, currentDoc)
 
       if (result.intent === 'action') {
         set({
           aiCandidate: null,
+          aiIssues: [],
           aiNotice: result.message ?? '这是一条状态或动作，不生成新屏',
         })
         return
       }
 
-      if (!result.spec) {
-        set({ aiError: '模型没有返回可用的屏' })
+      if (!result.doc) {
+        set({ aiError: '模型没有返回可用的屏', aiIssues: [] })
         return
       }
 
       set({
         aiCandidate: {
-          spec: result.spec,
-          title: result.title ?? result.spec.meta.title,
+          doc: result.doc,
+          title: result.title ?? result.doc.title,
           prompt: trimmed,
           intent: result.intent,
         },
+        aiIssues: [],
         aiNotice: result.cached ? '命中 10 分钟内缓存' : null,
       })
     } catch (error) {
-      set({ aiError: errorMessage(error) })
+      const issues =
+        error instanceof AiCompileError
+          ? error.issues.map((item) => `${item.layer} · ${item.path.join('.') || '(root)'}: ${item.message}`)
+          : []
+      set({ aiError: errorMessage(error), aiIssues: issues, aiCandidate: null })
     } finally {
       set({ aiBusy: false })
     }
   },
 
   applyAiCandidate: () => {
-    const { aiCandidate, space, spec, mode, events } = get()
-    if (!aiCandidate || !space) return
+    const { aiCandidate } = get()
+    if (!aiCandidate) return
 
-    const currentSpec = spec ?? aiCandidate.spec
-    const currentMode = mode ?? createPresetMode(currentSpec)
-    const event: ModeEvent = {
-      id: createId(),
-      type: 'mode',
-      authorId: ME_ID,
-      createdAt: Date.now(),
-      priority: 'normal',
-      visibility: 'space',
-      payload: {
-        spec: aiCandidate.spec,
-        title: aiCandidate.title,
-        prompt: aiCandidate.prompt,
-        source: 'ai',
-      },
+    const docStore = useDocStore.getState()
+    if (!docStore.applyDoc(aiCandidate.doc)) {
+      set({ aiError: docStore.error ?? '应用失败，请检查屏幕文档', aiIssues: [] })
+      return
     }
 
-    transport?.send(event)
-
-    const next = reduceRoom({ space, spec: currentSpec, mode: currentMode, events }, event)
     set({
-      space: next.space,
-      spec: next.spec,
-      mode: next.mode,
-      events: next.events,
       aiCandidate: null,
+      aiIssues: [],
       aiNotice: '已应用到屏端',
     })
-    persist(next)
+  },
+
+  applySceneTemplate: (id) => {
+    const template = sceneById(id)
+    if (!template) {
+      set({ aiError: `未知模板 ${id}`, aiIssues: [] })
+      return
+    }
+
+    const result = buildSceneDoc(id)
+    if (!result.ok) {
+      set({
+        aiError: `模板「${template.name}」未通过校验：${formatIssues(result.issues)}`,
+        aiIssues: result.issues.map(
+          (item) => `${item.layer} · ${item.path.join('.') || '(root)'}: ${item.message}`,
+        ),
+      })
+      return
+    }
+
+    const docStore = useDocStore.getState()
+    if (!docStore.applyDoc(result.doc)) {
+      set({ aiError: docStore.error ?? '模板应用失败', aiIssues: [] })
+      return
+    }
+
+    set({
+      aiCandidate: null,
+      aiError: null,
+      aiIssues: [],
+      aiNotice: `已套用「${template.name}」，可继续在编辑器里修改`,
+    })
   },
 
   undoMode: () => {

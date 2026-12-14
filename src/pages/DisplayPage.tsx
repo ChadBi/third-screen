@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { CSSProperties } from 'react'
-import { SlotLayout } from '../renderer/SlotLayout'
-import { deriveTickerSpec, getQuietState } from '../core/scheduler'
+import { DisplayShell } from '../renderer/DisplayShell'
+import { DisplayOnboarding, onboardingDone } from '../renderer/DisplayOnboarding'
+import { deriveTickerSpec, getQuietState, tickerIntervalFor } from '../core/scheduler'
+import { boardFeedItems } from '../core/board'
+import { migrateScreenSpec } from '../core/spec/migrate'
+import { useClockNow } from '../renderer/clock-source'
+import type { WidgetRuntime } from '../renderer/runtime'
 import { useWakeLock } from '../platform/wake-lock'
 import { useDeviceStore } from '../stores/deviceStore'
+import { useDocStore } from '../stores/docStore'
+import { useShellStore } from '../stores/shellStore'
 import { useSpaceStore } from '../stores/spaceStore'
 import { DisplaySettings } from './DisplaySettings'
-
-type ThemeVars = CSSProperties & {
-  '--font-scale'?: string
-  '--accent'?: string
-}
-
-const QUIET_REFRESH_MS = 15_000
 
 export function DisplayPage() {
   const space = useSpaceStore((state) => state.space)
@@ -22,14 +21,36 @@ export function DisplayPage() {
   const status = useSpaceStore((state) => state.status)
   const init = useSpaceStore((state) => state.init)
 
-  const lowPower = useDeviceStore((state) => state.lowPower)
+  const tier = useDeviceStore((state) => state.tier)
   const initDevice = useDeviceStore((state) => state.init)
 
-  const [now, setNow] = useState(() => Date.now())
+  const editableDoc = useDocStore((state) => state.doc)
+  const initDoc = useDocStore((state) => state.init)
+
+  const now = useClockNow()
   const [tickerIndex, setTickerIndex] = useState(0)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [wakeHintDismissed, setWakeHintDismissed] = useState(false)
+  const [onboardingOpen, setOnboardingOpen] = useState(false)
   const wakeState = useWakeLock(true)
+
+  // App 内常亮由原生壳负责，Web Wake Lock 只作二次兜底
+  const native = useShellStore((state) => state.native)
+  const initShell = useShellStore((state) => state.init)
+  const nativeKeepAwake = useShellStore((state) => state.state?.keepAwake ?? false)
+
+  useEffect(() => {
+    void initShell()
+  }, [initShell])
+
+  // 首帧稳定后再弹引导：不把引导的渲染算进首屏长任务。
+  useEffect(() => {
+    if (onboardingDone()) return
+    // 测试隔离开关：自动化用例不弹引导，避免遮挡屏端设置等真实交互。
+    if (new URLSearchParams(window.location.search).has('noOnboarding')) return
+    const timer = window.setTimeout(() => setOnboardingOpen(true), 900)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     init()
@@ -37,56 +58,80 @@ export function DisplayPage() {
   }, [init, initDevice])
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), QUIET_REFRESH_MS)
-    return () => clearInterval(timer)
-  }, [])
+    if (space) initDoc(space.id, spec)
+  }, [space, spec, initDoc])
 
-  const tickerInterval = space?.rules.tickerIntervalMs ?? 20_000
+  const tickerInterval = tickerIntervalFor(space?.rules.tickerIntervalMs ?? 20_000, tier)
 
-  // 低配模式停掉 ticker 轮播：保留当前一条，减少渲染与唤醒。
+  // 低端停掉 ticker 轮播、中端降频；使用可编辑 v2 文档时不需要 v1 ticker。
   useEffect(() => {
-    if (lowPower) return
+    if (tickerInterval <= 0 || editableDoc) return
     const timer = setInterval(() => setTickerIndex((index) => index + 1), tickerInterval)
     return () => clearInterval(timer)
-  }, [tickerInterval, lowPower])
+  }, [tickerInterval, editableDoc])
 
+  // 有可编辑 v2 文档时不再推导 v1 快层与迁移，避免每次分钟 tick 都白算一遍。
   const liveSpec = useMemo(
-    () => (space && spec ? deriveTickerSpec(spec, space, events, now, tickerIndex) : null),
-    [space, spec, events, now, tickerIndex],
+    () =>
+      !editableDoc && space && spec
+        ? deriveTickerSpec(spec, space, events, now, tickerIndex)
+        : null,
+    [editableDoc, space, spec, events, now, tickerIndex],
   )
+
+  const liveDoc = useMemo(
+    () =>
+      !editableDoc && liveSpec
+        ? migrateScreenSpec(liveSpec, { id: 'scr_display', now: 0 })
+        : null,
+    [editableDoc, liveSpec],
+  )
+  const doc = editableDoc ?? liveDoc
 
   const quiet = useMemo(
     () => (space ? getQuietState(space, events, now) : null),
     [space, events, now],
   )
 
-  if (!space || !liveSpec) {
+  const runtime = useMemo<WidgetRuntime>(() => {
+    const members = space?.members ?? []
+    return {
+      now,
+      perfTier: tier,
+      mode: 'display',
+      canWrite: true,
+      feed: boardFeedItems(events, members, { order: 'score', now, limit: 200 }),
+      silent: quiet?.active ?? false,
+      urgentCount: quiet?.queuedUrgent ?? 0,
+      screenId: doc?.id,
+    }
+  }, [doc, events, tier, now, quiet, space])
+
+  if (!space || !doc) {
     return <div className="h-[100dvh] w-full bg-[var(--bg)]" />
   }
 
-  const style: ThemeVars = {
-    '--font-scale': String(liveSpec.theme.fontScale),
-    '--accent': liveSpec.theme.accent ?? 'var(--accent)',
-  }
+  const hasPresentMember = space.members.some((member) => member.presence === 'here')
 
   const showWakeHint =
+    !nativeKeepAwake &&
     !wakeHintDismissed &&
     !settingsOpen &&
     (wakeState === 'unsupported' || wakeState === 'denied')
 
   return (
-    <main
-      data-theme={liveSpec.theme.mode}
-      data-low-power={lowPower ? 'true' : 'false'}
-      data-wake-lock={wakeState}
-      style={style}
-      className="display-root relative h-[100dvh] w-full select-none overflow-hidden bg-[var(--bg)] text-[var(--text)]"
+    <DisplayShell
+      doc={doc}
+      perfTier={tier}
+      showPresent={hasPresentMember}
+      runtime={runtime}
+      className="h-[100dvh]"
     >
       {quiet?.active ? (
-        <QuietView quiet={quiet} />
-      ) : (
-        <SlotLayout spec={liveSpec} space={space} />
-      )}
+        <div className="absolute inset-0 z-[5] bg-[var(--bg)]">
+          <QuietView quiet={quiet} />
+        </div>
+      ) : null}
 
       {cloud && status !== 'online' ? (
         <div className="pointer-events-none absolute right-4 top-4 z-10 rounded-full bg-[var(--surface)] px-3 py-1 text-[11px] text-[var(--muted)]">
@@ -121,10 +166,14 @@ export function DisplayPage() {
         <span aria-hidden="true">···</span>
       </button>
 
+      {onboardingOpen ? (
+        <DisplayOnboarding native={native} onClose={() => setOnboardingOpen(false)} />
+      ) : null}
+
       {settingsOpen ? (
         <DisplaySettings wakeState={wakeState} onClose={() => setSettingsOpen(false)} />
       ) : null}
-    </main>
+    </DisplayShell>
   )
 }
 

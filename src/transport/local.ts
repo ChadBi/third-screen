@@ -1,13 +1,42 @@
 import type { SpaceEvent } from '../core/model'
 import type { RoomSnapshot } from '../core/room'
+import type { SyncOp } from '../core/sync'
 import type { Transport, TransportStatus, Unsubscribe } from './types'
 
 type Handler = (event: SpaceEvent) => void
+type OpsHandler = (ops: SyncOp[]) => void
 type SnapshotHandler = (snapshot: RoomSnapshot) => void
 type StatusHandler = (status: TransportStatus) => void
 
+type LocalMessage =
+  | { kind: 'event'; event: SpaceEvent }
+  | { kind: 'ops'; ops: SyncOp[] }
+
 function busKey(spaceId: string): string {
   return `third-screen:bus:${spaceId}`
+}
+
+/** 带 kind 的信封；仍兼容 v1 直接发送裸 SpaceEvent 的旧标签页。 */
+function parseMessage(raw: string): LocalMessage | null {
+  try {
+    const value: unknown = JSON.parse(raw)
+    if (!value || typeof value !== 'object') return null
+
+    const frame = value as { kind?: unknown; event?: unknown; ops?: unknown; type?: unknown }
+    if (frame.kind === 'ops' && Array.isArray(frame.ops)) {
+      return { kind: 'ops', ops: frame.ops as SyncOp[] }
+    }
+    if (frame.kind === 'event' && frame.event && typeof frame.event === 'object') {
+      return { kind: 'event', event: frame.event as SpaceEvent }
+    }
+    if (typeof frame.type === 'string') {
+      return { kind: 'event', event: value as SpaceEvent }
+    }
+
+    return null
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -17,6 +46,7 @@ function busKey(spaceId: string): string {
 export class LocalTransport implements Transport {
   private channel: BroadcastChannel | null = null
   private handlers = new Set<Handler>()
+  private opsHandlers = new Set<OpsHandler>()
   private snapshotHandlers = new Set<SnapshotHandler>()
   private statusHandlers = new Set<StatusHandler>()
   private spaceId = ''
@@ -29,17 +59,13 @@ export class LocalTransport implements Transport {
 
     if (typeof BroadcastChannel !== 'undefined') {
       this.channel = new BroadcastChannel(`third-screen:${spaceId}`)
-      this.channel.onmessage = (message: MessageEvent<SpaceEvent>) => {
-        this.emit(message.data)
+      this.channel.onmessage = (message: MessageEvent<unknown>) => {
+        if (typeof message.data === 'string') this.dispatch(message.data)
       }
     } else {
       this.storageHandler = (event) => {
         if (event.key !== busKey(this.spaceId) || !event.newValue) return
-        try {
-          this.emit(JSON.parse(event.newValue) as SpaceEvent)
-        } catch {
-          // 忽略非法消息，不能让一条坏数据打断屏幕
-        }
+        this.dispatch(event.newValue)
       }
       window.addEventListener('storage', this.storageHandler)
     }
@@ -51,6 +77,13 @@ export class LocalTransport implements Transport {
     this.handlers.add(handler)
     return () => {
       this.handlers.delete(handler)
+    }
+  }
+
+  subscribeOps(handler: OpsHandler): Unsubscribe {
+    this.opsHandlers.add(handler)
+    return () => {
+      this.opsHandlers.delete(handler)
     }
   }
 
@@ -71,12 +104,12 @@ export class LocalTransport implements Transport {
   }
 
   send(event: SpaceEvent): void {
-    if (this.channel) {
-      this.channel.postMessage(event)
-      return
-    }
+    this.post(JSON.stringify({ kind: 'event', event }))
+  }
 
-    localStorage.setItem(busKey(this.spaceId), JSON.stringify(event))
+  sendOps(ops: SyncOp[]): void {
+    if (ops.length === 0) return
+    this.post(JSON.stringify({ kind: 'ops', ops }))
   }
 
   status(): TransportStatus {
@@ -93,18 +126,36 @@ export class LocalTransport implements Transport {
     }
 
     this.handlers.clear()
+    this.opsHandlers.clear()
     this.snapshotHandlers.clear()
     this.statusHandlers.clear()
     this.setStatus('offline')
+  }
+
+  private post(payload: string): void {
+    if (this.channel) {
+      this.channel.postMessage(payload)
+      return
+    }
+
+    localStorage.setItem(busKey(this.spaceId), payload)
+  }
+
+  private dispatch(raw: string): void {
+    const message = parseMessage(raw)
+    if (!message) return
+
+    if (message.kind === 'ops') {
+      for (const handler of this.opsHandlers) handler(message.ops)
+      return
+    }
+
+    for (const handler of this.handlers) handler(message.event)
   }
 
   private setStatus(next: TransportStatus): void {
     if (this.currentStatus === next) return
     this.currentStatus = next
     for (const handler of this.statusHandlers) handler(next)
-  }
-
-  private emit(event: SpaceEvent): void {
-    for (const handler of this.handlers) handler(event)
   }
 }

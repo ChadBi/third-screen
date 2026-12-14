@@ -1,0 +1,122 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
+// 版本号唯一真源是 package.json；这里只做换算，禁止手改 build.gradle 的版本字段。
+// versionCode = major * 10000 + minor * 100 + patch（例：1.2.0 -> 10200）
+def packageJson = new groovy.json.JsonSlurper().parseText(rootProject.file('../package.json').text)
+def semver = (project.findProperty('versionName') ?: packageJson.version).toString()
+def semverParts = semver.tokenize('.')
+def computedVersionCode = semverParts.size() >= 3
+        ? semverParts[0].toInteger() * 10000 + semverParts[1].toInteger() * 100 + semverParts[2].toInteger()
+        : 1
+def appVersionCode = (project.findProperty('versionCode') ?: computedVersionCode) as Integer
+
+// 签名只从环境变量或未入库的 keystore.properties 读取，密钥绝不进仓库、不进日志。
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('keystore.properties')
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+def signingValue = { String envKey, String propKey ->
+    def value = System.getenv(envKey)
+    return value != null && !value.isEmpty() ? value : keystoreProps.getProperty(propKey)
+}
+
+def keyStorePath = signingValue('ANDROID_KEYSTORE_PATH', 'storeFile')
+def keyStorePassword = signingValue('ANDROID_KEYSTORE_PASSWORD', 'storePassword')
+def keyAliasName = signingValue('ANDROID_KEY_ALIAS', 'keyAlias')
+def keyAliasPassword = signingValue('ANDROID_KEY_PASSWORD', 'keyPassword')
+def hasReleaseSigning = keyStorePath && keyStorePassword && keyAliasName && keyAliasPassword
+def keyStoreFile = hasReleaseSigning
+        ? (new File(keyStorePath).isAbsolute() ? new File(keyStorePath) : rootProject.file(keyStorePath))
+        : null
+
+if (hasReleaseSigning && !keyStoreFile.exists()) {
+    throw new GradleException('ANDROID_KEYSTORE_PATH 指向的签名文件不存在，请检查本机路径（不要提交到仓库）')
+}
+
+android {
+    namespace = "com.chadbi.thirdscreen"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.chadbi.thirdscreen"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode appVersionCode
+        versionName semver
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+
+    // 只做显示端一个包；按 ABI 拆成 arm64-v8a 主包 + armeabi-v7a 旧机兜底（D060）
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'arm64-v8a', 'armeabi-v7a'
+            universalApk false
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile keyStoreFile
+                storePassword keyStorePassword
+                keyAlias keyAliasName
+                keyPassword keyAliasPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // 没有签名材料时仍允许 assembleRelease 产出未签名包，CI 只跑 debug 不受影响
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+
+repositories {
+    flatDir {
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info('google-services.json not found, google-services plugin not applied. Push Notifications won\'t work')
+}

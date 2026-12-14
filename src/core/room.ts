@@ -1,5 +1,6 @@
 import type { Mode, ModeEvent, ResetEvent, ScreenSpec, Space, SpaceEvent } from './model'
 import { safeValidateScreenSpec } from './schema'
+import type { SyncState } from './sync'
 
 export const MAX_EVENTS = 50
 export const MAX_MODE_HISTORY = 10
@@ -10,6 +11,8 @@ export interface RoomSnapshot {
   spec: ScreenSpec
   mode: Mode | null
   events: SpaceEvent[]
+  /** todo / calendar 的字段级 LWW 状态；旧快照缺省时按空状态处理（D046）。 */
+  sync?: SyncState
 }
 
 /** 旧快照没有 mode 时，用当前 spec 构造一个 preset 版本，避免破坏性迁移。 */
@@ -86,6 +89,53 @@ export function applyEventToSpace(space: Space, event: SpaceEvent): Space {
 /** `private` 内容永不下发到显示端，v0.2 直接在服务端拒绝。 */
 export function isShareableEvent(event: SpaceEvent): boolean {
   return event.visibility !== 'private'
+}
+
+/**
+ * 快照事件与本地增量按 id 幂等合并（FLAKE-01）。
+ * 重连快照可能早于 P2P 直达的消息落库，直接整表替换会让已上屏的消息短暂消失；
+ * 这里取并集并按时间倒序截断，重复 id 只保留一条。
+ */
+export function mergeEvents(local: SpaceEvent[], incoming: SpaceEvent[]): SpaceEvent[] {
+  const seen = new Set<string>()
+  const merged: SpaceEvent[] = []
+
+  for (const event of [...incoming, ...local]) {
+    if (seen.has(event.id)) continue
+    seen.add(event.id)
+    merged.push(event)
+  }
+
+  merged.sort((left, right) => {
+    if (right.createdAt !== left.createdAt) return right.createdAt - left.createdAt
+    if (left.id === right.id) return 0
+    return left.id < right.id ? 1 : -1
+  })
+
+  return merged.slice(0, MAX_EVENTS)
+}
+
+/** 慢层比较：版本更高者胜；同版本以服务端快照为准。 */
+function pickMode(local: Mode | null, incoming: Mode | null): Mode | null {
+  if (!local) return incoming
+  if (!incoming) return local
+  return local.version > incoming.version ? local : incoming
+}
+
+/**
+ * 房间快照合并：事件取并集、慢层取较新版本。
+ * 保证「先收到增量、后收到快照」与「先快照、后增量」两种到达顺序得到同一状态。
+ */
+export function mergeRoomSnapshot(local: RoomSnapshot, incoming: RoomSnapshot): RoomSnapshot {
+  const mode = pickMode(local.mode, incoming.mode)
+
+  return {
+    space: incoming.space,
+    spec: mode ? mode.spec : incoming.spec,
+    mode,
+    events: mergeEvents(local.events, incoming.events),
+    ...(incoming.sync ? { sync: incoming.sync } : {}),
+  }
 }
 
 /** 应用新屏：慢层 spec 与 mode 一起更新，保留最近 10 版历史。 */

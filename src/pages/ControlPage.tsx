@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { EventPriority, MessageEvent, Presence, RuleSet, Visibility } from '../core/model'
 import { ME_ID } from '../data/seed'
 import { useSpaceStore } from '../stores/spaceStore'
+import { useDocStore } from '../stores/docStore'
 import { AiPanel } from './AiPanel'
 import { CloudPanel } from './CloudPanel'
 import { TodayPanel } from './TodayPanel'
 import { VotePanel } from './VotePanel'
+
+const EditorPanel = lazy(() =>
+  import('./EditorPanel').then((module) => ({ default: module.EditorPanel })),
+)
 
 const presenceOptions: Array<{ value: Presence; label: string; hint: string }> = [
   { value: 'here', label: '在', hint: '我回来了' },
@@ -46,6 +51,7 @@ function isMessage(event: { type: string }): event is MessageEvent {
 
 export function ControlPage() {
   const space = useSpaceStore((state) => state.space)
+  const spec = useSpaceStore((state) => state.spec)
   const events = useSpaceStore((state) => state.events)
   const privateEvents = useSpaceStore((state) => state.privateEvents)
   const online = useSpaceStore((state) => state.online)
@@ -59,6 +65,7 @@ export function ControlPage() {
   const clearSpaceData = useSpaceStore((state) => state.clearSpaceData)
   const exportSpaceData = useSpaceStore((state) => state.exportSpaceData)
   const leaveCloud = useSpaceStore((state) => state.leaveCloud)
+  const initDoc = useDocStore((state) => state.init)
 
   const [draft, setDraft] = useState('')
   const [priority, setPriority] = useState<EventPriority>('normal')
@@ -72,6 +79,10 @@ export function ControlPage() {
   useEffect(() => {
     init()
   }, [init])
+
+  useEffect(() => {
+    if (space) initDoc(space.id, spec)
+  }, [space, spec, initDoc])
 
   if (!space) {
     return <div className="h-[100dvh] w-full bg-[var(--bg)]" />
@@ -139,6 +150,17 @@ export function ControlPage() {
         <TodayPanel />
 
         <AiPanel />
+
+        <Suspense
+          fallback={
+            <section className="rounded-3xl bg-[var(--surface)] p-5 md:col-span-2">
+              <p className="text-xs tracking-[0.18em] text-[var(--muted)]">屏幕编辑器</p>
+              <p className="mt-2 text-[11px] text-[var(--muted)]">正在加载编辑器…</p>
+            </section>
+          }
+        >
+          <EditorPanel />
+        </Suspense>
 
         <VotePanel />
 

@@ -3,6 +3,13 @@ import { createPresetMode, isShareableEvent, normalizeMode, reduceRoom } from '.
 import type { SpaceEvent } from '../src/core/model'
 import { parseClientFrame } from '../src/core/protocol'
 import { safeValidateScreenSpec, spaceEventSchema } from '../src/core/schema'
+import { formatIssues, validateDoc } from '../src/core/spec/validate'
+import {
+  applySyncOps,
+  emptySyncState,
+  normalizeSyncState,
+  parseSyncOps,
+} from '../src/core/sync'
 import { safeParseAiSpec } from '../src/ai/validate'
 import { checkQuota, parseAiLimits } from '../src/ai/limits'
 import { createSeedEvents, createSeedSpace, createSeedSpec } from '../src/data/seed'
@@ -130,6 +137,12 @@ export class Room {
       return
     }
 
+    // todo / calendar 同步 op：逐字段校验后合并进快照，再广播给所有端（含发送端）。
+    if (frame.kind === 'ops') {
+      this.handleOps(socket, frame.ops)
+      return
+    }
+
     const parsed = spaceEventSchema.safeParse(frame.event)
     if (!parsed.success) {
       this.sendError(socket, '事件内容不合法')
@@ -201,6 +214,60 @@ export class Room {
     }
   }
 
+  private handleOps(socket: WebSocket, raw: unknown): void {
+    const ops = parseSyncOps(raw)
+    if (!ops) {
+      this.sendError(socket, '同步数据不合法')
+      return
+    }
+
+    // 文档域只收合法 ScreenDoc：非法文档不得进入空间快照（红线 1）。
+    for (const op of ops) {
+      if (op.domain !== 'doc') continue
+      const json = op.fields.json?.v
+      if (typeof json !== 'string') {
+        this.sendError(socket, '屏幕文档不合法：缺少 JSON')
+        return
+      }
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(json)
+      } catch {
+        this.sendError(socket, '屏幕文档不合法：JSON 无法解析')
+        return
+      }
+      const checked = validateDoc(parsed, { origin: 'manual' })
+      if (!checked.ok) {
+        this.sendError(socket, `屏幕文档不合法：${formatIssues(checked.issues)}`)
+        return
+      }
+    }
+
+    const snapshot = this.loadSnapshot()
+    if (!snapshot) return
+
+    const base = snapshot.sync ?? emptySyncState()
+    const nextSync = applySyncOps(base, ops)
+    // 全部是重复 op（断线重放）时不落库也不广播，避免无意义流量。
+    if (nextSync === base) return
+
+    const next: RoomSnapshot = { ...snapshot, sync: nextSync }
+    this.ctx.storage.sql.exec(
+      'INSERT INTO state (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data',
+      JSON.stringify(next),
+    )
+
+    // 回广播给发送端，客户端据此清空本地待发队列。
+    const payload = JSON.stringify({ kind: 'ops', ops, from: this.socketPeerId(socket) })
+    for (const target of this.ctx.getWebSockets()) {
+      try {
+        target.send(payload)
+      } catch {
+        // 单个连接异常不影响其他端
+      }
+    }
+  }
+
   private handleInit = async (request: Request): Promise<Response> => {
     if (this.readToken()) return empty(204)
 
@@ -223,7 +290,7 @@ export class Room {
       return json({ error: 'seed_invalid' }, 500)
     }
 
-    const snapshot: RoomSnapshot = { space, spec, mode: createPresetMode(spec), events }
+    const snapshot: RoomSnapshot = { space, spec, mode: createPresetMode(spec), events, sync: emptySyncState() }
 
     this.ctx.storage.sql.exec('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', 'token', token)
     this.ctx.storage.sql.exec('INSERT OR REPLACE INTO state (id, data) VALUES (1, ?)', JSON.stringify(snapshot))
@@ -287,12 +354,14 @@ export class Room {
     try {
       const parsed = JSON.parse(rows[0].data) as Omit<RoomSnapshot, 'mode'> & {
         mode?: RoomSnapshot['mode']
+        sync?: unknown
       }
       return {
         space: parsed.space,
         spec: parsed.spec,
         mode: normalizeMode(parsed.mode, parsed.spec),
         events: parsed.events,
+        sync: normalizeSyncState(parsed.sync),
       }
     } catch {
       return null
@@ -344,20 +413,27 @@ export class Room {
   }
 
   private handleAiComplete = async (request: Request): Promise<Response> => {
-    const payload = await readJson<{ key?: string; spec?: unknown }>(request)
+    const payload = await readJson<{ key?: string; doc?: unknown }>(request)
     const key = payload?.key?.trim() ?? ''
-    if (!key || key.length > 200) return json({ error: 'invalid_key' }, 400)
+    if (!key || key.length > 300) return json({ error: 'invalid_key' }, 400)
 
-    const validated = safeParseAiSpec(payload?.spec)
+    const validated = validateDoc(payload?.doc, { origin: 'ai' })
     if (!validated.ok) {
-      return json({ error: 'invalid_spec', message: validated.error }, 422)
+      return json(
+        {
+          error: 'invalid_doc',
+          message: `模型返回的屏不合法：${formatIssues(validated.issues)}`,
+          issues: validated.issues,
+        },
+        422,
+      )
     }
 
     const expiresAt = Date.now() + CACHE_TTL_MS
     this.ctx.storage.sql.exec(
       'INSERT INTO ai_cache (key, payload, expires_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET payload = excluded.payload, expires_at = excluded.expires_at',
       key,
-      JSON.stringify(validated.spec),
+      JSON.stringify(validated.doc),
       expiresAt,
     )
 

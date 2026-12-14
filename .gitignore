@@ -36,9 +36,19 @@ Thumbs.db
 coverage/
 playwright-report/
 test-results/
+# 性能实测数据由 pnpm test:perf 生成，只入库脚本与门槛
+tests/perf/results/
 
 # Cloudflare
 .wrangler/
 
 # 工具产物
 .screenshots/
+
+# Android 签名材料（绝不入库）
+*.jks
+*.keystore
+android/keystore.properties
+
+# Gradle wrapper 的 jar 必须入库：部分机器的全局 gitignore 会忽略 *.jar
+!android/gradle/wrapper/gradle-wrapper.jar

@@ -2,9 +2,9 @@
 
 > 把一句话，编译成一块属于这个空间的屏。
 
-用闲置的旧手机/旧平板，做成一块多人共用的空间屏：今天当门牌，明天当倒计时，后天当照片墙。核心不是"看板"，而是 **一句话造屏** 与 **多成员共治**。
+闲置的旧手机 / 旧平板，说一句话就能变成此刻需要的屏：相册、时钟、信息板、待办、日历、记事本、聊天墙、语音便签、画板……用途不预设，场景不限定。核心是 **一句话造屏** 与 **可组合的组件平台**，而不是某一类固定看板。
 
-**当前状态**：v1.1.0（局域网 P2P 已上线，D031 解除）。v0.1–v0.9：骨架、云端、共治、AI、模板、旧设备、稳定发布、多端适配、交付运维；v1.0 封版交付。
+**当前状态**：v2.0.0 已发布（2026-12-15），平台化重构交付 M1 平台底座与六组件、M2 八组件与编辑器、M3 Android 显示端壳、M4 性能与稳定性收尾。平台化技术方案见 [docs/ARCHITECTURE-V2.md](docs/ARCHITECTURE-V2.md)，里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)，发布说明见 [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md)。
 
 ---
 
@@ -12,14 +12,16 @@
 
 | 文档 | 内容 |
 |---|---|
-| [docs/PRODUCT.md](docs/PRODUCT.md) | 产品形态、范围、核心流程与评分规则 |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 技术选型、目录结构、传输抽象、部署 |
+| [docs/PRODUCT.md](docs/PRODUCT.md) | 产品定位、场景、能力目录与体验原则 |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | 里程碑 M1–M4、验收标准与性能预算 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | v1.1 技术选型、目录结构、传输抽象、部署 |
+| [docs/ARCHITECTURE-V2.md](docs/ARCHITECTURE-V2.md) | 平台化 V2 技术审计、组件注册表、布局引擎、DSL、打包与性能方案（Proposed） |
 | [docs/DESIGN.md](docs/DESIGN.md) | 视觉系统、四槽布局、组件与无障碍规范 |
-| [docs/TESTING.md](docs/TESTING.md) | 测试分层、设备矩阵、20 条 prompt 回归集 |
+| [docs/TESTING.md](docs/TESTING.md) | 测试分层、设备矩阵、26 条 AI mock DSL v2 prompt 回归集 |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | 关键决策与理由 |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | 版本变更记录 |
-| [docs/RELEASE.md](docs/RELEASE.md) | v1.0 交付快照、部署、回滚与已知问题 |
-| [TODO.md](TODO.md) | 按版本拆分的执行清单与验收标准 |
+| [docs/RELEASE.md](docs/RELEASE.md) | v1.1 交付快照、部署、回滚与已知问题（v2.0.0 见 docs/releases） |
+| [TODO.md](TODO.md) | 里程碑执行清单与验收标准 |
 | [AGENTS.md](AGENTS.md) | Git 工作流、代码红线、协作约束 |
 | [第三块屏-项目简报.md](第三块屏-项目简报.md) | 调研过程与背景资料（历史文档） |
 
@@ -36,14 +38,14 @@ pnpm dev          # 终端 2：控制端 http://localhost:5173/
 
 pnpm test         # 单元测试
 pnpm test:e2e     # Playwright；会自动启动 Vite 与 wrangler dev
-pnpm test:prompts # 20 条 prompt 回归；需先启动 pnpm dev:api
+pnpm test:prompts # AI mock DSL v2 prompt 回归；需先启动 pnpm dev:api
 pnpm smoke        # 部署后冒烟：/health 版本、控制端、屏端、Service Worker
 pnpm lint
 pnpm typecheck
 pnpm build
 ```
 
-当前版本 v1.1.0：在 v1.0 封版基础上新增局域网 P2P——同空间多端经 WebRTC 直连同步，数据不上云，P2P 不可用时自动回退云端。控制端可导出空间数据、查看版本与传输方式（单机 / 云端 / 局域网）；屏端可安装为 PWA、低配运行、断网保留最后一帧。生产 Lighthouse 移动端：性能 99 / 无障碍 100 / 最佳实践 100 / SEO 100。AI 需要 Worker 与云端空间，不启动 Worker 时仍可完整体验单机双标签页模式。交付与回滚见 [docs/RELEASE.md](docs/RELEASE.md)。
+当前可运行版本为 v2.0.0：14 个组件（时钟、相册、信息板、待办、日历、记事本、日程、天气、计时、聊天墙、画板、语音便签、照片墙、每日一句）、受约束布局引擎、一句话造屏 DSL v2、可视化编辑器、跨端同步（单机 / 局域网 / 云端）、PWA 与 Android 显示端壳。AI 需要 Worker 与云端空间，不启动 Worker 时仍可完整体验单机双标签页模式。发布说明与安装步骤见 [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md)，交付与回滚见 [docs/RELEASE.md](docs/RELEASE.md)。
 
 ### AI 配置
 
@@ -84,6 +86,26 @@ pnpm deploy:web
 
 部署后检查 `https://third-screen.<subdomain>.workers.dev/health` 返回版本与时间。
 
+### Android 显示端（可选）
+
+显示端可以打包成 APK 装到旧手机/旧平板上长期挂墙；控制端仍走浏览器 PWA，不打包。
+
+```bash
+# 前置：Node 22（Capacitor CLI）、JDK 21、Android SDK（compileSdk 36）
+pnpm install
+pnpm check:android          # appId / 版本换算 / ABI / 权限 / 备份校验
+pnpm build:android:debug    # debug APK → android/app/build/outputs/apk/debug/
+pnpm build:android          # release APK → arm64-v8a 主包 + armeabi-v7a 兜底包
+```
+
+- 启动直接进显示端，没有地址栏；常亮、沉浸全屏、屏幕固定、开机自启在屏端设置（右下角 `···`）里开关，默认按"长期挂墙"全部打开。
+- 屏幕固定在没有 device owner 时走系统"屏幕固定"，被系统拦下会在设置里如实提示；开机自启在 Android 8/9 可保证，10+ 受后台启动限制，可从设置跳到系统应用页加自启动白名单。
+- 返回键不会退出 App，退出屏幕固定只能从设置里显式关闭。
+- 断网可用：`dist` 已打进安装包，首屏不依赖网络；云端同步与 P2P 失败只影响同步，不阻塞本地渲染。
+- 云端同步 / P2P 需要构建时注入 Worker 地址：`VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm build:android`；不注入时 App 以单机模式运行（本地快照 + 本地数据），渲染不受影响。
+- 签名材料只放环境变量（`ANDROID_KEYSTORE_PATH` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD`）或本地 `android/keystore.properties`，**一律不入库**。没有签名材料时产出未签名包。
+- APK 门禁 ≤ 12 MB（单 ABI、签名后）；CI 的 `android` job 构建 debug APK 并上传 artifact。
+
 ---
 
 ## 分支与提交
@@ -120,6 +142,7 @@ fix(transport): 修复断网后重复重连
 
 ## 边界
 
-- 不采集摄像头画面，不做人脸识别。
-- 数据最小化上云，可一键清空。
-- 屏幕端只承诺 Android 8 及以上 + Chrome；iOS 仅作控制端。
+- 不做 iOS：显示端与控制端都不承诺；Android 8+ 与鸿蒙优先。
+- 不采集摄像头画面，不做人脸识别，不做常驻语音监听。
+- 照片、记事本、语音等私人内容默认只存本地；数据最小化上云，可一键清空。
+- 屏幕端以旧手机为性能基准；M3 起提供 Android APK（Capacitor 壳，见上文「Android 显示端」）与鸿蒙适配。

@@ -12,7 +12,7 @@ test('云端双端同步、断线补发与错误令牌拒绝', async ({ context,
   expect(health.ok()).toBeTruthy()
 
   const healthBody = (await health.json()) as { version: string; time: string }
-  expect(healthBody.version).toBe('1.1.0')
+  expect(healthBody.version).toBe('2.0.0')
   expect(Number.isNaN(Date.parse(healthBody.time))).toBe(false)
 
   const created = await request.post('/api/spaces', { data: { name: '云端测试空间' } })
@@ -24,12 +24,12 @@ test('云端双端同步、断线补发与错误令牌拒绝', async ({ context,
   expect(space.code).toMatch(/^\d{6}$/)
 
   // noP2P 隔离：本用例验证纯 Cloud 断线补发，禁用 P2P 避免同 context 双页直连干扰。
-  const query = `?space=${encodeURIComponent(space.spaceId)}&token=${encodeURIComponent(space.token)}&noP2P=1`
+  const query = `?space=${encodeURIComponent(space.spaceId)}&token=${encodeURIComponent(space.token)}&noP2P=1&noOnboarding=1`
 
   const display = await context.newPage()
   await display.clock.install({ time: nextDaytime() })
   await display.goto(`/display${query}`)
-  await expect(display.locator('[data-slot="main"]')).toBeVisible()
+  await expect(display.locator('[data-role="main"]')).toBeVisible()
 
   const control = await context.newPage()
   await control.goto(`/${query}`)

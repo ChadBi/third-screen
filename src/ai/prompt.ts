@@ -1,57 +1,73 @@
-import type { ScreenSpec } from '../core/model'
+import type { ScreenDoc } from '../core/spec/types'
+import { THEME_IDS } from '../core/theme/themes'
+import {
+  buildCatalog,
+  catalogHash,
+  renderCatalog,
+  selectCatalog,
+} from './catalog'
 import type { ChatMessage } from './types'
 
-const SYSTEM_PROMPT = `你是“第三块屏”的造屏编译器。把用户的一句话翻译成一块可在旧手机竖屏上显示的屏。
+/**
+ * 组件说明由 manifest 注册表生成：新增组件不需要改 prompt。
+ * 输出固定为 DSL v2（ScreenDoc 草稿），不再输出 v1 slots。
+ */
+const FULL_CATALOG = buildCatalog()
 
-只输出一个 JSON 对象，不要解释、不要 Markdown、不要代码围栏。JSON 结构必须是：
+/** 缓存键的一部分：manifest 变更后 prompt 缓存自动失效。 */
+export const AI_CATALOG_HASH = catalogHash(FULL_CATALOG)
+
+const BASE_PROMPT = `你是“第三块屏”的造屏编译器。把用户的一句话翻译成一块可在旧手机竖屏上显示的屏。
+
+只输出一个 JSON 对象，不要解释、不要 Markdown、不要代码围栏。JSON 必须是 DSL v2 草稿：
 {
   "title": "不超过 16 个字的屏标题",
-  "theme": {
-    "mode": "dorm-night | home-warm | desk-cool",
-    "accent": "#RRGGBB",
-    "fontScale": 0.9 到 1.3 之间的数字,
-    "density": "low | normal"
-  },
-  "slots": {
-    "header": [组件],
-    "main": [组件],
-    "ticker": [组件],
-    "footer": [组件]
-  }
+  "theme": { "id": "${THEME_IDS.join(' | ')}", "accent": "#RRGGBB（可选）" },
+  "density": "compact | comfortable | spacious",
+  "fontScale": 0.9 到 1.25 之间的数字,
+  "blocks": [
+    {
+      "key": "b1",
+      "widget": "组件 id",
+      "role": "header | main | aside | ticker | footer",
+      "size": "sm | md | lg | hero",
+      "props": { "字段": "值" },
+      "visibility": "space"
+    }
+  ]
 }
 
-组件只能是以下八种，props 不允许出现其他字段：
-- { "type": "clock", "props": { "format": "HH:mm" }, "visibility": "space" }，format 只能是 HH:mm 或 HH:mm:ss
-- { "type": "countdown", "props": { "label": "距离考研", "target": "2026-12-26", "style": "big" }, "visibility": "space" }，target 必须是 YYYY-MM-DD，style 可选 big / normal
-- { "type": "presence", "props": { "show": "list" }, "visibility": "space" }，show 只能是 list 或 count
-- { "type": "note", "props": { "text": "文案" }, "visibility": "space" }，main 槽文案不超过 60 字，其他槽不超过 24 字
-- { "type": "list", "props": { "title": "本周值日", "items": "周一 我\\n周二 小北" }, "visibility": "space" }，items 用 \\n 分隔 1–6 条，每条不超过 24 字
-- { "type": "image", "props": { "src": "https://...", "caption": "合照" }, "visibility": "space" }，src 必须是 https 图片地址；没有真实图片时不要生成 image
-- { "type": "metric", "props": { "label": "今日专注", "value": "25", "unit": "分钟" }, "visibility": "space" }，label 不超过 12 字
-- { "type": "vote", "props": { "question": "晚饭吃什么", "options": "面\\n饭\\n沙拉" }, "visibility": "space" }，options 用 \\n 分隔 2–4 项
+组件只能从下面的目录里选，props 不允许出现目录之外的字段：
+{CATALOG}
 
 硬性约束：
-1. 只允许上述 8 种组件，禁止自定义组件与外部脚本。
-2. 槽位数量：header 最多 2 个，main 最多 2 个，ticker 最多 5 个，footer 最多 3 个；main 至少 1 个。
-3. visibility 只能是 "space"；不要生成 private 或 present。
-4. 主题必须保证强调色与背景对比度至少 4.5:1。dorm-night / desk-cool 用浅色强调色，home-warm 用深色强调色。
-5. presence 只描述“谁在”的状态，不要编造成员姓名；clock 由设备实时渲染，不要写死时间。
-6. 无数据源的内容（天气、快递、实时物流、真实照片）不要假装能显示，改用一句说明性 note。
-7. 用户要求调整现有屏时，只改主题与槽位排布，不要丢掉现有仍可用的内容。
-8. 投票、列表、指标只放用户明确提到的内容，不要编造具体人名或数据。`
+1. 只允许目录中的组件，禁止自定义组件、外部脚本、HTML、class/style 字段。
+2. 每块屏 1–24 个组件；必须至少有一个组件落在 main（布局由编译器按 role 合成，不必手写 layout）。
+3. 只允许 visibility "space"；不要生成 private 或 present。
+4. 主题 id 必须来自主题注册表；accent 可选，且必须是该主题候选色之一。
+5. 不要编造事实：待办、日历、记事本只能创建空内容；相册不能生成照片或外链；天气、快递、物流没有数据源时用一句话说明，不要假装能显示。
+6. clock 由设备实时渲染，不要写死时间；presence 只描述“谁在”，不要编造姓名。
+7. 投票、列表、指标只放用户明确提到的内容，不要编造具体人名或数据。
+8. 用户要求调整现有屏时，如果意图是修改，只输出 patch，不重发整份文档；patch 后仍会走完整校验。
+9. 屏幕是慢层：不要生成会实时变化的数字、排名或实时消息内容。`
 
 export interface CompileContext {
-  currentSpec?: ScreenSpec
+  currentDoc?: ScreenDoc
+}
+
+function systemPrompt(prompt: string): string {
+  const selected = selectCatalog(FULL_CATALOG, prompt, 12)
+  return BASE_PROMPT.replace('{CATALOG}', renderCatalog(selected))
 }
 
 export function buildCompileMessages(prompt: string, context?: CompileContext): ChatMessage[] {
   return [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: systemPrompt(prompt) },
     {
       role: 'user',
       content: JSON.stringify({
         instruction: prompt,
-        currentSpec: context?.currentSpec ?? null,
+        currentDoc: context?.currentDoc ?? null,
       }),
     },
   ]
@@ -69,7 +85,57 @@ export function buildRepairMessages(
     { role: 'assistant', content: previous.slice(0, 4000) },
     {
       role: 'user',
-      content: `上面的输出未通过校验：${error}。请只输出修正后的 JSON 对象，不要解释。`,
+      content: `上面的输出未通过校验：${error}。请只输出修正后的 DSL JSON 对象，不要解释。`,
+    },
+  ]
+}
+
+const PATCH_PROMPT = `你是“第三块屏”的屏幕修改器。只输出一个 JSON patch 数组，不要输出整份文档，不要解释、不要 Markdown、不要代码围栏。
+
+patch 元素格式：
+{ "op": "replace | add | remove", "path": "/允许的路径", "value": 新值 }
+
+允许的路径只有：
+- /title
+- /theme/id
+- /theme/accent
+- /density
+- /fontScale
+- /layout
+- /blocks/{块 id}/size
+- /blocks/{块 id}/visibility
+- /blocks/{块 id}/props/{字段名}
+
+硬性约束：
+1. 只改用户明确要求的部分，其他块与字段必须保持原样。
+2. 不能改块 id、widget、widgetVersion，也不能新增/删除块。
+3. 主题 id 必须来自 ${THEME_IDS.join(' | ')}；accent 必须是候选色。
+4. 修改后仍会走六层校验；任何字段越界都会被拒绝并回退上一版。
+5. 不要输出解释文字，只输出 JSON 数组。`
+
+export function buildPatchMessages(prompt: string, currentDoc: ScreenDoc): ChatMessage[] {
+  return [
+    { role: 'system', content: PATCH_PROMPT },
+    {
+      role: 'user',
+      content: JSON.stringify({ instruction: prompt, currentDoc }),
+    },
+  ]
+}
+
+/** patch 修复轮：把具体字段错误交回模型。 */
+export function buildPatchRepairMessages(
+  prompt: string,
+  currentDoc: ScreenDoc,
+  previous: string,
+  error: string,
+): ChatMessage[] {
+  return [
+    ...buildPatchMessages(prompt, currentDoc),
+    { role: 'assistant', content: previous.slice(0, 4000) },
+    {
+      role: 'user',
+      content: `上面的 patch 未通过校验：${error}。请只输出修正后的 JSON patch 数组，不要解释。`,
     },
   ]
 }

@@ -1,0 +1,162 @@
+/*
+ * 布局引擎样式：只使用令牌，不写具体像素。
+ * 12 列栅格口径由 LayoutRenderer 计算 span，这里只负责轨道与行为。
+ */
+
+.display-root {
+  --fsu-base: var(--fsu);
+  --font-scale: 1;
+  --density: 1;
+
+  --space-none: 0;
+  --space-xs: calc(1 * var(--fsu));
+  --space-sm: calc(1.6 * var(--fsu));
+  --space-md: calc(2.6 * var(--fsu));
+  --space-lg: calc(4 * var(--fsu));
+  --space-xl: calc(6 * var(--fsu));
+
+  display: flex;
+  flex-direction: column;
+}
+
+.lr-root {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lr-stack {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lr-stack[data-direction='column'] {
+  flex-direction: column;
+}
+
+.lr-stack[data-direction='row'] {
+  flex-direction: row;
+}
+
+.lr-region {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* classic 预设的纵向比例沿用 v1 的 12 / 56 / 14 / 18。 */
+.lr-stack[data-direction='column'] > .lr-region[data-role='header'] {
+  flex: 12 1 0;
+}
+
+.lr-stack[data-direction='column'] > .lr-region[data-role='main'] {
+  flex: 56 1 0;
+}
+
+.lr-stack[data-direction='column'] > .lr-region[data-role='aside'] {
+  flex: 56 1 0;
+}
+
+.lr-stack[data-direction='column'] > .lr-region[data-role='ticker'] {
+  flex: 14 1 0;
+}
+
+.lr-stack[data-direction='column'] > .lr-region[data-role='footer'] {
+  flex: 18 1 0;
+}
+
+.lr-stack[data-direction='row'] > .lr-region[data-role='main'] {
+  flex: 3 1 0;
+}
+
+.lr-stack[data-direction='row'] > .lr-region[data-role='aside'] {
+  flex: 2 1 0;
+}
+
+.lr-grid {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lr-grid-cell {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lr-block {
+  --block-scale: 1;
+
+  display: flex;
+  /* 同层块均分可用高度；内容不得把布局撑破（尺寸档只缩放字号）。 */
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.lr-block[data-size='sm'] {
+  --block-scale: 0.68;
+}
+
+.lr-block[data-size='md'] {
+  --block-scale: 1;
+}
+
+.lr-block[data-size='lg'] {
+  --block-scale: 1.22;
+}
+
+.lr-block[data-size='hero'] {
+  --block-scale: 1.45;
+}
+
+/* 只缩放组件内部字号，不改变布局间距。 */
+.lr-block {
+  --fsu: calc(var(--fsu-base) * var(--block-scale));
+}
+
+.lr-block[data-min-height='sm'] {
+  min-height: var(--space-lg);
+}
+
+.lr-block[data-min-height='md'] {
+  min-height: var(--space-xl);
+}
+
+.lr-block[data-min-height='lg'] {
+  min-height: calc(10 * var(--fsu));
+}
+
+/*
+ * 低配降级：关闭动效与过渡；ticker 的“静态”由运行时按 lowTier.static 决定，
+ * 这里只保证不会因为动画把旧机拖慢。
+ */
+.display-root[data-perf='low'] *,
+.display-root[data-perf='low'] *::before,
+.display-root[data-perf='low'] *::after {
+  animation: none !important;
+  transition: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+/*
+ * 中端降级：只保留透明度过渡，关掉位移/阴影/模糊这类高成本合成；
+ * 轮播与数据刷新由组件按 perfTier 降频。
+ */
+.display-root[data-perf='mid'] *,
+.display-root[data-perf='mid'] *::before,
+.display-root[data-perf='mid'] *::after {
+  transition-property: opacity !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}

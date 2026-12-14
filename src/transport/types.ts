@@ -1,5 +1,6 @@
 import type { SpaceEvent } from '../core/model'
 import type { RoomSnapshot } from '../core/room'
+import type { SyncOp } from '../core/sync'
 
 export type TransportStatus = 'connecting' | 'online' | 'degraded' | 'offline'
 
@@ -15,9 +16,12 @@ export type Unsubscribe = () => void
 export interface Transport {
   connect(spaceId: string): Promise<void>
   subscribe(handler: (event: SpaceEvent) => void): Unsubscribe
+  subscribeOps(handler: (ops: SyncOp[]) => void): Unsubscribe
   subscribeSnapshot(handler: (snapshot: RoomSnapshot) => void): Unsubscribe
   subscribeStatus(handler: (status: TransportStatus) => void): Unsubscribe
   send(event: SpaceEvent): void
+  /** todo / calendar 字段级同步 op；实现内部可按自身在线状态排队或丢弃。 */
+  sendOps(ops: SyncOp[]): void
   status(): TransportStatus
   close(): void
 }

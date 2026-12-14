@@ -10,17 +10,17 @@ test('控制端可打开并显示空间信息', async ({ page }) => {
 
 test('屏端可打开并渲染四槽布局', async ({ page }) => {
   await page.clock.install({ time: nextDaytime() })
-  await page.goto('/display')
+  await page.goto('/display?noOnboarding=1')
 
-  await expect(page.locator('[data-slot="main"]')).toBeVisible()
-  await expect(page.locator('[data-slot="ticker"]')).toBeVisible()
+  await expect(page.locator('[data-role="main"]')).toBeVisible()
+  await expect(page.locator('[data-role="ticker"]')).toBeVisible()
 })
 
 test('控制端发送留言后屏端实时出现', async ({ context }) => {
   const display = await context.newPage()
   await display.clock.install({ time: nextDaytime() })
-  await display.goto('/display')
-  await expect(display.locator('[data-slot="main"]')).toBeVisible()
+  await display.goto('/display?noOnboarding=1')
+  await expect(display.locator('[data-role="main"]')).toBeVisible()
 
   const control = await context.newPage()
   await control.goto('/')

@@ -19,5 +19,6 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true
   },
-  "include": ["worker", "src/core", "src/data", "src/ai"]
+  "include": ["worker", "src/core", "src/data", "src/ai"],
+  "exclude": ["src/data/client"]
 }

@@ -1,7 +1,9 @@
 # 第三块屏 · 技术架构
 
-> 状态：v1.0 实现稿 · 2026-12-07
+> 状态：v1.1 实现稿 · 2026-12-07（2026-12-15 加注）
+> 本文描述 v1.1 已实现的架构。v2 目标架构（组件注册表、布局引擎、`ScreenSpec v2` / DSL、本地数据层、App 打包）按 `docs/ROADMAP.md` 在 M1–M3 落地，落地时同步本文。
 > 与 `docs/PRODUCT.md` 配套；实现偏离本文档时，先更新文档或补一条 `docs/DECISIONS.md`。
+> **V2 平台化技术审计与详细方案（Proposed）见 [ARCHITECTURE-V2.md](ARCHITECTURE-V2.md)。** 未确认前仍以现状代码为准。
 
 ---
 
@@ -223,14 +225,19 @@ DOM + CSS 令牌
 ### 8.3 客户端协议
 
 ```ts
-type ClientFrame = { kind: 'event'; event: SpaceEvent }
+type ClientFrame =
+  | { kind: 'event'; event: SpaceEvent }
+  | { kind: 'ops'; ops: SyncOp[] }          // M1+：todo / calendar / drawing / doc 字段级同步（D046 / D055 / D066）
 type ServerFrame =
   | { kind: 'snapshot'; state: RoomSnapshot }
   | { kind: 'event'; event: SpaceEvent }
+  | { kind: 'ops'; ops: SyncOp[]; from?: string }
   | { kind: 'error'; message: string }
 ```
 
-`CloudTransport` 在断线时把事件放进最多 50 条的有界队列，重连成功后按序补发；客户端与服务端都用事件 `id` 去重。
+`CloudTransport` 在断线时把事件放进最多 50 条的有界队列，重连成功后按序补发；客户端与服务端都用事件 `id` 去重。`SyncOp` 只带变化字段与 `{ l, t, a }` 戳，服务端逐字段校验后合并进 `RoomSnapshot.sync` 并广播；删除用 `deleted` 墓碑字段表达，字段级 LWW 与 op id 去重保证先删后改不复活、重放不重复。
+
+屏幕文档（`ScreenDoc`）复用同一通道：`doc` 域只有 `json` 一个字段（≤ 24 KB，整份 LWW），编辑器点「应用」后按空间 id 推送，控制端与屏端各自投影到 IndexedDB `docs` 再校验渲染；内容未变不重发，收到的远端文档不再回推（D066）。房间快照到达时与本地事件按 id 幂等合并（并集 + 时间倒序），避免重连快照回退 P2P 直达的消息。
 
 ### 8.4 AI 代理
 
@@ -276,6 +283,8 @@ pnpm smoke
 
 ## 10. 兼容与降级
 
+> 下表为 v1.1 的兼容承诺。v2 起按 D038 不做 iOS，Android 8+ 与鸿蒙优先，详见 `docs/PRODUCT.md` 与 `docs/ROADMAP.md` M3。
+
 | 设备 | 承诺 |
 |---|---|
 | Android 8–9 | Chrome 138 及以下仍完整支持 Service Worker / BroadcastChannel / Wake Lock |
@@ -297,6 +306,8 @@ PWA：`public/manifest.webmanifest` 提供安装信息（`display=standalone`）
 ---
 
 ## 11. 性能预算
+
+> v2 起预算、测量方法与分里程碑门禁以 `docs/ROADMAP.md` 第 3 节为唯一来源；下表为 v1.1 的历史预算，仅作参考。
 
 | 指标 | 目标 |
 |---|---|

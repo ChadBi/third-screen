@@ -30,10 +30,10 @@ test('控制端在手机宽度下不横向溢出', async ({ page }) => {
 test('屏端在 4:3 平板尺寸下四槽可见', async ({ page }) => {
   await page.clock.install({ time: nextDaytime() })
   await page.setViewportSize({ width: 1024, height: 768 })
-  await page.goto('/display')
+  await page.goto('/display?noOnboarding=1')
 
   for (const slot of ['header', 'main', 'ticker', 'footer']) {
-    await expect(page.locator(`[data-slot="${slot}"]`)).toBeVisible()
+    await expect(page.locator(`[data-role="${slot}"]`)).toBeVisible()
   }
 
   const noOverflow = await page.evaluate(

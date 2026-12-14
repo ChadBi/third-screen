@@ -2,11 +2,15 @@ import type { SpaceEvent } from '../core/model'
 import { parseServerFrame } from '../core/protocol'
 import type { ServerFrame } from '../core/protocol'
 import type { RoomSnapshot } from '../core/room'
+import type { SyncOp } from '../core/sync'
 import type { Transport, TransportStatus, Unsubscribe } from './types'
 
 type Handler = (event: SpaceEvent) => void
+type OpsHandler = (ops: SyncOp[]) => void
 type SnapshotHandler = (snapshot: RoomSnapshot) => void
 type StatusHandler = (status: TransportStatus) => void
+
+type OutboxFrame = { kind: 'event'; event: SpaceEvent } | { kind: 'ops'; ops: SyncOp[] }
 
 const MAX_OUTBOX = 50
 const BASE_DELAY_MS = 500
@@ -51,13 +55,14 @@ export class CloudTransport implements Transport {
   private spaceId = ''
   private socket: WebSocket | null = null
   private handlers = new Set<Handler>()
+  private opsHandlers = new Set<OpsHandler>()
   private snapshotHandlers = new Set<SnapshotHandler>()
   private statusHandlers = new Set<StatusHandler>()
   private currentStatus: TransportStatus = 'offline'
   private attempt = 0
   private timer: ReturnType<typeof setTimeout> | null = null
   private closed = false
-  private outbox: SpaceEvent[] = []
+  private outbox: OutboxFrame[] = []
   private onlineHandler: (() => void) | null = null
   private offlineHandler: (() => void) | null = null
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null
@@ -102,6 +107,13 @@ export class CloudTransport implements Transport {
     }
   }
 
+  subscribeOps(handler: OpsHandler): Unsubscribe {
+    this.opsHandlers.add(handler)
+    return () => {
+      this.opsHandlers.delete(handler)
+    }
+  }
+
   subscribeSnapshot(handler: SnapshotHandler): Unsubscribe {
     this.snapshotHandlers.add(handler)
     return () => {
@@ -123,8 +135,29 @@ export class CloudTransport implements Transport {
       return
     }
 
-    if (this.outbox.some((item) => item.id === event.id)) return
-    this.outbox.push(event)
+    if (this.outbox.some((frame) => frame.kind === 'event' && frame.event.id === event.id)) return
+    this.outbox.push({ kind: 'event', event })
+    if (this.outbox.length > MAX_OUTBOX) this.outbox.shift()
+  }
+
+  /** 离线时 op 进有界队列；服务端按 op.id 去重，重放不会重复生效。 */
+  sendOps(ops: SyncOp[]): void {
+    if (ops.length === 0) return
+
+    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+      this.socket.send(JSON.stringify({ kind: 'ops', ops }))
+      return
+    }
+
+    const queued = new Set(
+      this.outbox.flatMap((frame) =>
+        frame.kind === 'ops' ? frame.ops.map((op) => op.id) : [],
+      ),
+    )
+    const fresh = ops.filter((op) => !queued.has(op.id))
+    if (fresh.length === 0) return
+
+    this.outbox.push({ kind: 'ops', ops: fresh })
     if (this.outbox.length > MAX_OUTBOX) this.outbox.shift()
   }
 
@@ -160,6 +193,7 @@ export class CloudTransport implements Transport {
     this.outbox = []
     this.setStatus('offline')
     this.handlers.clear()
+    this.opsHandlers.clear()
     this.snapshotHandlers.clear()
     this.statusHandlers.clear()
   }
@@ -242,6 +276,11 @@ export class CloudTransport implements Transport {
       return
     }
 
+    if (frame.kind === 'ops') {
+      for (const handler of this.opsHandlers) handler(frame.ops)
+      return
+    }
+
     if (frame.kind === 'event') {
       for (const handler of this.handlers) handler(frame.event)
     }
@@ -252,8 +291,8 @@ export class CloudTransport implements Transport {
 
     const pending = this.outbox
     this.outbox = []
-    for (const event of pending) {
-      this.socket.send(JSON.stringify({ kind: 'event', event }))
+    for (const frame of pending) {
+      this.socket.send(JSON.stringify(frame))
     }
   }
 

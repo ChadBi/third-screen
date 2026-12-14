@@ -7,17 +7,20 @@ interface SpacePayload {
   code: string
 }
 
-test('AI 造屏：预览、应用、撤销与非法输出回退', async ({ context, request }) => {
+test('AI 造屏：预览不直接上屏、确认应用、patch 修改与非法输出回退', async ({
+  context,
+  request,
+}) => {
   const created = await request.post('/api/spaces', { data: { name: 'AI 测试空间' } })
   expect(created.status()).toBe(201)
 
   const space = (await created.json()) as SpacePayload
-  const query = `?space=${encodeURIComponent(space.spaceId)}&token=${encodeURIComponent(space.token)}`
+  const query = `?space=${encodeURIComponent(space.spaceId)}&token=${encodeURIComponent(space.token)}&noOnboarding=1`
 
   const display = await context.newPage()
   await display.clock.install({ time: nextDaytime() })
   await display.goto(`/display${query}`)
-  await expect(display.locator('[data-slot="main"]')).toBeVisible()
+  await expect(display.locator('[data-role="main"]')).toBeVisible()
 
   const control = await context.newPage()
   await control.goto(`/${query}`)
@@ -30,19 +33,26 @@ test('AI 造屏：预览、应用、撤销与非法输出回退', async ({ conte
     timeout: 15_000,
   })
 
+  // 预览阶段只显示在控制端，屏端保持上一版。
+  await expect(display.getByText('今晚早点睡，明天再说')).toHaveCount(0)
+
   await control.getByRole('button', { name: '应用这块屏' }).click()
   await expect(display.getByText('今晚早点睡，明天再说')).toBeVisible({ timeout: 10_000 })
-  await expect(control.getByText(/当前 v2/)).toBeVisible({ timeout: 10_000 })
+  await expect(control.getByText('已应用到屏端')).toBeVisible({ timeout: 10_000 })
 
-  await control.getByRole('button', { name: '撤销' }).click()
-  await expect(display.getByText('今晚早点睡，明天再说')).toHaveCount(0, { timeout: 10_000 })
+  // modify 走 patch：只换主题，原有留言必须保留。
+  await prompt.fill('换个配色，暖一点')
+  await control.getByRole('button', { name: '生成预览' }).click()
+  await expect(control.getByRole('button', { name: '应用这块屏' })).toBeVisible({
+    timeout: 15_000,
+  })
+  await control.getByRole('button', { name: '应用这块屏' }).click()
+  await expect(display.getByText('今晚早点睡，明天再说')).toBeVisible({ timeout: 10_000 })
 
   await prompt.fill('INVALID')
   await control.getByRole('button', { name: '生成预览' }).click()
-  await expect(control.getByText('模型返回的屏不合法，已保留上一版')).toBeVisible({
-    timeout: 15_000,
-  })
-  await expect(display.getByText('今晚早点睡，明天再说')).toHaveCount(0)
+  await expect(control.getByText(/模型返回的屏不合法/)).toBeVisible({ timeout: 15_000 })
+  await expect(display.getByText('今晚早点睡，明天再说')).toBeVisible()
 
   await prompt.fill('我回来了')
   await control.getByRole('button', { name: '生成预览' }).click()
