@@ -118,9 +118,14 @@ jobs:
       - name: 准备 Android SDK
         run: |
           set -euo pipefail
-          # runner 自带 cmdline-tools，不再用 setup-android（其 sdkmanager "tools" 已失效）
-          sdkmanager --install "platforms;android-37" "platform-tools"
+          # runner 自带 cmdline-tools，但不在 PATH；不再用 setup-android（其 sdkmanager "tools" 已失效）
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          CMDLINE_TOOLS="$(ls -d "$SDK_ROOT"/cmdline-tools/*/bin | tail -1)"
+          export PATH="$CMDLINE_TOOLS:$PATH"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-37" "platform-tools"
 
       - name: Gradle 缓存
         uses: gradle/actions/setup-gradle@v4
