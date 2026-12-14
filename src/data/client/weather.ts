@@ -7,7 +7,7 @@ import {
 } from '../../core/weather'
 import type { City, WeatherPayload } from '../../core/weather'
 import { logError } from '../../platform/logger'
-import { getApiBaseUrl } from '../../transport/api'
+import { getApiBaseUrl } from '../../transport/api-base'
 import { idbGet, idbPut } from './idb'
 
 /**

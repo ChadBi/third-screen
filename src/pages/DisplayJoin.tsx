@@ -6,6 +6,7 @@ import {
   suggestsNewCode,
 } from '../core/display/join'
 import { useDisplayStore } from '../stores/displayStore'
+import { ServerAddressPanel } from './ServerAddressPanel'
 
 /**
  * 加入 / 切换空间共用的表单。
@@ -90,6 +91,8 @@ function JoinForm() {
       >
         {submitting ? '正在加入空间…' : '加入空间'}
       </button>
+
+      <ServerAddressPanel />
     </div>
   )
 }
