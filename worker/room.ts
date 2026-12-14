@@ -118,6 +118,18 @@ export class Room {
       return
     }
 
+    // P2P 信令：不解析 data（SDP/ICE）、不落库、不校验，按 to 定向转发。
+    if (frame.kind === 'signal') {
+      const from = this.socketPeerId(socket)
+      const out = { kind: 'signal', from, data: frame.data }
+      if (typeof frame.to === 'string' && frame.to.length > 0) {
+        this.sendToOne(frame.to, out)
+      } else {
+        this.broadcastToOthers(socket, out)
+      }
+      return
+    }
+
     const parsed = spaceEventSchema.safeParse(frame.event)
     if (!parsed.success) {
       this.sendError(socket, '事件内容不合法')
@@ -172,6 +184,8 @@ export class Room {
   }
 
   async webSocketClose(socket: WebSocket): Promise<void> {
+    const peerId = (socket.deserializeAttachment() as string | null) ?? ''
+    this.broadcastToOthers(socket, { kind: 'peer-leave', peer: peerId })
     try {
       socket.close(1000, 'closed')
     } catch {
@@ -236,9 +250,23 @@ export class Room {
     const pair = new WebSocketPair()
     const client = pair[0]
     const server = pair[1]
+    const peerId = crypto.randomUUID()
 
-    this.ctx.acceptWebSocket(server)
-    server.send(JSON.stringify({ kind: 'snapshot', state: snapshot }))
+    // tags 用于按 peerId 定向查找连接；attachment 存本端 id（Hibernation 唤醒后仍可取）。
+    this.ctx.acceptWebSocket(server, [peerId])
+    server.serializeAttachment(peerId)
+
+    const others = this.otherPeerIds(server)
+    try {
+      server.send(JSON.stringify({ kind: 'hello', peer: peerId }))
+      server.send(JSON.stringify({ kind: 'peers', peers: others }))
+      server.send(JSON.stringify({ kind: 'snapshot', state: snapshot }))
+    } catch {
+      // 发送失败由 close 处理
+    }
+
+    // 通知其他端有新端加入，驱动 mesh 建连。
+    this.broadcastToOthers(server, { kind: 'peer-join', peer: peerId })
 
     return new Response(null, { status: 101, webSocket: client })
   }
@@ -341,6 +369,48 @@ export class Room {
       .exec<{ hit: number }>('SELECT 1 AS hit FROM seen WHERE id = ?', id)
       .toArray()
     return rows.length > 0
+  }
+
+  private socketPeerId(socket: WebSocket): string {
+    let peerId = socket.deserializeAttachment() as string | null
+    if (!peerId) {
+      peerId = crypto.randomUUID()
+      socket.serializeAttachment(peerId)
+    }
+    return peerId
+  }
+
+  private otherPeerIds(exclude: WebSocket): string[] {
+    const ids: string[] = []
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === exclude) continue
+      const id = ws.deserializeAttachment() as string | null
+      if (id) ids.push(id)
+    }
+    return ids
+  }
+
+  private broadcastToOthers(sender: WebSocket, frame: unknown): void {
+    const payload = JSON.stringify(frame)
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === sender) continue
+      try {
+        ws.send(payload)
+      } catch {
+        // 单个连接异常不影响其他端
+      }
+    }
+  }
+
+  private sendToOne(targetPeerId: string, frame: unknown): void {
+    const payload = JSON.stringify(frame)
+    for (const ws of this.ctx.getWebSockets(targetPeerId)) {
+      try {
+        ws.send(payload)
+      } catch {
+        // 目标已断开则静默丢弃
+      }
+    }
   }
 
   private sendError(socket: WebSocket, message: string): void {
