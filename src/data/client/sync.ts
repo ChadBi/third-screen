@@ -2,10 +2,11 @@
  * 控制端 / 屏端的同步引擎（D046）：
  * - 本地改动先落 core/sync 的字段级 LWW 状态，再投影回 IndexedDB 供组件读取；
  * - 在线直接发 ops，离线进有界待发队列，重连或收到快照时回推；
- * - 只处理 todo / calendar，notebook / album 等内容不经过这里（D043）。
+ * - 处理 todo / calendar / drawing 与屏幕文档 doc；notebook / album 内容不经过这里（D043）。
  */
 import type { CalendarEvent } from '../../core/calendar'
 import type { DrawingRecord } from '../../core/drawing'
+import type { ScreenDoc } from '../../core/spec/types'
 import {
   applySyncOps,
   bootstrapSyncState,
@@ -26,8 +27,9 @@ import {
   SYNC_OPS_PER_FRAME,
   syncOpSchema,
 } from '../../core/sync'
-import type { SyncDomain, SyncOp, SyncState } from '../../core/sync'
+import type { SyncDomain, SyncEntity, SyncOp, SyncState } from '../../core/sync'
 import type { TodoItem } from '../../core/todo'
+import { writeDocRecord } from './docs'
 import { idbGetAll, idbPut, newId, notifyStore } from './idb'
 
 const STORAGE_PREFIX = 'third-screen:sync:v1:'
@@ -198,6 +200,18 @@ export function flushPendingOps(): void {
   }
 }
 
+function docRecord(entity: SyncEntity): { id: string; doc: unknown; updatedAt: number } | null {
+  const field = entity.fields.json
+  if (!field || typeof field.v !== 'string') return null
+  try {
+    const parsed: unknown = JSON.parse(field.v)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+    return { id: entity.id, doc: parsed, updatedAt: field.t }
+  } catch {
+    return null
+  }
+}
+
 async function projectEntity(domain: SyncDomain, entityId: string): Promise<void> {
   const entity = state.entities[entityKey(domain, entityId)]
   if (!entity) return
@@ -214,24 +228,37 @@ async function projectEntity(domain: SyncDomain, entityId: string): Promise<void
     return
   }
 
+  if (domain === 'doc') {
+    const record = docRecord(entity)
+    if (record) await writeDocRecord(record.id, record.doc as ScreenDoc, record.updatedAt)
+    return
+  }
+
   const event = projectCalendarEvent(entity)
   if (event) await idbPut('calendarEvents', event)
 }
 
-const STORE_BY_DOMAIN: Record<SyncDomain, 'todos' | 'calendarEvents' | 'drawings'> = {
+const STORE_BY_DOMAIN: Record<SyncDomain, 'todos' | 'calendarEvents' | 'drawings' | 'docs'> = {
   todo: 'todos',
   calendar: 'calendarEvents',
   drawing: 'drawings',
+  doc: 'docs',
 }
 
 async function projectAll(): Promise<void> {
   const todos = projectTodos(state)
   const events = projectCalendarEvents(state)
   const drawings = projectDrawings(state)
+  const docs = Object.values(state.entities)
+    .filter((entity) => entity.domain === 'doc')
+    .map(docRecord)
+    .filter((record): record is NonNullable<typeof record> => record !== null)
+
   await Promise.all([
     ...todos.map((item) => idbPut('todos', item)),
     ...events.map((event) => idbPut('calendarEvents', event)),
     ...drawings.map((drawing) => idbPut('drawings', drawing)),
+    ...docs.map((record) => writeDocRecord(record.id, record.doc as ScreenDoc, record.updatedAt)),
   ])
   notifyStore('todos')
   notifyStore('calendarEvents')
@@ -353,6 +380,25 @@ export async function commitDrawing(record: DrawingRecord): Promise<void> {
 
   await projectEntity('drawing', record.id)
   notifyStore('drawings')
+  dispatch([op])
+}
+
+/**
+ * 编辑器「应用」：整份文档按 LWW 推给同空间其它端（D066）。
+ * 内容没变就不同步，避免控制端与屏端互相刷新形成回环。
+ */
+export async function commitDoc(doc: ScreenDoc): Promise<void> {
+  if (!started || !spaceId) return
+  await ensureReady()
+
+  const json = JSON.stringify(doc)
+  const current = state.entities[entityKey('doc', spaceId)]?.fields.json
+  if (current && current.v === json) return
+
+  const op = makeOp('doc', spaceId, { json })
+  if (!op) return
+
+  await projectEntity('doc', spaceId)
   dispatch([op])
 }
 

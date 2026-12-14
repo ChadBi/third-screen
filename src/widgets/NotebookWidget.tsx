@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { clampPage, notebookIndicator, paginateText } from '../core/notebook'
 import type { LayoutRole, PerfTier, SizeClass, WidgetProps } from '../core/spec/types'
 import { useNotebook } from '../data/client/notebooks'
 import { notebookManifest } from './notebook/manifest'
 import type { NotebookConfig } from './notebook/manifest'
+
+/** 与 CalendarWidget / AlbumWidget 一致的手势阈值。 */
+const SWIPE_THRESHOLD = 48
 
 interface NotebookWidgetProps {
   props: WidgetProps
@@ -29,6 +32,7 @@ function NotebookContent({
   const { text, status } = useNotebook(value.notebookId, value.title)
   const pages = paginateText(text, value.pageSize)
   const [page, setPage] = useState(0)
+  const swipeStart = useRef<number | null>(null)
 
   useEffect(() => {
     setPage((current) => clampPage(current, pages.length))
@@ -57,7 +61,20 @@ function NotebookContent({
   }
 
   return (
-    <div className="flex h-full w-full min-w-0 flex-col">
+    <div
+      className="flex h-full w-full min-w-0 flex-col"
+      onTouchStart={(event) => {
+        swipeStart.current = flip ? (event.touches[0]?.clientX ?? null) : null
+      }}
+      onTouchEnd={(event) => {
+        const from = swipeStart.current
+        swipeStart.current = null
+        if (from === null || !flip) return
+        const to = event.changedTouches[0]?.clientX ?? from
+        if (Math.abs(to - from) < SWIPE_THRESHOLD) return
+        move(to < from ? 1 : -1)
+      }}
+    >
       {value.showTitle && value.title ? (
         <p
           className="truncate pb-[1vh] font-medium"

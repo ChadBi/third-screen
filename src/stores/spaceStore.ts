@@ -13,7 +13,7 @@ import type {
   VoteEvent,
   Widget,
 } from '../core/model'
-import { MAX_EVENTS, createPresetMode, normalizeMode, reduceRoom } from '../core/room'
+import { MAX_EVENTS, createPresetMode, mergeRoomSnapshot, normalizeMode, reduceRoom } from '../core/room'
 import type { RoomSnapshot } from '../core/room'
 import { safeValidateScreenSpec, safeValidateSpaceEvent } from '../core/schema'
 import { TEMPLATES, buildTemplateSpec, templateForSpaceType } from '../core/templates'
@@ -363,12 +363,21 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
       const validation = safeValidateScreenSpec(incoming.spec)
       if (!validation.ok) return
 
-      const next: RoomSnapshot = {
+      const snapshot: RoomSnapshot = {
         space: incoming.space,
         spec: validation.spec,
         mode: normalizeMode(incoming.mode, validation.spec),
         events: incoming.events.filter((event) => safeValidateSpaceEvent(event)).slice(0, MAX_EVENTS),
       }
+
+      // 快照可能早于 P2P 直达事件落库，合并而不是整表替换，避免消息短暂消失（FLAKE-01）。
+      const local: RoomSnapshot = {
+        space: get().space ?? snapshot.space,
+        spec: get().spec ?? snapshot.spec,
+        mode: get().mode,
+        events: get().events,
+      }
+      const next = mergeRoomSnapshot(local, snapshot)
 
       set({
         space: next.space,

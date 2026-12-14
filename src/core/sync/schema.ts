@@ -40,6 +40,21 @@ function fieldIssue(domain: SyncDomain, key: string, value: unknown): string | n
     return parseDrawingJson(value) ? null : 'strokes 不是合法的画板 JSON'
   }
 
+  // 文档只收一份 JSON；结构与 props 的合法性由 docStore 用 validateDoc 再校验一次。
+  if (domain === 'doc') {
+    if (key !== 'json') return `字段 ${key} 不属于 doc 同步范围`
+    if (typeof value !== 'string') return 'json 需要 JSON 字符串'
+    if (value.length > SYNC_STRING_MAX) return `json 不能超过 ${SYNC_STRING_MAX} 字节`
+    try {
+      const parsed: unknown = JSON.parse(value)
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? null
+        : 'json 需要屏幕文档对象'
+    } catch {
+      return 'json 不是合法 JSON'
+    }
+  }
+
   if (key === 'deleted') {
     return typeof value === 'boolean' ? null : 'deleted 需要布尔值'
   }

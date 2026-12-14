@@ -75,6 +75,24 @@ describe('同步 payload schema', () => {
     ).toBe(false)
   })
 
+  it('doc 域只接受一份合法文档 JSON', () => {
+    const doc = { version: '2.0', id: 'scr_1', blocks: [] }
+    const docOp = (fields: Record<string, unknown>) => ({
+      id: 'op-doc',
+      domain: 'doc',
+      entityId: 'dorm-301',
+      fields,
+    })
+
+    expect(syncOpSchema.safeParse(docOp({ json: value(JSON.stringify(doc)) })).success).toBe(true)
+    // 其它字段不能借 doc 通道同步
+    expect(syncOpSchema.safeParse(docOp({ text: value('正文') })).success).toBe(false)
+    // 非法 JSON / 非对象都不收
+    expect(syncOpSchema.safeParse(docOp({ json: value('{oops') })).success).toBe(false)
+    expect(syncOpSchema.safeParse(docOp({ json: value('[1,2]') })).success).toBe(false)
+    expect(syncOpSchema.safeParse(docOp({ json: value('x'.repeat(25 * 1024)) })).success).toBe(false)
+  })
+
   it('拒绝超长文本、非法日期与错误类型', () => {
     expect(syncOpSchema.safeParse(todoOp({ text: value('x'.repeat(41)) })).success).toBe(false)
     expect(syncOpSchema.safeParse(todoOp({ due: value('2026/12/20') })).success).toBe(false)
