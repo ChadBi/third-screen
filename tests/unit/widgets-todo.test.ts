@@ -6,6 +6,7 @@ import {
   selectTodos,
   todoProgress,
   todoWindow,
+  todoWindowSize,
   visibleTodoCount,
 } from '../../src/core/todo'
 import type { TodoItem } from '../../src/core/todo'
@@ -133,6 +134,23 @@ describe('todo 窗口化与低配降级', () => {
     expect(visibleTodoCount(8, false)).toBe(8)
     expect(visibleTodoCount(99, false)).toBe(20)
     expect(visibleTodoCount(1, false)).toBe(3)
+  })
+
+  it('窗口行数按容器高度与固定行高换算（BUG-02）', () => {
+    // hero：1176px 容器 / 56px 行高 → 21 行可见，窗口至少覆盖整屏。
+    expect(todoWindowSize(1176, 56, 10)).toBe(22)
+    // 矮容器不能比 props 声明少太多，至少 baseCount + 2。
+    expect(todoWindowSize(200, 56, 10)).toBe(12)
+    // 未测得行高时退回 props 下限，避免除以 0。
+    expect(todoWindowSize(0, 0, 8)).toBe(10)
+  })
+
+  it('滚到底时窗口贴住末尾，最后一条可达', () => {
+    const size = todoWindowSize(1176, 56, 10)
+    const window = todoWindow(200, 999, size)
+    expect(window.end).toBe(200)
+    expect(window.bottomOffset).toBe(0)
+    expect(200 - window.start).toBeLessThanOrEqual(size)
   })
 })
 

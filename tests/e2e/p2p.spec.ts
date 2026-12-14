@@ -19,7 +19,7 @@ test('P2P 双端建链、断网存活与恢复无重复', async ({ browser, requ
     const display = await ctxB.newPage()
     await display.clock.install({ time: nextDaytime() })
     await display.goto(`/display${query}`)
-    await expect(display.locator('[data-slot="main"]')).toBeVisible()
+    await expect(display.locator('[data-role="main"]')).toBeVisible()
 
     const control = await ctxA.newPage()
     await control.goto(`/${query}`)

@@ -121,3 +121,26 @@ describe('离线改动重连合并', () => {
     expect(projectTodo(afterB.entities[entityKey('todo', 'todo_1')]!)).toEqual(item)
   })
 })
+
+describe('屏幕文档同步（D066）', () => {
+  function docOp(id: string, json: string, l: number, a = 'dev-a'): SyncOp {
+    return op(id, 'dorm-301', { json: fv(json, l, l * 1_000, a) }, 'doc')
+  }
+
+  it('整份文档按 lamport LWW：后应用的一版胜出', () => {
+    const base = emptySyncState()
+    const deviceA = applySyncOp(base, docOp('doc-a', '{"id":"a"}', 2))
+    const deviceB = applySyncOp(base, docOp('doc-b', '{"id":"b"}', 3))
+
+    const [afterA, afterB] = converge(deviceA, deviceB)
+
+    expect(afterA.entities[entityKey('doc', 'dorm-301')]?.fields.json?.v).toBe('{"id":"b"}')
+    expect(afterB.entities[entityKey('doc', 'dorm-301')]?.fields.json?.v).toBe('{"id":"b"}')
+  })
+
+  it('重复收到同一条 doc op 幂等，不重复写入', () => {
+    const applied = applySyncOp(emptySyncState(), docOp('doc-a', '{"id":"a"}', 2))
+
+    expect(applySyncOp(applied, docOp('doc-a', '{"id":"a"}', 2))).toBe(applied)
+  })
+})

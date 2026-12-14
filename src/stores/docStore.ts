@@ -11,6 +11,8 @@ import {
 } from '../core/layout/edit'
 import { clampText, mergeDefaults } from '../core/widgets/manifest'
 import { manifestById } from '../core/widgets/manifests'
+import { loadDocRecord, subscribeDocRecords } from '../data/client/docs'
+import { commitDoc } from '../data/client/sync'
 
 const KEY_PREFIX = 'third-screen:doc:v1:'
 
@@ -111,6 +113,7 @@ function commit(
   get: () => DocStore,
   set: (partial: Partial<DocStore>) => void,
   doc: ScreenDoc,
+  broadcast = false,
 ): boolean {
   const validated = validateDoc(doc, { origin: 'manual' })
   if (!validated.ok) {
@@ -120,7 +123,39 @@ function commit(
   const spaceId = get().spaceId
   if (spaceId) persist(spaceId, validated.doc)
   set({ doc: validated.doc, error: null })
+  // 只有「应用」才推送；草稿与撤销的中间态不上屏（D066）。
+  if (broadcast) void commitDoc(validated.doc)
   return true
+}
+
+/** 订阅 doc 域的远端投影：另一端的「应用」与断线补发的快照都在这里落地。 */
+let stopDocRecords: (() => void) | null = null
+
+function watchDocRecords(
+  spaceId: string,
+  get: () => DocStore,
+  set: (partial: Partial<DocStore>) => void,
+): void {
+  stopDocRecords?.()
+
+  const pull = async () => {
+    const record = await loadDocRecord(spaceId)
+    if (!record || record.id !== spaceId) return
+
+    const validated = validateDoc(record.doc, { origin: 'manual' })
+    if (!validated.ok) return
+
+    const current = get().doc
+    if (current && JSON.stringify(current) === JSON.stringify(validated.doc)) return
+
+    persist(spaceId, validated.doc)
+    set({ doc: validated.doc, error: null })
+  }
+
+  stopDocRecords = subscribeDocRecords(() => {
+    void pull()
+  })
+  void pull()
 }
 
 export const useDocStore = create<DocStore>((set, get) => ({
@@ -140,6 +175,7 @@ export const useDocStore = create<DocStore>((set, get) => ({
       fallbackSpec: fallbackSpec ?? null,
       error: null,
     })
+    watchDocRecords(spaceId, get, set)
   },
 
   ensureDoc: () => {
@@ -244,7 +280,7 @@ export const useDocStore = create<DocStore>((set, get) => ({
 
   applyDoc: (doc) => {
     if (!get().spaceId) return false
-    return commit(get, set, doc)
+    return commit(get, set, doc, true)
   },
 
   reset: () => {

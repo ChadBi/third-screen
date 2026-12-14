@@ -1,11 +1,12 @@
-import { useRef, useState } from 'react'
-import type { CSSProperties, UIEvent } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import {
   dueLabel,
   groupTodos,
   selectTodos,
   todoProgress,
   todoWindow,
+  todoWindowSize,
   visibleTodoCount,
 } from '../core/todo'
 import type { TodoItem } from '../core/todo'
@@ -49,8 +50,6 @@ function TodoContent({
   const low = perfTier === 'low'
   const today = localDateKey(now)
   const { items, status, toggle } = useTodos(value.listId)
-  const [start, setStart] = useState(0)
-  const scrollRef = useRef<HTMLDivElement>(null)
 
   if (status === 'loading') {
     return <Hint text={value.emptyText || '正在读取待办'} />
@@ -95,35 +94,12 @@ function TodoContent({
   )
 
   if (virtual) {
-    const window = todoWindow(rows.length, start, visibleCount + 4)
-    const windowRows = rows.slice(window.start, window.end)
-
-    const onScroll = (event: UIEvent<HTMLDivElement>) => {
-      const element = event.currentTarget
-      const firstRow = element.querySelector<HTMLElement>('[data-todo-row]')
-      const rowHeight = firstRow?.offsetHeight ?? 1
-      if (rowHeight <= 0) return
-      const next = Math.max(0, Math.floor(element.scrollTop / rowHeight) - 2)
-      if (next !== start) setStart(next)
-    }
-
     return (
       <div className="flex h-full w-full min-w-0 flex-col">
         {value.showCount ? <TodoHeader label={progress.label} /> : null}
-        <div
-          ref={scrollRef}
-          className="min-h-0 flex-1 overflow-y-auto"
-          onScroll={onScroll}
-          style={{ '--todo-row': 'calc(5.4 * var(--fsu))' } as TodoVars}
-        >
-          <div style={{ height: 'calc(var(--todo-row) * var(--todo-top, 0))', '--todo-top': String(window.topOffset) } as TodoVars} />
-          {windowRows.map((row) => (
-            <div key={rowKey(row)} data-todo-row style={{ height: 'var(--todo-row)' }}>
-              {row.kind === 'group' ? <GroupTitle name={row.name} /> : renderItem(row.item)}
-            </div>
-          ))}
-          <div style={{ height: 'calc(var(--todo-row) * var(--todo-bottom, 0))', '--todo-bottom': String(window.bottomOffset) } as TodoVars} />
-        </div>
+        <VirtualRows rows={rows} baseCount={visibleCount}>
+          {(row) => (row.kind === 'group' ? <GroupTitle name={row.name} /> : renderItem(row.item))}
+        </VirtualRows>
       </div>
     )
   }
@@ -156,6 +132,66 @@ function buildRows(items: TodoItem[], groupBy: 'none' | 'group'): TodoRow[] {
     { kind: 'group', name: group.name } as TodoRow,
     ...group.items.map((item) => ({ kind: 'item', item }) as TodoRow),
   ])
+}
+
+interface VirtualRowsProps {
+  rows: TodoRow[]
+  /** props 里声明的可见条数，作为窗口下限。 */
+  baseCount: number
+  children: (row: TodoRow) => ReactNode
+}
+
+/**
+ * 固定行高窗口化：窗口行数按容器实测高度换算（BUG-02），
+ * 滚动起点再夹到 `总行数 - 窗口`，保证最后一条一定可达。
+ */
+function VirtualRows({ rows, baseCount, children }: VirtualRowsProps) {
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const rowHeightRef = useRef(0)
+  const [start, setStart] = useState(0)
+  const [size, setSize] = useState(baseCount + 4)
+
+  useLayoutEffect(() => {
+    const element = scrollerRef.current
+    if (!element) return
+
+    const measure = () => {
+      const first = element.querySelector<HTMLElement>('[data-todo-row]')
+      const height = first?.offsetHeight ?? 0
+      if (height <= 0) return
+      rowHeightRef.current = height
+      const next = todoWindowSize(element.clientHeight, height, baseCount)
+      setSize((current) => (current === next ? current : next))
+    }
+
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [baseCount, rows.length])
+
+  const range = todoWindow(rows.length, start, size)
+
+  return (
+    <div
+      ref={scrollerRef}
+      className="min-h-0 flex-1 overflow-y-auto"
+      onScroll={(event) => {
+        const height = rowHeightRef.current
+        if (height <= 0) return
+        const next = Math.max(0, Math.floor(event.currentTarget.scrollTop / height) - 1)
+        setStart(next)
+      }}
+      style={{ '--todo-row': 'calc(5.4 * var(--fsu))' } as TodoVars}
+    >
+      <div style={{ height: `calc(var(--todo-row) * ${range.topOffset})` }} />
+      {rows.slice(range.start, range.end).map((row) => (
+        <div key={rowKey(row)} data-todo-row style={{ height: 'var(--todo-row)' }}>
+          {children(row)}
+        </div>
+      ))}
+      <div style={{ height: `calc(var(--todo-row) * ${range.bottomOffset})` }} />
+    </div>
+  )
 }
 
 function rowKey(row: TodoRow): string {

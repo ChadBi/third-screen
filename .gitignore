@@ -36,6 +36,8 @@ Thumbs.db
 coverage/
 playwright-report/
 test-results/
+# 性能实测数据由 pnpm test:perf 生成，只入库脚本与门槛
+tests/perf/results/
 
 # Cloudflare
 .wrangler/

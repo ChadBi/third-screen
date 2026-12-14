@@ -125,6 +125,27 @@
 > v0.8 新增 `tests/e2e/layout.spec.ts`：手机 / 桌面 / 平板三种视口与 PWA Manifest 解析。
 >
 > v0.9 新增 `tests/e2e/delivery.spec.ts`：版本展示与空间数据导出（校验不含 private）。
+>
+> v2 · M1（2026-12-15）新增四组组件 E2E，合计 30 条：
+>
+> | 文件 | 覆盖 |
+> |---|---|
+> | `tests/e2e/m1-widgets.spec.ts` | 六组件的空态 / 正常渲染 / 关键交互；200 条待办窗口化；六组件同屏 720×1280 不溢出 |
+> | `tests/e2e/m1-data-sync.spec.ts` | 控制端→屏端四条数据通路（todo / notebook / calendar / album）+ 单机同步延迟 P95 |
+> | `tests/e2e/m1-privacy.spec.ts` | notebook 正文、album 照片、board private 留言不进屏端 / 不进空间快照 / 不进导出；跨设备只看到空态 |
+> | `tests/e2e/m1-low-tier.spec.ts` | `perfTier=low`：待办 5 条 + 还有 N 项、clock 去秒、board / album 停止轮播、无过渡 |
+>
+> 共享夹具在 `tests/e2e/m1-fixtures.ts`（写 ScreenDoc、写 IndexedDB、假时钟、左滑手势）。
+> 已知缺口一律用 `test.fail(...)` 标注并写明 BUG 编号：缺陷修复后该用例会转为失败，提醒移除标记而不是偷偷变绿。
+>
+> `feat/bugfix-m1`（2026-12-15）摘除了全部 4 条 `test.fail`，并补两条确定性回归：
+>
+> - `m1-data-sync.spec.ts › 文档 props 改动应立即同步到已打开的屏端`（BUG-01：`doc` 域 op 推送）
+> - `m1-widgets.spec.ts › todo：200 条滚到底能看到最后一条`（BUG-02：窗口行数按容器高度换算）
+> - `m1-widgets.spec.ts › album：只读屏端点击/滑动切到下一张`（BUG-03）、`notebook：flip 模式左右滑动翻页`（BUG-04）
+> - 单测：`room.test.ts › mergeRoomSnapshot（FLAKE-01 回归）` 锁「快照 + 增量」幂等合并语义；`sync-schema` / `sync-reconnect` 补 `doc` 域校验与 LWW；`widgets-todo` 补 `todoWindowSize`。
+>
+> 待办窗口化口径随之改为「挂载 = 视口行数 + 1 缓冲」（720×1280 的 hero 下 22 行），不再是固定 14 行。
 
 ---
 
@@ -147,6 +168,22 @@
 > M1 同步与 PWA：单测新增 `sync-merge` / `sync-reconnect` / `sync-schema` / `pwa` 四组，覆盖字段级合并、冲突、离线重连、重放去重、payload 白名单与安装物料；全套 241 单测全绿。构建预算：单 chunk 150.36 KB gzip（≤160）、JS 合计 160.98 KB（≤170）、首次加载 167.15 KB。双机跨端实测与 Lighthouse 安装性仍需在真实环境补测。
 > M2 首批 4 组件：新增 `widgets-agenda` / `widgets-weather` / `widgets-timer` / `widgets-quote` / `calendar-v2` 五组共 72 条单测（配置校验、状态机、边界、低端降级、旧事件迁移），全套 313 单测全绿。预算改为首屏 / 懒加载分开统计：首屏 JS 152.21 KB gzip（≤170）、首次加载 158.50 KB（≤280）、懒加载单 chunk ≤30 KB。三视口截图、旧机实测与天气真实网络回归待补。
 > M2 第二批 4 组件与编辑器：新增 `widgets-chat-wall` / `widgets-drawing` / `widgets-voice-note` / `widgets-photo-wall` / `editor` 五组共 63 条单测（正序与 private 过滤、笔迹归一化/24 KB/低配 200 笔、音频上限与本机存储边界、照片选择与每日轮换、补丁撤销/字段冲突跳过/20 步历史上限），全套 376 单测全绿。首屏 JS 145.68 KB gzip（≤170）、首次加载 152.44 KB、编辑器懒加载 12.39 KB（≤30）。双机语音/照片本机隔离、旧机录音与真实手绘手感待补。
+> v2 · M1 性能冒烟（2026-12-15，基线 `develop@b15dafe`，已含 M1 同步与 M2 两批组件）：`pnpm test:perf`（`playwright.perf.config.ts`，生产构建 + `vite preview`，CPU 4× 降速，720×1280，单 worker 串行）。门槛取 `docs/ROADMAP.md` 3.2 的 M1 列。实测：
+>
+> | 指标 | 实测 | 门槛 | 结论 |
+> |---|---|---|---|
+> | 首屏可交互（CPU 4× + 4G 模拟） | 767 ms | ≤ 3000 ms | 通过 |
+> | 首屏最长任务 | 198 ms | ≤ 200 ms | 通过（余量 2 ms） |
+> | JS 堆 | 5.6 MB | ≤ 150 MB | 通过 |
+> | 静止帧率 | 62.3 fps | ≥ 30 fps | 通过 |
+> | 轮播帧率 | 62.5 fps | ≥ 24 fps | 通过 |
+> | 200 条待办滚动帧率 | 62.5 fps，挂载 22 行 | ≥ 30 fps，挂载 ≤ 24 行 | 通过 |
+> | 首屏 JS（gzip） | 145.68 KB | ≤ 170 KB | 通过（`pnpm check:budget`） |
+> | 首次加载合计（gzip） | 152.44 KB | ≤ 280 KB | 通过 |
+>
+> 局限：headless Chromium + 桌面 CPU，只能当回归趋势；Android 8 实体机长稳与真实 60Hz 屏仍需人工记录。实测原始数据写入 `tests/perf/results/m1-perf.json`（不入库）。
+>
+> `feat/bugfix-m1` 复测（2026-12-15，修 BUG-02 后窗口由 14 行变 22 行）：首屏可交互 752 ms、最长任务 194 ms、静止 62.3 fps、轮播 62.5 fps、200 条滚动 62.5 fps（挂载 22 行，长任务 0）。帧率与长任务未退化，挂载行数上限同步由 20 调为 24（= 视口行数 21 + 1 缓冲）。首屏 JS 146.37 KB gzip、首次加载 153.13 KB。
 
 ---
 
@@ -167,6 +204,7 @@
 - [ ] `pnpm typecheck` 通过
 - [ ] `pnpm test` 通过
 - [ ] `pnpm test:e2e` 通过（含云端同步与断线补发）
+- [ ] 改动组件渲染 / 数据层时 `pnpm test:perf` 通过（CPU 4× 冒烟，不进 PR 主流程）
 - [ ] 新增/修改的 Schema 已加入回归集
 - [ ] 旧设备手动冒烟（至少 Android 8 旧机 + 桌面）
 - [ ] 断网场景手动验证

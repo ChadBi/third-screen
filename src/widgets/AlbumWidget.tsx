@@ -6,6 +6,11 @@ import { useCarousel, usePageVisible } from '../renderer/use-carousel'
 import { albumManifest } from './album/manifest'
 import type { AlbumConfig } from './album/manifest'
 
+/** 与 CalendarWidget 一致的手势阈值，避免各组件各写一套数值。 */
+const SWIPE_THRESHOLD = 48
+/** 滑动后补发的 click 在 400ms 内忽略，防止一次滑动跳两张。 */
+const SWIPE_CLICK_GUARD_MS = 400
+
 interface AlbumWidgetProps {
   props: WidgetProps
   size?: SizeClass
@@ -35,9 +40,14 @@ function AlbumContent({
   const [failed, setFailed] = useState<Set<string>>(() => new Set())
   const consecutive = useRef(0)
   const [broken, setBroken] = useState(false)
+  // 手动切图的偏移量：只读屏端点按/滑动时 +1/-1，不改变定时轮播的相位（BUG-03）。
+  const [manualStep, setManualStep] = useState(0)
+  const swipeStart = useRef<number | null>(null)
+  const lastGestureAt = useRef(0)
 
   useEffect(() => {
     setFailed(new Set())
+    setManualStep(0)
     consecutive.current = 0
     setBroken(false)
   }, [value.albumId])
@@ -58,7 +68,8 @@ function AlbumContent({
   const interval = resolveCarouselInterval(value.intervalSec, perfTier)
   const paused =
     low || silent || !visible || value.mode !== 'carousel' || usable.length <= 1 || broken
-  const index = useCarousel(usable.length, interval, paused)
+  const autoIndex = useCarousel(usable.length, interval, paused)
+  const index = usable.length > 0 ? (autoIndex + manualStep) % usable.length : 0
   const asset = usable[index]
   const url = asset ? urls[asset.id] : undefined
 
@@ -71,10 +82,34 @@ function AlbumContent({
 
   const caption = (asset.caption || asset.name).slice(0, 20)
 
+  // 只读屏端：点按下一张、左滑下一张、右滑上一张；低配同样可用（不依赖轮播）。
+  const switchable = mode === 'display' && usable.length > 1
+  const step = (delta: number) => {
+    if (!switchable) return
+    lastGestureAt.current = Date.now()
+    setManualStep((current) => current + delta)
+  }
+
   return (
     <div
       className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[var(--surface)]"
       style={value.frame === 'hairline' ? { border: '1px solid var(--border)' } : undefined}
+      onClick={() => {
+        // 触摸滑动结束后浏览器还会补一次 click，这里挡掉避免连跳两张。
+        if (Date.now() - lastGestureAt.current < SWIPE_CLICK_GUARD_MS) return
+        step(1)
+      }}
+      onTouchStart={(event) => {
+        swipeStart.current = event.touches[0]?.clientX ?? null
+      }}
+      onTouchEnd={(event) => {
+        const from = swipeStart.current
+        swipeStart.current = null
+        if (from === null) return
+        const to = event.changedTouches[0]?.clientX ?? from
+        if (Math.abs(to - from) < SWIPE_THRESHOLD) return
+        step(to < from ? 1 : -1)
+      }}
     >
       <div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--surface)]">
         <img

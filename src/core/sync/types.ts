@@ -1,5 +1,5 @@
 /**
- * 跨端数据同步（D046）：todo / calendar 的字段级 LWW op。
+ * 跨端数据同步（D046）：todo / calendar / drawing / doc 的字段级 LWW op。
  * 纯类型与常量，不依赖浏览器 API；前端与 Worker 共用。
  *
  * 设计要点：
@@ -7,9 +7,10 @@
  * - 每个字段带 (lamport, 写入时钟, actor) 三元戳，比较关系是全序且可交换，
  *   因此 op 以任意顺序到达都会收敛到同一状态。
  * - 删除用 `deleted: true` 墓碑字段表达，同样参与字段级 LWW，不另开删除通道。
+ * - `doc` 域整份文档只有一个 `json` 字段，按整份 LWW，用于编辑器「应用」后推到屏端（D066）。
  */
 
-export const SYNC_DOMAINS = ['todo', 'calendar', 'drawing'] as const
+export const SYNC_DOMAINS = ['todo', 'calendar', 'drawing', 'doc'] as const
 export type SyncDomain = (typeof SYNC_DOMAINS)[number]
 
 export type SyncFieldValue = string | number | boolean
@@ -77,10 +78,17 @@ export const CALENDAR_SYNC_FIELDS = [
 /** 画板整幅 LWW：只有一个字段，新整幅覆盖旧整幅（D053）。 */
 export const DRAWING_SYNC_FIELDS = ['strokes'] as const
 
+/**
+ * 屏幕文档整份 LWW：只同步公开结构（布局、props 文本），
+ * 照片 / 记事本正文仍按 D043 留在本机（D066）。
+ */
+export const DOC_SYNC_FIELDS = ['json'] as const
+
 export const SYNC_FIELDS: Record<SyncDomain, readonly string[]> = {
   todo: TODO_SYNC_FIELDS,
   calendar: CALENDAR_SYNC_FIELDS,
   drawing: DRAWING_SYNC_FIELDS,
+  doc: DOC_SYNC_FIELDS,
 }
 
 export const SYNC_ID_MAX = 80
