@@ -97,7 +97,7 @@ function TodoContent({
     return (
       <div className="flex h-full w-full min-w-0 flex-col">
         {value.showCount ? <TodoHeader label={progress.label} /> : null}
-        <VirtualRows rows={rows} baseCount={visibleCount}>
+        <VirtualRows rows={rows} baseCount={visibleCount} perfTier={perfTier}>
           {(row) => (row.kind === 'group' ? <GroupTitle name={row.name} /> : renderItem(row.item))}
         </VirtualRows>
       </div>
@@ -138,6 +138,7 @@ interface VirtualRowsProps {
   rows: TodoRow[]
   /** props 里声明的可见条数，作为窗口下限。 */
   baseCount: number
+  perfTier: PerfTier
   children: (row: TodoRow) => ReactNode
 }
 
@@ -145,7 +146,7 @@ interface VirtualRowsProps {
  * 固定行高窗口化：窗口行数按容器实测高度换算（BUG-02），
  * 滚动起点再夹到 `总行数 - 窗口`，保证最后一条一定可达。
  */
-function VirtualRows({ rows, baseCount, children }: VirtualRowsProps) {
+function VirtualRows({ rows, baseCount, perfTier, children }: VirtualRowsProps) {
   const scrollerRef = useRef<HTMLDivElement>(null)
   const rowHeightRef = useRef(0)
   const [start, setStart] = useState(0)
@@ -160,14 +161,14 @@ function VirtualRows({ rows, baseCount, children }: VirtualRowsProps) {
       const height = first?.offsetHeight ?? 0
       if (height <= 0) return
       rowHeightRef.current = height
-      const next = todoWindowSize(element.clientHeight, height, baseCount)
+      const next = todoWindowSize(element.clientHeight, height, baseCount, perfTier)
       setSize((current) => (current === next ? current : next))
     }
 
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [baseCount, rows.length])
+  }, [baseCount, perfTier, rows.length])
 
   const range = todoWindow(rows.length, start, size)
 

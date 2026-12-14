@@ -131,6 +131,50 @@ export async function idbGetAll<T extends Row>(store: StoreName): Promise<T[]> {
   }
 }
 
+/**
+ * 按 id 批量读取：用游标遍历一遍，只收集命中的行。
+ * 相册这类存了 Blob 的 store 不能用 getAll —— 会把所有照片整块读进内存。
+ */
+export async function idbGetByKeys<T extends Row>(
+  store: StoreName,
+  keys: readonly string[],
+): Promise<T[]> {
+  if (keys.length === 0) return []
+  const wanted = new Set(keys)
+
+  const db = await openDb()
+  if (!db) {
+    return keys
+      .map((key) => memory[store].get(key) as T | undefined)
+      .filter((row): row is T => Boolean(row))
+  }
+
+  try {
+    return await new Promise<T[]>((resolve, reject) => {
+      const transaction = db.transaction(store, 'readonly')
+      const request = transaction.objectStore(store).openCursor()
+      const rows: T[] = []
+
+      request.onsuccess = () => {
+        const cursor = request.result
+        if (!cursor) {
+          resolve(rows)
+          return
+        }
+        const row = cursor.value as T
+        if (wanted.has(row.id)) rows.push(row)
+        cursor.continue()
+      }
+      request.onerror = () => reject(request.error ?? new Error('IndexedDB cursor failed'))
+    })
+  } catch {
+    memoryOnly = true
+    return keys
+      .map((key) => memory[store].get(key) as T | undefined)
+      .filter((row): row is T => Boolean(row))
+  }
+}
+
 export async function idbGet<T extends Row>(store: StoreName, id: string): Promise<T | null> {
   try {
     const row = await withStore<T | undefined>(store, 'readonly', (objectStore) =>

@@ -10,7 +10,7 @@ test('P2P 双端建链、断网存活与恢复无重复', async ({ browser, requ
   const created = await request.post('/api/spaces', { data: { name: 'P2P 测试空间' } })
   expect(created.status()).toBe(201)
   const space = (await created.json()) as SpacePayload
-  const query = `?space=${encodeURIComponent(space.spaceId)}&token=${encodeURIComponent(space.token)}`
+  const query = `?space=${encodeURIComponent(space.spaceId)}&token=${encodeURIComponent(space.token)}&noOnboarding=1`
 
   // 两个独立 context：各自持有 WebRTC 与 cloud session，模拟两台设备。
   const ctxA = await browser.newContext()

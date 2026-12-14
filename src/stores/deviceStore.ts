@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import { describeNetworkType, resolveLowPower } from '../core/device'
-import type { LowPowerDecision } from '../core/device'
+import { describeNetworkType, describePerfTier, resolvePerfTier } from '../core/device'
+import type { PerfTier } from '../core/spec/types'
 import {
   probeCapabilities,
   readBattery,
@@ -11,21 +11,27 @@ import {
 } from '../platform/capabilities'
 import type { BatteryInfo, RuntimeCapabilities } from '../platform/capabilities'
 
-export type LowPowerPreference = 'auto' | 'on' | 'off'
+/** 自动判定之外，允许用户把档位钉死在高 / 中 / 低。 */
+export type PerfPreference = 'auto' | 'high' | 'mid' | 'low'
 
-const PREFERENCE_KEY = 'third-screen:low-power:v1'
+const PREFERENCE_KEY = 'third-screen:perf-tier:v1'
+/** 兼容 v1 的开关式偏好：on → low，off → high。 */
+const LEGACY_KEY = 'third-screen:low-power:v1'
 
-function loadPreference(): LowPowerPreference {
+function loadPreference(): PerfPreference {
   try {
     const raw = localStorage.getItem(PREFERENCE_KEY)
-    if (raw === 'on' || raw === 'off' || raw === 'auto') return raw
+    if (raw === 'auto' || raw === 'high' || raw === 'mid' || raw === 'low') return raw
+    const legacy = localStorage.getItem(LEGACY_KEY)
+    if (legacy === 'on') return 'low'
+    if (legacy === 'off') return 'high'
   } catch {
     // 隐私模式下 localStorage 可能不可用，回退自动
   }
   return 'auto'
 }
 
-function savePreference(preference: LowPowerPreference): void {
+function savePreference(preference: PerfPreference): void {
   try {
     localStorage.setItem(PREFERENCE_KEY, preference)
   } catch {
@@ -33,15 +39,21 @@ function savePreference(preference: LowPowerPreference): void {
   }
 }
 
+interface Decision {
+  tier: PerfTier
+  reasons: string[]
+}
+
 function decide(
-  preference: LowPowerPreference,
+  preference: PerfPreference,
   capabilities: RuntimeCapabilities,
   battery: BatteryInfo | null,
-): LowPowerDecision {
-  if (preference === 'on') return { lowPower: true, reasons: ['手动开启低配'] }
-  if (preference === 'off') return { lowPower: false, reasons: [] }
+): Decision {
+  if (preference !== 'auto') {
+    return { tier: preference, reasons: [`手动指定：${describePerfTier(preference)}`] }
+  }
 
-  return resolveLowPower({
+  return resolvePerfTier({
     deviceMemoryGb: capabilities.deviceMemoryGb,
     hardwareConcurrency: capabilities.hardwareConcurrency,
     saveData: capabilities.saveData,
@@ -52,7 +64,9 @@ function decide(
 }
 
 interface DeviceStore {
-  preference: LowPowerPreference
+  preference: PerfPreference
+  tier: PerfTier
+  /** 旧调用方仍看这个布尔值；等价于 tier === 'low'。 */
   lowPower: boolean
   reasons: string[]
   capabilities: RuntimeCapabilities | null
@@ -60,7 +74,7 @@ interface DeviceStore {
   networkLabel: string
   ready: boolean
   init: () => void
-  setPreference: (preference: LowPowerPreference) => void
+  setPreference: (preference: PerfPreference) => void
   refresh: () => void
 }
 
@@ -76,7 +90,8 @@ export const useDeviceStore = create<DeviceStore>((set, get) => {
     set({
       capabilities,
       battery,
-      lowPower: decision.lowPower,
+      tier: decision.tier,
+      lowPower: decision.tier === 'low',
       reasons: decision.reasons,
       networkLabel: describeNetworkType(capabilities.effectiveType),
     })
@@ -84,6 +99,7 @@ export const useDeviceStore = create<DeviceStore>((set, get) => {
 
   return {
     preference: 'auto',
+    tier: 'high',
     lowPower: false,
     reasons: [],
     capabilities: null,

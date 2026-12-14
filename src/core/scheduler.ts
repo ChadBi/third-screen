@@ -1,8 +1,21 @@
 import type { MessageEvent, RuleSet, ScreenSpec, Space, SpaceEvent } from './model'
+import type { PerfTier } from './spec/types'
 import { rankEvents } from './scoring'
 
 export const TICKER_MAX = 5
 export const URGENT_WINDOW_MS = 15 * 60_000
+
+/**
+ * v1 ticker 的三档节奏：低端不轮播（返回 0 让调用方停表），
+ * 中端翻倍并至少多留 5 秒，高端沿用空间规则。
+ */
+export function tickerIntervalFor(intervalMs: number, tier: PerfTier): number {
+  const raw = Number.isFinite(intervalMs) ? Math.round(intervalMs) : 1_000
+  const safe = Math.max(1_000, raw)
+  if (tier === 'low') return 0
+  if (tier === 'mid') return Math.max(safe * 2, safe + 5_000)
+  return safe
+}
 
 export function hasPresentMember(space: Space): boolean {
   return space.members.some((member) => member.presence === 'here')

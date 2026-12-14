@@ -145,6 +145,14 @@ describe('todo 窗口化与低配降级', () => {
     expect(todoWindowSize(0, 0, 8)).toBe(10)
   })
 
+  it('中端窗口只留 1 行缓冲，挂载行数不高于高端', () => {
+    expect(todoWindowSize(1176, 56, 10, 'mid')).toBe(21)
+    expect(todoWindowSize(200, 56, 10, 'mid')).toBe(11)
+    expect(todoWindowSize(1176, 56, 10, 'mid')).toBeLessThan(
+      todoWindowSize(1176, 56, 10, 'high'),
+    )
+  })
+
   it('滚到底时窗口贴住末尾，最后一条可达', () => {
     const size = todoWindowSize(1176, 56, 10)
     const window = todoWindow(200, 999, size)

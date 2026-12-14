@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import { idbDelete, idbGet, idbGetAll, idbPut, isMemoryMode, newId, notifyStore, subscribeStore } from './idb'
+import {
+  idbDelete,
+  idbGet,
+  idbGetByKeys,
+  idbPut,
+  isMemoryMode,
+  newId,
+  notifyStore,
+  subscribeStore,
+} from './idb'
 import type { DataStatus } from './idb'
 
 /** 照片副本只存本机 IndexedDB；props 里永远只有 albumId（D043）。 */
@@ -75,8 +84,10 @@ async function loadAlbumRecord(albumId: string): Promise<AlbumRecord> {
 
 export async function loadAlbumAssets(albumId: string): Promise<AlbumAssetRecord[]> {
   const album = await loadAlbumRecord(albumId)
-  const all = await idbGetAll<AlbumAssetRecord>('assets')
-  const index = new Map(all.map((asset) => [asset.id, asset]))
+  if (album.assetIds.length === 0) return []
+  // 只按相册引用的 id 读取，避免把其它相册的整块 Blob 也读进内存。
+  const assets = await idbGetByKeys<AlbumAssetRecord>('assets', album.assetIds)
+  const index = new Map(assets.map((asset) => [asset.id, asset]))
   return album.assetIds
     .map((id) => index.get(id))
     .filter((asset): asset is AlbumAssetRecord => Boolean(asset))
@@ -128,7 +139,7 @@ export async function importAlbumPhotos(albumId: string, files: File[]): Promise
 
 /** 超 20 MB 时按最旧优先淘汰；当前照片没有单独保护，M1 先保证不写满。 */
 async function pruneAlbum(album: AlbumRecord): Promise<void> {
-  const assets = await idbGetAll<AlbumAssetRecord>('assets')
+  const assets = await idbGetByKeys<AlbumAssetRecord>('assets', album.assetIds)
   const owned = album.assetIds
     .map((id) => assets.find((asset) => asset.id === id))
     .filter((asset): asset is AlbumAssetRecord => Boolean(asset))
@@ -190,6 +201,23 @@ export function useAlbumAssets(albumId: string): AlbumAssetsState {
 }
 
 /** 只在 renderer 里用：成对创建与 revoke object URL。 */
+/** 相册一次只显示一张：只给当前照片建 URL，切图即 revoke，避免长期占着整组 Blob。 */
+export function useAssetUrl(asset: AlbumAssetRecord | null): string {
+  const [url, setUrl] = useState('')
+
+  useEffect(() => {
+    if (!asset) {
+      setUrl('')
+      return
+    }
+    const next = URL.createObjectURL(asset.blob)
+    setUrl(next)
+    return () => URL.revokeObjectURL(next)
+  }, [asset])
+
+  return url
+}
+
 export function useAssetUrls(assets: AlbumAssetRecord[]): Record<string, string> {
   const [urls, setUrls] = useState<Record<string, string>>({})
 

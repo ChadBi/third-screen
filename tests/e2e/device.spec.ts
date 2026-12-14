@@ -3,7 +3,7 @@ import { nextDaytime } from './time'
 
 test('屏端可打开设置并切换低配模式', async ({ page }) => {
   await page.clock.install({ time: nextDaytime() })
-  await page.goto('/display')
+  await page.goto('/display?noOnboarding=1')
 
   await expect(page.locator('[data-role="main"]')).toBeVisible()
 
@@ -22,7 +22,7 @@ test('屏端可打开设置并切换低配模式', async ({ page }) => {
 test('断网后保留最后一帧，不白屏', async ({ context }) => {
   const display = await context.newPage()
   await display.clock.install({ time: nextDaytime() })
-  await display.goto('/display')
+  await display.goto('/display?noOnboarding=1')
   await expect(display.locator('[data-role="main"]')).toBeVisible()
 
   const control = await context.newPage()
@@ -35,4 +35,10 @@ test('断网后保留最后一帧，不白屏', async ({ context }) => {
   await context.setOffline(true)
   await expect(display.locator('[data-role="main"]')).toBeVisible()
   await expect(display.getByText('断网前的最后一帧')).toBeVisible()
+
+  // 恢复联网：保留最后一帧并继续接收新内容，不需要手动刷新。
+  await context.setOffline(false)
+  await control.getByLabel('发到屏上').fill('恢复后的新留言')
+  await control.getByRole('button', { name: '发到屏上' }).click()
+  await expect(display.getByText('恢复后的新留言')).toBeVisible()
 })

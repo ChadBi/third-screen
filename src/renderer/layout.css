@@ -148,3 +148,15 @@
   box-shadow: none !important;
   backdrop-filter: none !important;
 }
+
+/*
+ * 中端降级：只保留透明度过渡，关掉位移/阴影/模糊这类高成本合成；
+ * 轮播与数据刷新由组件按 perfTier 降频。
+ */
+.display-root[data-perf='mid'] *,
+.display-root[data-perf='mid'] *::before,
+.display-root[data-perf='mid'] *::after {
+  transition-property: opacity !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}

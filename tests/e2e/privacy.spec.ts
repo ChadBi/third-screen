@@ -4,7 +4,7 @@ import { nextDaytime } from './time'
 test('清空空间数据后两端同步回到今天', async ({ context }) => {
   const display = await context.newPage()
   await display.clock.install({ time: nextDaytime() })
-  await display.goto('/display')
+  await display.goto('/display?noOnboarding=1')
   await expect(display.locator('[data-role="main"]')).toBeVisible()
 
   const control = await context.newPage()

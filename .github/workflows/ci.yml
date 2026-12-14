@@ -148,8 +148,18 @@ jobs:
         run: pnpm check:android
 
       - name: 构建 debug APK
-        # 共享 runner 的 Maven Central 会 429 或被缓存成缺失，强制刷新依赖元数据
-        run: pnpm build:android:debug -- --refresh-dependencies
+        # 共享 runner 的 Maven Central 会 429 或被缓存成缺失，强制刷新依赖元数据；
+        # 429 是外部限流，退避重试三次，避免整条流水线被一次限流卡死。
+        run: |
+          attempt=1
+          until pnpm build:android:debug -- --refresh-dependencies; do
+            if [ "$attempt" -ge 3 ]; then
+              echo "Android 打包连续失败 3 次，放弃" >&2
+              exit 1
+            fi
+            attempt=$((attempt + 1))
+            sleep $((attempt * 15))
+          done
 
       - name: 读取 APK 信息
         run: |
