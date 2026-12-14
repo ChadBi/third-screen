@@ -115,11 +115,12 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: 安装 Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: 安装 SDK 平台
-        run: sdkmanager "platforms;android-37" "platform-tools"
+      - name: 准备 Android SDK
+        run: |
+          set -euo pipefail
+          # runner 自带 cmdline-tools，不再用 setup-android（其 sdkmanager "tools" 已失效）
+          sdkmanager --install "platforms;android-37" "platform-tools"
+          yes | sdkmanager --licenses > /dev/null || true
 
       - name: Gradle 缓存
         uses: gradle/actions/setup-gradle@v4
