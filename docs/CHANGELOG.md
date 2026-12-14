@@ -4,6 +4,24 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-09
+
+### Added
+- 局域网 P2P 传输（WebRTC DataChannel，mesh ≤4 端）：同空间多端自动建链，数据不走云端，降低延迟。
+- 信令复用现有 Room WebSocket 透传（新增 `signal` / `hello` / `peers` / `peer-join` / `peer-leave` 帧），Worker 不解析 SDP/ICE、不落库。
+- 协商器 `NegotiatedTransport`：协商期与降级期走 Cloud，P2P 就绪后发送端切到 P2P；Cloud WebSocket 全程保持做控制面；8s 协商超时或 P2P 全断自动回退 Cloud，功能不中断。
+- 控制端页脚传输方式新增「局域网」。
+- glare 消除：peerId 字典序小的一端当 offerer，避免 mesh 双方同时发起。
+- 不配 TURN，仅用公共 STUN；同 WiFi 下 host 候选直连，跨网场景回退 Cloud。
+
+### Changed
+- 解除 D031（P2P 搁置），新增 D036（P2P 信令复用与 mesh 拓扑）。
+- 版本号同步到 `1.1.0`（`package.json` / Worker `/health` / E2E 断言）。
+
+### Verified
+- 102 条单测、21 条 E2E 全绿（含 P2P 双端建链与断网恢复无重复）。
+- `private` 事件在 P2P 发送前复用 `isShareableEvent` 过滤，永不下发对端。
+
 ## [1.0.1] - 2026-12-08
 
 ### Fixed

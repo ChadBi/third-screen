@@ -38,9 +38,10 @@ import {
 } from '../transport/api'
 import type { Intent } from '../ai/types'
 import type { CloudSession, PairingInfo } from '../transport/api'
-import { CloudTransport } from '../transport/cloud'
 import { LocalTransport } from '../transport/local'
-import type { Transport, TransportStatus } from '../transport/types'
+import { NegotiatedTransport } from '../transport/negotiator'
+import type { Transport, TransportKind, TransportStatus } from '../transport/types'
+import { probeCapabilities } from '../platform/capabilities'
 
 const SNAPSHOT_VERSION = 1
 const IS_DISPLAY =
@@ -69,6 +70,7 @@ interface SpaceStore {
   ready: boolean
   online: boolean
   status: TransportStatus
+  transportKind: TransportKind
   cloud: CloudSession | null
   pairing: PairingInfo | null
   cloudBusy: boolean
@@ -272,6 +274,7 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
   ready: false,
   online: false,
   status: 'offline',
+  transportKind: 'local',
   cloud: null,
   pairing: null,
   cloudBusy: false,
@@ -300,13 +303,31 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
     const events = cached?.events ?? (session ? [] : createSeedEvents(now))
     const privateEvents = loadPrivateEvents(space.id)
 
-    set({ space, spec, mode, events, privateEvents, ready: true, cloud: session })
+    set({
+      space,
+      spec,
+      mode,
+      events,
+      privateEvents,
+      ready: true,
+      cloud: session,
+      transportKind: session ? 'cloud' : 'local',
+    })
     persist({ space, spec, mode, events })
 
     if (transport) return
 
+    // 测试隔离：URL 带 noP2P 时强制走纯 Cloud，便于验证断线补发等纯云端行为。
+    const disableP2P =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).has('noP2P')
     transport = session
-      ? new CloudTransport({ token: session.token, baseUrl: getApiBaseUrl() })
+      ? new NegotiatedTransport({
+          token: session.token,
+          baseUrl: getApiBaseUrl(),
+          webRTCSupported: probeCapabilities().webRTC && !disableP2P,
+          onKindChange: (kind) => set({ transportKind: kind }),
+        })
       : new LocalTransport()
 
     transport.subscribeStatus((status) => {
