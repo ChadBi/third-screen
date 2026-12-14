@@ -44,8 +44,8 @@ function sha256(path) {
 const debug = process.argv.includes('--debug')
 const buildType = debug ? 'debug' : 'release'
 const gradleTask = debug ? 'assembleDebug' : 'assembleRelease'
-/** `pnpm build:android -- --refresh-dependencies` 这类额外 Gradle 参数原样透传。 */
-const extraGradleArgs = process.argv.slice(2).filter((arg) => arg !== '--debug')
+/** `pnpm build:android -- --refresh-dependencies` 这类额外 Gradle 参数原样透传（丢掉 pnpm 的 `--`）。 */
+const extraGradleArgs = process.argv.slice(2).filter((arg) => arg !== '--debug' && arg !== '--')
 
 console.log('第三块屏 · Android 构建')
 console.log(`  versionName: ${pkg.version}`)
