@@ -74,13 +74,16 @@ sha256sum -c SHA256SUMS.txt
 4. 退出或切换空间在屏端设置（右下角 `···`）的「空间连接」里；退出后回到单机，本机内容与照片保留。
 5. 不新增摄像头权限，**扫码加入未做**，只能手输 6 位数字。
 
-> **加入空间依赖云端 Worker，而线上 Worker 的健康检查当前无法确认。**
-> 本次检查 `https://third-screen.chadbi1978.workers.dev/health` 返回 **HTTP 000（不可达）**，所以线上 Worker 是否在线、是否已升到 `2.1.0` 都**没有确认**。加入空间失败时，先查 Worker 与构建注入，不要先怀疑屏端：
+> **加入失败先检查服务器地址与 Worker 部署，不要先怀疑屏端。**
+> 本次检查 `https://third-screen.chadbi1978.workers.dev/health` 返回 **HTTP 000（不可达）**，所以线上 Worker 是否在线、是否已升到 `2.1.0` 都**没有确认**。
 >
-> 1. `curl -s https://<你的-worker>/health`：应返回 `{"status":"ok","version":"2.1.0",...}`；返回 000、超时、404 或 HTML 就是 Worker 没部署或域名不对。
-> 2. Web 构建是否注入 `VITE_API_BASE`：没注入时 `/api/...` 会打到站点自己的域名（Pages 上通常 404）。
-> 3. APK 打包是否注入同一个 Worker：未注入时 App 回落线上 `https://third-screen.chadbi1978.workers.dev`，自建必须重新打包。
-> 4. 配对码是否超过 10 分钟，或控制端是否换过空间。
+> 1. **服务器地址**：屏端「加入空间」页或 `···` →「空间连接」→「高级：服务器地址」，确认当前地址就是你要连的 Worker。保存前会探测 `/health` 并显示版本；填错、非 HTTPS 或不可达会被拒绝保存，留空即恢复默认（打包时的 `VITE_API_BASE`）。
+> 2. **Worker 健康检查**：`curl -s https://<你的-worker>/health` 应返回 `{"status":"ok","version":"2.1.0",...}`；返回 000、超时、404 或 HTML 就是 Worker 没部署或域名不对。
+> 3. **Web 构建注入**：没注入 `VITE_API_BASE` 时 `/api/...` 会打到站点自己的域名（Pages 上通常 404）；现在也可以在「高级：服务器地址」里直接指定自建 Worker，不必重新构建。
+> 4. **APK 打包注入**：未注入时 App 回落线上 `https://third-screen.chadbi1978.workers.dev`；自建可以直接在 App 内填地址，注入了则作为默认值。
+> 5. **配对码**：确认没超过 10 分钟，控制端也没有换过空间。
+>
+> 自定义地址只存本机，不进 `ScreenDoc`、不同步、不导出。切换地址后旧令牌对新服务器无效，会被提示重新加入；这是预期行为，用新的 6 位配对码再配一次即可。
 >
 > 最短自建步骤：
 >
@@ -91,7 +94,7 @@ sha256sum -c SHA256SUMS.txt
 > curl https://third-screen.<subdomain>.workers.dev/health    # 应返回 version 2.1.0
 >
 > VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm deploy:web
-> VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm build:android:debug   # 可选
+> VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm build:android:debug   # 可选；也可以装好后在 App 内填地址
 > ```
 >
 > AI 造屏另需 `pnpm exec wrangler secret put AI_API_KEY`。完整说明见 [上手指南 4.3 / 4.4](./quick-start.md) 与 [README](../../README.md)。
@@ -99,7 +102,7 @@ sha256sum -c SHA256SUMS.txt
 ### 2.3 控制端怎么进
 
 - 线上控制端：手机浏览器打开 https://third-screen.pages.dev （本次检查可访问，返回的是本项目的页面；但线上部署的版本号未核对）。
-- 自建：把 Release 附件 `web-dist.zip` 解压后部署到任意静态托管；如果要用你自己的 Worker，需要按 [README](../../README.md) 用 `VITE_API_BASE` 重新构建后再部署。
+- 自建：把 Release 附件 `web-dist.zip` 解压后部署到任意静态托管；如果要用你自己的 Worker，可以在控制端「云端空间」→「高级：服务器地址」填地址，或按 [README](../../README.md) 用 `VITE_API_BASE` 重新构建后再部署。
 - 屏端：同站点的 `/display`；浏览器屏端也支持直接带配对码进入：`/display?code=123456`。旧手机建议用 Chrome「添加到主屏幕」当 PWA 全屏常驻。
 - 注意：APK 与浏览器是两套本地存储（来源不同），数据不互通。
 
