@@ -148,7 +148,8 @@ jobs:
         run: pnpm check:android
 
       - name: 构建 debug APK
-        run: pnpm build:android:debug
+        # 共享 runner 的 Maven Central 会 429 或被缓存成缺失，强制刷新依赖元数据
+        run: pnpm build:android:debug -- --refresh-dependencies
 
       - name: 读取 APK 信息
         run: |

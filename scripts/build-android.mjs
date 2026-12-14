@@ -44,6 +44,8 @@ function sha256(path) {
 const debug = process.argv.includes('--debug')
 const buildType = debug ? 'debug' : 'release'
 const gradleTask = debug ? 'assembleDebug' : 'assembleRelease'
+/** `pnpm build:android -- --refresh-dependencies` 这类额外 Gradle 参数原样透传。 */
+const extraGradleArgs = process.argv.slice(2).filter((arg) => arg !== '--debug')
 
 console.log('第三块屏 · Android 构建')
 console.log(`  versionName: ${pkg.version}`)
@@ -56,9 +58,11 @@ run('node', ['scripts/check-budget.mjs'])
 // 用 sync 而不是 copy：原生工程里的 plugins 模块是生成物、不入库，必须由 sync 重建
 run('pnpm', ['exec', 'cap', 'sync', 'android'])
 
-run(process.platform === 'win32' ? 'gradlew.bat' : './gradlew', [gradleTask, '--no-daemon'], {
-  cwd: join(root, 'android'),
-})
+run(
+  process.platform === 'win32' ? 'gradlew.bat' : './gradlew',
+  [gradleTask, '--no-daemon', ...extraGradleArgs],
+  { cwd: join(root, 'android') },
+)
 
 const outputDir = join(root, 'android', 'app', 'build', 'outputs', 'apk', buildType)
 const limit = 12 * 1024 * 1024
