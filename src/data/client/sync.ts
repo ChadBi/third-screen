@@ -5,10 +5,12 @@
  * - 只处理 todo / calendar，notebook / album 等内容不经过这里（D043）。
  */
 import type { CalendarEvent } from '../../core/calendar'
+import type { DrawingRecord } from '../../core/drawing'
 import {
   applySyncOps,
   bootstrapSyncState,
   changedCalendarFields,
+  changedDrawingFields,
   changedTodoFields,
   emptySyncState,
   entityKey,
@@ -17,6 +19,8 @@ import {
   normalizeSyncState,
   projectCalendarEvent,
   projectCalendarEvents,
+  projectDrawing,
+  projectDrawings,
   projectTodo,
   projectTodos,
   SYNC_OPS_PER_FRAME,
@@ -103,11 +107,12 @@ function isSyncOp(value: unknown): value is SyncOp {
 
 /** 旧版本地数据首次接入同步：把 IndexedDB 现有条目转成初始戳。 */
 async function bootstrap(): Promise<SyncState> {
-  const [todos, events] = await Promise.all([
+  const [todos, events, drawings] = await Promise.all([
     idbGetAll<TodoItem>('todos'),
     idbGetAll<CalendarEvent>('calendarEvents'),
+    idbGetAll<DrawingRecord>('drawings'),
   ])
-  return bootstrapSyncState(todos, events)
+  return bootstrapSyncState(todos, events, drawings)
 }
 
 export function initSync(id: string): Promise<void> {
@@ -203,19 +208,34 @@ async function projectEntity(domain: SyncDomain, entityId: string): Promise<void
     return
   }
 
+  if (domain === 'drawing') {
+    const drawing = projectDrawing(entity)
+    if (drawing) await idbPut('drawings', drawing)
+    return
+  }
+
   const event = projectCalendarEvent(entity)
   if (event) await idbPut('calendarEvents', event)
+}
+
+const STORE_BY_DOMAIN: Record<SyncDomain, 'todos' | 'calendarEvents' | 'drawings'> = {
+  todo: 'todos',
+  calendar: 'calendarEvents',
+  drawing: 'drawings',
 }
 
 async function projectAll(): Promise<void> {
   const todos = projectTodos(state)
   const events = projectCalendarEvents(state)
+  const drawings = projectDrawings(state)
   await Promise.all([
     ...todos.map((item) => idbPut('todos', item)),
     ...events.map((event) => idbPut('calendarEvents', event)),
+    ...drawings.map((drawing) => idbPut('drawings', drawing)),
   ])
   notifyStore('todos')
   notifyStore('calendarEvents')
+  notifyStore('drawings')
 }
 
 function makeOp(domain: SyncDomain, entityId: string, changed: Record<string, string | number | boolean>): SyncOp | null {
@@ -317,6 +337,25 @@ export async function removeCalendarEvent(id: string): Promise<void> {
   dispatch([op])
 }
 
+/** 整幅 LWW：每次保存只发一个 strokes 字段，后保存者覆盖前一幅。 */
+export async function commitDrawing(record: DrawingRecord): Promise<void> {
+  if (!started) {
+    await idbPut('drawings', record)
+    notifyStore('drawings')
+    return
+  }
+
+  await ensureReady()
+  const entity = state.entities[entityKey('drawing', record.id)]
+  const current = entity ? projectDrawing(entity) : null
+  const op = makeOp('drawing', record.id, changedDrawingFields(current, record))
+  if (!op) return
+
+  await projectEntity('drawing', record.id)
+  notifyStore('drawings')
+  dispatch([op])
+}
+
 /** 收到对端 op：先按 payload schema 过滤，再逐字段合并并投影。 */
 export async function receiveOps(raw: SyncOp[]): Promise<void> {
   if (!started) return
@@ -341,7 +380,7 @@ export async function receiveOps(raw: SyncOp[]): Promise<void> {
 
   for (const [domain, ids] of touched) {
     for (const id of ids) await projectEntity(domain, id)
-    notifyStore(domain === 'todo' ? 'todos' : 'calendarEvents')
+    notifyStore(STORE_BY_DOMAIN[domain])
   }
 }
 

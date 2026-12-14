@@ -10,6 +10,9 @@ export const STORE_NAMES = [
   'calendarEvents',
   'privateStore',
   'weatherCache',
+  'drawings',
+  'voiceNotes',
+  'photoWallSelections',
 ] as const
 
 export type StoreName = (typeof STORE_NAMES)[number]
@@ -21,7 +24,7 @@ interface Row {
 }
 
 const DB_NAME = 'third-screen-data'
-const DB_VERSION = 2
+const DB_VERSION = 3
 const CHANNEL_NAME = 'third-screen:data'
 
 const memory: Record<StoreName, Map<string, Row>> = {
@@ -31,6 +34,9 @@ const memory: Record<StoreName, Map<string, Row>> = {
   calendarEvents: new Map(),
   privateStore: new Map(),
   weatherCache: new Map(),
+  drawings: new Map(),
+  voiceNotes: new Map(),
+  photoWallSelections: new Map(),
 }
 
 const listeners = new Map<StoreName, Set<() => void>>()

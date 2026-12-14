@@ -5,6 +5,15 @@
 ## [Unreleased]
 
 ### Added
+- M2 第二批 4 个组件：`chat-wall` / `drawing` / `voice-note` / `photo-wall`；均提供 manifest、空/加载/错误/静默/低配状态与单元测试，renderer 懒加载并接入 `LayoutRenderer`。
+- `chat-wall` 与 `board` 共用 `feed`（D054）：按时间正序、只保留最近 N 条，支持只看今天、按日分组、自动滚底；private 留言在进入 feed 前已被过滤。
+- `drawing` 画板（D053）：0–1 归一化笔迹 JSON，单幅 ≤ 500 笔 / 8,000 点 / 24 KB，整幅字段 LWW；控制端与屏端均可画，低配只回放最近 200 笔并按帧合批绘制。
+- `voice-note` 语音便签（D043 / D044）：MediaRecorder 录制、只在用户点击时申请麦克风；音频 blob 只存本机 IndexedDB，跨设备显示空态，不同步、不导出。
+- `photo-wall` 照片墙：多图网格、相框、说明文字与每日轮换；照片选择只存本机，跨设备显示空态，与 `album` 的轮播形态区分。
+- M2 编辑器：草稿预览 + 应用，添加/删除组件、上移/下移、移到分区、四档尺寸（sm/md/lg/hero）、主题/密度/字号、组件库成本置灰；复用 `manifestById`、`validateDoc` 与 `LayoutRenderer`。
+- 编辑器撤销/重做 20 步：结构 / 字段补丁（增删块记录布局节点与块定义，不存整份文档），连续输入 800ms 合并；撤销时跳过已被远程修改的字段并提示。
+- 数据源新增 `drawing`（public）与 `voice`（local，需 microphone）；新增 `drawings` / `voiceNotes` / `photoWallSelections` 三个 IndexedDB store（DB v3）。
+- 同步域扩展 `drawing`：只同步一个 `strokes` JSON 字段，后保存的整幅覆盖前一幅；本机旧画板首次接入时按原 `updatedAt` / actor 作为初始戳。
 - M2 第一批 4 个组件：`agenda` / `weather` / `timer` / `daily-quote`；均提供 manifest（props schema、默认值、数据源、性能成本、懒加载 renderer）、空/加载/错误/离线/低配状态与单元测试，并接入 `LayoutRenderer` 与控制端最小配置入口。
 - `agenda` 与 `calendar` 共用日历事件：新增 `CalendarEventV2` 的 `startMin` / `endMin` 与标题 20 字上限，旧数据保持“全天”（D051 / M2 spec 1.3.2）。
 - `weather` 走 Worker `/api/v2/weather` 代理 Open-Meteo，只传内置城市 id；30 分钟缓存、6 小时 stale 上限，失败只降级本块（D051）。
@@ -20,7 +29,8 @@
 - PWA 安装物料：192 / 512 PNG 与 maskable 512 图标（`scripts/generate-icons.mjs` 生成），manifest 补 `id` / `categories` / `display_override`；Service Worker 预缓存图标并保留离线导航回退。
 
 ### Changed
-- 构建预算按“首屏 vs 懒加载”分开统计：首屏 JS（index.html 直接引用）≤ 170 KB，组件 renderer 单 chunk ≤ 30 KB；M2 首批后首屏 gzip 152.21 KB、首次加载 158.50 KB。
+- 构建预算按“首屏 vs 懒加载”分开统计：首屏 JS（index.html 直接引用）≤ 170 KB，组件 renderer 与编辑器单 chunk ≤ 30 KB；M2 第二批后首屏 gzip 145.68 KB、首次加载 152.44 KB，编辑器懒加载 12.39 KB。
+- 编辑器改为独立懒加载面板；控制端首屏不再包含属性表单与数据编辑器，首屏体积较首批下降。
 - manifest `perf.timers` 增加 `custom`；数据源新增 `feed` / `calendar` / `notebook`，`asset` 隐私改为 `local`（D043）。
 - 显示端优先渲染本地 `ScreenDoc`，缺省继续回退 v1 `ScreenSpec` 迁移结果。
 - 布局块改为同层均分高度，避免图片或长列表把整屏撑破。
@@ -28,7 +38,8 @@
 - `Room` DO 对 ops 逐字段 zod 校验后写入快照并广播给所有端（含发送端）；快照新增可选 `sync` 字段，旧快照按空状态兼容。
 
 ### Notes
-- `todo` / `calendar` 已有跨端同步与离线合并单测；双机真机与 Lighthouse 安装性检查需在真实环境补测。`album` / `notebook` 按 D043 永不同步。
+- `todo` / `calendar` / `drawing` 已有跨端同步与离线合并单测；双机真机与 Lighthouse 安装性检查需在真实环境补测。`album` / `notebook` / `voice-note` / `photo-wall` 按 D043 永不同步。
+- 编辑器撤销/重做与字段冲突跳过已有单测；跨端同时打开编辑器的实时合并仍待补，当前只在检测到基准文档变化时提示“屏幕已被其他人修改”。
 
 ### Changed
 - 产品定位重构为「旧手机万金油平台」：一句话造屏，覆盖宿舍、居家办公、玄关、工位等任意场景；作废 3 模板 / 8 组件 / 4 规则 MVP 边界（D037）。

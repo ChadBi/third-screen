@@ -146,6 +146,7 @@
 >
 > M1 同步与 PWA：单测新增 `sync-merge` / `sync-reconnect` / `sync-schema` / `pwa` 四组，覆盖字段级合并、冲突、离线重连、重放去重、payload 白名单与安装物料；全套 241 单测全绿。构建预算：单 chunk 150.36 KB gzip（≤160）、JS 合计 160.98 KB（≤170）、首次加载 167.15 KB。双机跨端实测与 Lighthouse 安装性仍需在真实环境补测。
 > M2 首批 4 组件：新增 `widgets-agenda` / `widgets-weather` / `widgets-timer` / `widgets-quote` / `calendar-v2` 五组共 72 条单测（配置校验、状态机、边界、低端降级、旧事件迁移），全套 313 单测全绿。预算改为首屏 / 懒加载分开统计：首屏 JS 152.21 KB gzip（≤170）、首次加载 158.50 KB（≤280）、懒加载单 chunk ≤30 KB。三视口截图、旧机实测与天气真实网络回归待补。
+> M2 第二批 4 组件与编辑器：新增 `widgets-chat-wall` / `widgets-drawing` / `widgets-voice-note` / `widgets-photo-wall` / `editor` 五组共 63 条单测（正序与 private 过滤、笔迹归一化/24 KB/低配 200 笔、音频上限与本机存储边界、照片选择与每日轮换、补丁撤销/字段冲突跳过/20 步历史上限），全套 376 单测全绿。首屏 JS 145.68 KB gzip（≤170）、首次加载 152.44 KB、编辑器懒加载 12.39 KB（≤30）。双机语音/照片本机隔离、旧机录音与真实手绘手感待补。
 
 ---
 

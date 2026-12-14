@@ -30,6 +30,10 @@ export const DATA_SOURCES: DataSourceMeta[] = [
   { id: 'timer', title: '计时状态', privacy: 'local', requires: ['storage'] },
   // 内置句库随应用打包，自定义句只存本机。
   { id: 'quote', title: '句子库', privacy: 'local', requires: ['storage'] },
+  // D053：归一化笔迹 JSON，可同步；整幅 LWW，不做逐笔合并。
+  { id: 'drawing', title: '画板笔迹', privacy: 'public', requires: ['storage'] },
+  // D043 / D044：音频 blob 只存本机；麦克风只在用户点击时申请。
+  { id: 'voice', title: '语音便签', privacy: 'local', requires: ['storage', 'microphone'] },
 ]
 
 export const DATA_SOURCE_IDS = DATA_SOURCES.map((source) => source.id)

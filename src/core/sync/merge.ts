@@ -1,5 +1,7 @@
 import { isAllDayEvent } from '../calendar'
 import type { CalendarEvent } from '../calendar'
+import { parseDrawingJson, serializeDrawing, trimDrawing } from '../drawing'
+import type { DrawingRecord } from '../drawing'
 import type { TodoItem } from '../todo'
 import {
   SYNC_SEEN_MAX,
@@ -205,8 +207,27 @@ export function calendarSyncFields(event: CalendarEvent): FieldValues {
   }
 }
 
+export function drawingSyncFields(record: DrawingRecord): FieldValues {
+  return { strokes: serializeDrawing(trimDrawing(record.data)) }
+}
+
+/** 整幅 LWW：只有笔迹 JSON 变化才产生 op，避免无意义流量。 */
+export function changedDrawingFields(
+  current: DrawingRecord | null,
+  next: DrawingRecord,
+): FieldValues {
+  const value = serializeDrawing(trimDrawing(next.data))
+  const previous = current ? serializeDrawing(trimDrawing(current.data)) : null
+  if (previous === value) return {}
+  return { strokes: value }
+}
+
 /** 本机旧数据首次接入同步：用原 updatedAt / actor 做初始戳，不伪造"刚刚修改"。 */
-export function bootstrapSyncState(todos: TodoItem[], events: CalendarEvent[]): SyncState {
+export function bootstrapSyncState(
+  todos: TodoItem[],
+  events: CalendarEvent[],
+  drawings: DrawingRecord[] = [],
+): SyncState {
   const state = emptySyncState()
 
   for (const item of todos) {
@@ -229,6 +250,18 @@ export function bootstrapSyncState(todos: TodoItem[], events: CalendarEvent[]): 
         l: 0,
         t: event.updatedAt,
         a: event.actorId || 'local',
+      }),
+    }
+  }
+
+  for (const drawing of drawings) {
+    state.entities[entityKey('drawing', drawing.id)] = {
+      domain: 'drawing',
+      id: drawing.id,
+      fields: stampFields(drawingSyncFields(drawing), {
+        l: 0,
+        t: drawing.updatedAt,
+        a: drawing.actorId || 'local',
       }),
     }
   }
@@ -403,4 +436,29 @@ export function projectCalendarEvents(state: SyncState): CalendarEvent[] {
     if (event) events.push(event)
   }
   return events
+}
+
+export function projectDrawing(entity: SyncEntity): DrawingRecord | null {
+  const strokes = stringField(entity.fields, 'strokes')
+  if (!strokes) return null
+  const data = parseDrawingJson(strokes)
+  if (!data) return null
+
+  const latest = latestStamp(entity.fields)
+  return {
+    id: entity.id,
+    data,
+    updatedAt: latest?.t ?? 0,
+    actorId: latest?.a ?? 'local',
+  }
+}
+
+export function projectDrawings(state: SyncState): DrawingRecord[] {
+  const drawings: DrawingRecord[] = []
+  for (const entity of Object.values(state.entities)) {
+    if (entity.domain !== 'drawing') continue
+    const drawing = projectDrawing(entity)
+    if (drawing) drawings.push(drawing)
+  }
+  return drawings
 }

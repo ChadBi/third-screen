@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { EventPriority, MessageEvent, Presence, RuleSet, Visibility } from '../core/model'
 import { ME_ID } from '../data/seed'
 import { useSpaceStore } from '../stores/spaceStore'
 import { useDocStore } from '../stores/docStore'
 import { AiPanel } from './AiPanel'
 import { CloudPanel } from './CloudPanel'
-import { WidgetConfigPanel } from './WidgetConfigPanel'
 import { TodayPanel } from './TodayPanel'
 import { VotePanel } from './VotePanel'
+
+const EditorPanel = lazy(() =>
+  import('./EditorPanel').then((module) => ({ default: module.EditorPanel })),
+)
 
 const presenceOptions: Array<{ value: Presence; label: string; hint: string }> = [
   { value: 'here', label: '在', hint: '我回来了' },
@@ -148,7 +151,16 @@ export function ControlPage() {
 
         <AiPanel />
 
-        <WidgetConfigPanel />
+        <Suspense
+          fallback={
+            <section className="rounded-3xl bg-[var(--surface)] p-5 md:col-span-2">
+              <p className="text-xs tracking-[0.18em] text-[var(--muted)]">屏幕编辑器</p>
+              <p className="mt-2 text-[11px] text-[var(--muted)]">正在加载编辑器…</p>
+            </section>
+          }
+        >
+          <EditorPanel />
+        </Suspense>
 
         <VotePanel />
 
