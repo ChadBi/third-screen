@@ -20,7 +20,7 @@
 - PWA 安装物料：192 / 512 PNG 与 maskable 512 图标（`scripts/generate-icons.mjs` 生成），manifest 补 `id` / `categories` / `display_override`；Service Worker 预缓存图标并保留离线导航回退。
 
 ### Changed
-- 构建预算按“首屏 vs 懒加载”分开统计：首屏 JS（index.html 直接引用）≤ 170 KB，组件 renderer 单 chunk ≤ 30 KB；M2 首批后首屏 gzip 152.19 KB、首次加载 158.48 KB。
+- 构建预算按“首屏 vs 懒加载”分开统计：首屏 JS（index.html 直接引用）≤ 170 KB，组件 renderer 单 chunk ≤ 30 KB；M2 首批后首屏 gzip 152.21 KB、首次加载 158.50 KB。
 - manifest `perf.timers` 增加 `custom`；数据源新增 `feed` / `calendar` / `notebook`，`asset` 隐私改为 `local`（D043）。
 - 显示端优先渲染本地 `ScreenDoc`，缺省继续回退 v1 `ScreenSpec` 迁移结果。
 - 布局块改为同层均分高度，避免图片或长列表把整屏撑破。
