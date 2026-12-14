@@ -1,5 +1,6 @@
 import type { Mode, ModeEvent, ResetEvent, ScreenSpec, Space, SpaceEvent } from './model'
 import { safeValidateScreenSpec } from './schema'
+import type { SyncState } from './sync'
 
 export const MAX_EVENTS = 50
 export const MAX_MODE_HISTORY = 10
@@ -10,6 +11,8 @@ export interface RoomSnapshot {
   spec: ScreenSpec
   mode: Mode | null
   events: SpaceEvent[]
+  /** todo / calendar 的字段级 LWW 状态；旧快照缺省时按空状态处理（D046）。 */
+  sync?: SyncState
 }
 
 /** 旧快照没有 mode 时，用当前 spec 构造一个 preset 版本，避免破坏性迁移。 */

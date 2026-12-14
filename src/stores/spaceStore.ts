@@ -42,6 +42,13 @@ import { LocalTransport } from '../transport/local'
 import { NegotiatedTransport } from '../transport/negotiator'
 import type { Transport, TransportKind, TransportStatus } from '../transport/types'
 import { probeCapabilities } from '../platform/capabilities'
+import {
+  flushPendingOps,
+  initSync,
+  receiveOps,
+  receiveSnapshot,
+  setSyncBridge,
+} from '../data/client/sync'
 
 const SNAPSHOT_VERSION = 1
 const IS_DISPLAY =
@@ -315,6 +322,9 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
     })
     persist({ space, spec, mode, events })
 
+    // todo / calendar 的字段级同步状态独立持久化，与本机数据层共用同一空间 id（D046）。
+    void initSync(space.id)
+
     if (transport) return
 
     // 测试隔离：URL 带 noP2P 时强制走纯 Cloud，便于验证断线补发等纯云端行为。
@@ -332,6 +342,19 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
 
     transport.subscribeStatus((status) => {
       set({ status, online: status === 'online' })
+      if (status === 'online') flushPendingOps()
+    })
+
+    transport.subscribeOps((ops) => {
+      void receiveOps(ops)
+    })
+
+    setSyncBridge({
+      sendOps: (ops) => {
+        if (!transport || transport.status() === 'offline') return false
+        transport.sendOps(ops)
+        return true
+      },
     })
 
     transport.subscribeSnapshot((incoming) => {
@@ -355,6 +378,9 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
         aiCandidate: null,
       })
       persist(next)
+
+      // 新端入房或断线重连：合并快照里的 todo / calendar 全量状态。
+      void receiveSnapshot(incoming.sync)
     })
 
     transport.subscribe((event) => {

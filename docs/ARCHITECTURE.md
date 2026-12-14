@@ -225,14 +225,17 @@ DOM + CSS 令牌
 ### 8.3 客户端协议
 
 ```ts
-type ClientFrame = { kind: 'event'; event: SpaceEvent }
+type ClientFrame =
+  | { kind: 'event'; event: SpaceEvent }
+  | { kind: 'ops'; ops: SyncOp[] }          // M1：todo / calendar 字段级同步（D046 / D055）
 type ServerFrame =
   | { kind: 'snapshot'; state: RoomSnapshot }
   | { kind: 'event'; event: SpaceEvent }
+  | { kind: 'ops'; ops: SyncOp[]; from?: string }
   | { kind: 'error'; message: string }
 ```
 
-`CloudTransport` 在断线时把事件放进最多 50 条的有界队列，重连成功后按序补发；客户端与服务端都用事件 `id` 去重。
+`CloudTransport` 在断线时把事件放进最多 50 条的有界队列，重连成功后按序补发；客户端与服务端都用事件 `id` 去重。`SyncOp` 只带变化字段与 `{ l, t, a }` 戳，服务端逐字段校验后合并进 `RoomSnapshot.sync` 并广播；删除用 `deleted` 墓碑字段表达，字段级 LWW 与 op id 去重保证先删后改不复活、重放不重复。
 
 ### 8.4 AI 代理
 

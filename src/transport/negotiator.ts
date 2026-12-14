@@ -1,5 +1,6 @@
 import type { SpaceEvent } from '../core/model'
 import type { RoomSnapshot } from '../core/room'
+import type { SyncOp } from '../core/sync'
 import type { Transport, TransportStatus, TransportKind, Unsubscribe } from './types'
 import { CloudTransport } from './cloud'
 import { P2PTransport } from './p2p'
@@ -13,6 +14,7 @@ export interface NegotiatedTransportOptions {
 }
 
 type Handler = (event: SpaceEvent) => void
+type OpsHandler = (ops: SyncOp[]) => void
 type SnapshotHandler = (snapshot: RoomSnapshot) => void
 type StatusHandler = (status: TransportStatus) => void
 
@@ -37,6 +39,7 @@ export class NegotiatedTransport implements Transport {
   kind: TransportKind = 'cloud'
 
   private eventHandlers = new Set<Handler>()
+  private opsHandlers = new Set<OpsHandler>()
   private snapshotHandlers = new Set<SnapshotHandler>()
   private statusHandlers = new Set<StatusHandler>()
   private currentStatus: TransportStatus = 'offline'
@@ -68,6 +71,11 @@ export class NegotiatedTransport implements Transport {
     return () => this.eventHandlers.delete(handler)
   }
 
+  subscribeOps(handler: OpsHandler): Unsubscribe {
+    this.opsHandlers.add(handler)
+    return () => this.opsHandlers.delete(handler)
+  }
+
   subscribeSnapshot(handler: SnapshotHandler): Unsubscribe {
     this.snapshotHandlers.add(handler)
     return () => this.snapshotHandlers.delete(handler)
@@ -87,6 +95,15 @@ export class NegotiatedTransport implements Transport {
     this.cloud?.send(event)
   }
 
+  sendOps(ops: SyncOp[]): void {
+    if (ops.length === 0) return
+    if (this.active === 'p2p' && this.p2p && this.p2p.status() === 'online') {
+      this.p2p.sendOps(ops)
+      return
+    }
+    this.cloud?.sendOps(ops)
+  }
+
   status(): TransportStatus {
     return this.currentStatus
   }
@@ -101,6 +118,7 @@ export class NegotiatedTransport implements Transport {
     this.kind = 'cloud'
     this.currentStatus = 'offline'
     this.eventHandlers.clear()
+    this.opsHandlers.clear()
     this.snapshotHandlers.clear()
     this.statusHandlers.clear()
   }
@@ -110,6 +128,7 @@ export class NegotiatedTransport implements Transport {
     onStatus?: (status: TransportStatus) => void,
   ): void {
     transport.subscribe((event) => this.dispatchEvent(event))
+    transport.subscribeOps((ops) => this.dispatchOps(ops))
     transport.subscribeSnapshot((snapshot) => this.dispatchSnapshot(snapshot))
     transport.subscribeStatus(onStatus ?? (() => this.recomputeStatus()))
   }
@@ -182,6 +201,10 @@ export class NegotiatedTransport implements Transport {
 
   private dispatchEvent(event: SpaceEvent): void {
     for (const handler of this.eventHandlers) handler(event)
+  }
+
+  private dispatchOps(ops: SyncOp[]): void {
+    for (const handler of this.opsHandlers) handler(ops)
   }
 
   private dispatchSnapshot(snapshot: RoomSnapshot): void {

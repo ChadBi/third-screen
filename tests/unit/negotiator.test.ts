@@ -18,9 +18,11 @@ vi.mock('../../src/transport/cloud', () => ({
     }
     connect = vi.fn(async () => {})
     subscribe = vi.fn(() => () => {})
+    subscribeOps = vi.fn(() => () => {})
     subscribeSnapshot = vi.fn(() => () => {})
     subscribeStatus = vi.fn(() => () => {})
     send = vi.fn()
+    sendOps = vi.fn()
     sendSignal = vi.fn()
     status = vi.fn(() => 'online')
     close = vi.fn()
@@ -36,9 +38,11 @@ vi.mock('../../src/transport/p2p', () => ({
     }
     connect = vi.fn(async () => {})
     subscribe = vi.fn(() => () => {})
+    subscribeOps = vi.fn(() => () => {})
     subscribeSnapshot = vi.fn(() => () => {})
     subscribeStatus = vi.fn(() => () => {})
     send = vi.fn()
+    sendOps = vi.fn()
     status = vi.fn(() => 'online')
     close = vi.fn()
   },

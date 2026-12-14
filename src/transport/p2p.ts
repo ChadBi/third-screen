@@ -1,6 +1,7 @@
 import type { SpaceEvent } from '../core/model'
 import { isShareableEvent } from '../core/room'
 import type { RoomSnapshot } from '../core/room'
+import type { SyncOp } from '../core/sync'
 import type { Transport, TransportStatus, Unsubscribe } from './types'
 
 export type PresenceFrame =
@@ -43,6 +44,7 @@ interface Peer {
 }
 
 type Handler = (event: SpaceEvent) => void
+type OpsHandler = (ops: SyncOp[]) => void
 type SnapshotHandler = (snapshot: RoomSnapshot) => void
 type StatusHandler = (status: TransportStatus) => void
 
@@ -59,6 +61,7 @@ export class P2PTransport implements Transport {
 
   private peers = new Map<string, Peer>()
   private handlers = new Set<Handler>()
+  private opsHandlers = new Set<OpsHandler>()
   private snapshotHandlers = new Set<SnapshotHandler>()
   private statusHandlers = new Set<StatusHandler>()
   private currentStatus: TransportStatus = 'offline'
@@ -93,6 +96,11 @@ export class P2PTransport implements Transport {
     return () => this.handlers.delete(handler)
   }
 
+  subscribeOps(handler: OpsHandler): Unsubscribe {
+    this.opsHandlers.add(handler)
+    return () => this.opsHandlers.delete(handler)
+  }
+
   subscribeSnapshot(handler: SnapshotHandler): Unsubscribe {
     this.snapshotHandlers.add(handler)
     return () => this.snapshotHandlers.delete(handler)
@@ -113,6 +121,15 @@ export class P2PTransport implements Transport {
     }
   }
 
+  /** todo / calendar op 只含空间可见文本元数据，无 private 分支（D043）。 */
+  sendOps(ops: SyncOp[]): void {
+    if (ops.length === 0) return
+    const payload = JSON.stringify({ kind: 'ops', ops })
+    for (const peer of this.peers.values()) {
+      if (peer.state === 'open' && peer.channel) this.sendToChannel(peer, payload)
+    }
+  }
+
   status(): TransportStatus {
     return this.currentStatus
   }
@@ -125,6 +142,7 @@ export class P2PTransport implements Transport {
     this.signaling.onPresence = undefined
     this.readyFired = false
     this.handlers.clear()
+    this.opsHandlers.clear()
     this.snapshotHandlers.clear()
     this.statusHandlers.clear()
     this.setStatus('offline')
@@ -275,6 +293,11 @@ export class P2PTransport implements Transport {
       if (obj.kind === 'pong') {
         peer.missedPings = 0
         peer.pendingPing = false
+        return
+      }
+      if (obj.kind === 'ops' && Array.isArray(obj.ops)) {
+        const ops = obj.ops as SyncOp[]
+        for (const handler of this.opsHandlers) handler(ops)
         return
       }
     }

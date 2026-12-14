@@ -10,14 +10,18 @@
 - 本机数据层：IndexedDB 保存相册照片/缩略图、待办、日历事件与记事本正文；同浏览器标签页通过 BroadcastChannel 刷新（D049）。
 - 控制端最小配置入口：添加组件、改 props / 尺寸、导入照片、增删待办与日历事件、记事本自动保存（D050）。
 - `todo` 200 条窗口化（低配固定 5 条）、`clock` 分钟边界刷新、轮播 5–3600 秒且低配下限 10 秒（D047）。
+- `todo` / `calendar` 跨端同步：新增 `ops` 协议帧与字段级 LWW（lamport / 时刻 / actor 全序），删除走 `deleted` 墓碑；房间快照携带 `sync` 状态，重连按字段合并并回推本地胜出项；op id 去重保证断线重放不重复（D046 / D055）。
+- PWA 安装物料：192 / 512 PNG 与 maskable 512 图标（`scripts/generate-icons.mjs` 生成），manifest 补 `id` / `categories` / `display_override`；Service Worker 预缓存图标并保留离线导航回退。
 
 ### Changed
 - manifest `perf.timers` 增加 `custom`；数据源新增 `feed` / `calendar` / `notebook`，`asset` 隐私改为 `local`（D043）。
 - 显示端优先渲染本地 `ScreenDoc`，缺省继续回退 v1 `ScreenSpec` 迁移结果。
 - 布局块改为同层均分高度，避免图片或长列表把整屏撑破。
+- `Transport` 接口新增 `subscribeOps` / `sendOps`，三种实现（local / cloud / p2p）与协调器保持同一契约；`CloudTransport` 离线队列可缓存 ops 帧。
+- `Room` DO 对 ops 逐字段 zod 校验后写入快照并广播给所有端（含发送端）；快照新增可选 `sync` 字段，旧快照按空状态兼容。
 
 ### Notes
-- 本 PR 只落地 M1 组件与本机数据面；`todo` / `calendar` 跨端同步帧与合并留给 D046 后续，`album` / `notebook` 按 D043 永不同步。
+- `todo` / `calendar` 已有跨端同步与离线合并单测；双机真机与 Lighthouse 安装性检查需在真实环境补测。`album` / `notebook` 按 D043 永不同步。
 
 ### Changed
 - 产品定位重构为「旧手机万金油平台」：一句话造屏，覆盖宿舍、居家办公、玄关、工位等任意场景；作废 3 模板 / 8 组件 / 4 规则 MVP 边界（D037）。
