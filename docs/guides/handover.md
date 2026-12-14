@@ -74,7 +74,27 @@ sha256sum -c SHA256SUMS.txt
 4. 退出或切换空间在屏端设置（右下角 `···`）的「空间连接」里；退出后回到单机，本机内容与照片保留。
 5. 不新增摄像头权限，**扫码加入未做**，只能手输 6 位数字。
 
-> 加入空间依赖云端 Worker。本次检查中 `https://third-screen.chadbi1978.workers.dev/health` 从当前环境不可达（HTTP 000），线上 Worker 是否在线、是否已升到 `2.1.0` **未确认**；如果连不上，加入空间会失败。需要稳定使用请先确认 Worker，或按 [README](../../README.md) 的部署步骤自建一套。
+> **加入空间依赖云端 Worker，而线上 Worker 的健康检查当前无法确认。**
+> 本次检查 `https://third-screen.chadbi1978.workers.dev/health` 返回 **HTTP 000（不可达）**，所以线上 Worker 是否在线、是否已升到 `2.1.0` 都**没有确认**。加入空间失败时，先查 Worker 与构建注入，不要先怀疑屏端：
+>
+> 1. `curl -s https://<你的-worker>/health`：应返回 `{"status":"ok","version":"2.1.0",...}`；返回 000、超时、404 或 HTML 就是 Worker 没部署或域名不对。
+> 2. Web 构建是否注入 `VITE_API_BASE`：没注入时 `/api/...` 会打到站点自己的域名（Pages 上通常 404）。
+> 3. APK 打包是否注入同一个 Worker：未注入时 App 回落线上 `https://third-screen.chadbi1978.workers.dev`，自建必须重新打包。
+> 4. 配对码是否超过 10 分钟，或控制端是否换过空间。
+>
+> 最短自建步骤：
+>
+> ```bash
+> pnpm install
+> pnpm exec wrangler login
+> pnpm deploy:api        # 得到 https://third-screen.<subdomain>.workers.dev
+> curl https://third-screen.<subdomain>.workers.dev/health    # 应返回 version 2.1.0
+>
+> VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm deploy:web
+> VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm build:android:debug   # 可选
+> ```
+>
+> AI 造屏另需 `pnpm exec wrangler secret put AI_API_KEY`。完整说明见 [上手指南 4.3 / 4.4](./quick-start.md) 与 [README](../../README.md)。
 
 ### 2.3 控制端怎么进
 
@@ -103,7 +123,7 @@ sha256sum -c SHA256SUMS.txt
 
 ### 2.6 更完整的上手路径
 
-安装、配对、模板、一句话造屏、编辑器、离线与常见问题都在 [上手指南](./quick-start.md)。该文标题仍写 v2.0.0，安装包名与版本号请以本文为准；v2.1.0 新增的照片上屏、夜间守护细节以本文第 2.4 / 2.5 节为准。
+安装、配对、加入空间、照片上屏、夜间守护、模板、一句话造屏、编辑器、离线与常见问题都在 [上手指南](./quick-start.md)。该文已同步到 v2.1.0，本文只做交付视角的摘要。
 
 ---
 
@@ -126,7 +146,7 @@ a4ae2808cc5a05546c0033d9a00401b3c97671b9329a2de0faf1d9f9e938da72  third-screen-2
 dca675d4c487d4436a3e484f4e5b28a1575a8c1e862b70ad50f4e301ff30ff60  web-dist.zip
 ```
 
-两个 APK 哈希相同，原因见 2.1；不是上传错误。
+两个 APK 哈希相同，说明见 2.1；不是上传错误。
 
 ---
 
@@ -149,7 +169,7 @@ dca675d4c487d4436a3e484f4e5b28a1575a8c1e862b70ad50f4e301ff30ff60  web-dist.zip
 - **无 iOS**：不支持 iOS，也不在路线图内。
 - **云端照片不落库**：照片只走 P2P 直传、只存屏端本机；跨网络（无直连）发照片一定失败，控制端只给提示与重试，不做云端中转。
 - **AI 真实模型未回归**：26 条回归集全部在 `AI_MOCK=1` 下跑 mock，真实模型的生成质量、拒绝率与时延没有数据；不能据此声称「一句话造屏已达标」。
-- **线上 Worker 状态未确认**：本次检查 `workers.dev` 的 `/health` 不可达（HTTP 000），线上 Worker 是否在跑、是否已升到 2.1.0 未确认；线上前端可访问但部署版本号未核对。
+- **线上 Worker 状态未确认**：本次检查 `workers.dev` 的 `/health` 返回 HTTP 000，线上 Worker 是否在跑、是否已升到 2.1.0 未确认；线上前端可访问但部署版本号未核对。加入空间失败时先按 2.2 的排查顺序查 Worker 与 `VITE_API_BASE`。
 - **扫码加入未做**：只能手输 6 位配对码，摄像头权限未申请（Q022）。
 - **夜间守护只按本机时间**：不读地理位置、不跟日出日落，跨时区需要手动改时段。
 - **导出不完整**：控制端「导出空间数据（JSON）」不含 `ScreenDoc`、相册引用与记事本正文，不能当完整备份。
