@@ -2,6 +2,28 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [2.1.1] - 2026-12-15
+
+> 补丁版：空间页与屏端设置支持自定义 Worker 地址，配 HTTPS 校验、`/health` 探测与切换后令牌校验；发布说明见 `docs/releases/v2.1.1.md`。
+
+### Added
+
+- 控制端「云端空间」、屏端「加入空间」与屏端设置新增「高级：服务器地址」（D086）：可填自建 Worker 的 HTTPS 地址，保存前探测 `/health` 并显示版本与可达性；非法或不可达不保存，留空恢复默认（打包时的 `VITE_API_BASE`，App 未注入时回落线上 Worker）。地址只存本机，不进 `ScreenDoc`、不同步、不导出；切换后立即重连并核对当前空间令牌，失效时提示重新加入。
+- 地址校验为纯函数（`src/core/api-base.ts`）：只接受 HTTPS（本机回环允许 HTTP），拒绝路径、查询参数、`#`、用户名密码与超长输入；本机存的坏值读取时自愈清掉。
+- `/health` 探测区分可达、不健康、HTTP 错误、非本屏 Worker、超时与不可达六种结论，界面直接给可读文案与实测版本（6 秒超时）。
+- 切换地址后按 `ok` / `invalid` / `missing` / `offline` / `server` 五种结果提示：只有令牌失效与空间不存在要求重新加入，连通时自动刷新配对码；旧配对码在切换时清掉。
+
+### Docs
+
+- 新增 `docs/releases/v2.1.1.md` 发布说明（自定义服务器地址、校验与探测规则、令牌校验、包体与已知限制）。
+- `docs/guides/handover.md` 与 `docs/guides/quick-start.md` 同步到 v2.1.1，补自建服务器地址的排查步骤与升级说明。
+
+### Notes
+
+- 版本口径：`2.1.1`，Android / 鸿蒙 `versionCode 20101` / `versionName 2.1.1`，Worker `/health` 同步为 `2.1.1`。
+- 包体（本机 `pnpm check:budget`）：首屏 JS gzip **69.29 KB**、首次加载合计 **76.48 KB**、CSS 6.67 KB，与 v2.1.0 基本持平。
+- 已知限制：自建域名与证书未在真机验证、APK 仍为 debug 签名、鸿蒙未编译，详见发布说明第 8 节。
+
 ## [2.1.0] - 2026-12-15
 
 > 显示端接入空间与照片上屏，加夜间守护、10 个场景模板与鸿蒙 Web 壳；发布说明见 `docs/releases/v2.1.0.md`。

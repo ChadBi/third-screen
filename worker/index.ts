@@ -22,7 +22,7 @@ import { handleWeather } from './weather'
 
 export { Registry, Room }
 
-const VERSION = '2.1.0'
+const VERSION = '2.1.1'
 const SPACE_ID_PATTERN = /^[a-z0-9]{8,32}$/
 const ROOM_ROUTE = /^\/api\/rooms\/([a-z0-9]{8,32})\/(ws|snapshot|code)$/
 

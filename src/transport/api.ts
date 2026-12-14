@@ -1,15 +1,10 @@
 import type { ScreenDoc } from '../core/spec/types'
 import { formatIssues, validateDoc } from '../core/spec/validate'
 import type { AiCompileResult, AiIssue, Intent } from '../ai/types'
-import { isNativeShell } from '../platform/native'
+import { getApiBaseUrl } from './api-base'
 
 const SESSION_KEY = 'third-screen:cloud:v1'
 const SPACE_ID_PATTERN = /^[a-z0-9]{8,32}$/
-/**
- * App 的 WebView 同源是 https://localhost，没有 Worker；
- * 未注入 VITE_API_BASE 时回落线上 Worker，否则安装包永远只能单机。
- */
-const DEFAULT_NATIVE_API_BASE = 'https://third-screen.chadbi1978.workers.dev'
 
 export interface CloudSession {
   spaceId: string
@@ -37,16 +32,6 @@ export class SpaceApiError extends Error {
     this.name = 'SpaceApiError'
     this.reason = reason
   }
-}
-
-export function getApiBaseUrl(): string {
-  const configured = import.meta.env.VITE_API_BASE
-  if (typeof configured === 'string' && configured.trim()) {
-    return configured.trim().replace(/\/+$/, '')
-  }
-  // 开发环境走 Vite 代理；只有打包后的 App 才需要绝对地址
-  if (isNativeShell() && !import.meta.env.DEV) return DEFAULT_NATIVE_API_BASE
-  return ''
 }
 
 function apiUrl(path: string): string {

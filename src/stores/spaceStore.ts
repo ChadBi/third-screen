@@ -34,14 +34,16 @@ import {
   clearCloudSession,
   compilePromptRequest,
   createSpaceRequest,
-  getApiBaseUrl,
   issuePairingCodeRequest,
   joinSpaceRequest,
+  probeSpaceRequest,
   resolveCloudSession,
   saveCloudSession,
 } from '../transport/api'
 import type { Intent } from '../ai/types'
-import type { CloudSession, PairingInfo } from '../transport/api'
+import type { CloudSession, LinkProbe, PairingInfo } from '../transport/api'
+import { getApiBaseUrl, writeApiBaseOverride } from '../transport/api-base'
+import { describeSessionSwitch } from '../core/api-base'
 import { LocalTransport } from '../transport/local'
 import { NegotiatedTransport } from '../transport/negotiator'
 import type { Transport, TransportKind, TransportStatus } from '../transport/types'
@@ -86,6 +88,11 @@ interface SpaceStore {
   transportKind: TransportKind
   cloud: CloudSession | null
   pairing: PairingInfo | null
+  /** 当前生效的 Worker 地址；空串表示与页面同源。 */
+  apiBase: string
+  /** 切换地址后的令牌校验结果，invalid / missing 时界面提示重新加入。 */
+  apiBaseLink: 'unknown' | 'checking' | LinkProbe
+  apiBaseNotice: string | null
   cloudBusy: boolean
   cloudError: string | null
   aiBusy: boolean
@@ -112,6 +119,8 @@ interface SpaceStore {
   exportSpaceData: () => void
   createCloudSpace: (name: string) => Promise<void>
   joinCloudSpace: (code: string) => Promise<void>
+  /** 保存自定义服务器地址（null 恢复默认），并重连 / 校验当前令牌。 */
+  commitApiBase: (base: string | null) => Promise<void>
   refreshPairingCode: () => Promise<void>
   leaveCloud: () => void
   /** 屏端离线横幅上的「重试」：立即重连，不等指数退避。 */
@@ -214,7 +223,9 @@ function nextTargetDate(days = 30): string {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-type StoreSet = (partial: Partial<SpaceStore>) => void
+type StoreSet = (
+  partial: Partial<SpaceStore> | ((state: SpaceStore) => Partial<SpaceStore>),
+) => void
 
 /** 模板、配色、组件、句子四类微调都收敛到这里，保证同步与历史行为一致。 */
 function commitMode(
@@ -253,6 +264,118 @@ function commitMode(
     todayNotice: notice,
   })
   persist(next)
+}
+
+/**
+ * 建连与订阅的唯一入口：首次初始化与切换服务器地址都走这里，
+ * 保证旧连接彻底关掉、新地址重新握手。
+ */
+function mountTransport(
+  session: CloudSession | null,
+  spaceId: string,
+  set: StoreSet,
+  get: () => SpaceStore,
+): void {
+  transport?.close()
+
+  // 测试隔离：URL 带 noP2P 时强制走纯 Cloud，便于验证断线补发等纯云端行为。
+  const disableP2P =
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('noP2P')
+
+  transport = session
+    ? new NegotiatedTransport({
+        token: session.token,
+        baseUrl: getApiBaseUrl(),
+        webRTCSupported: probeCapabilities().webRTC && !disableP2P,
+        onKindChange: (kind) => set({ transportKind: kind }),
+      })
+    : new LocalTransport()
+
+  transport.subscribeStatus((status) => {
+    set({ status, online: status === 'online' })
+    if (status === 'online') flushPendingOps()
+  })
+
+  transport.subscribeOps((ops) => {
+    void receiveOps(ops)
+  })
+
+  setSyncBridge({
+    sendOps: (ops) => {
+      if (!transport || transport.status() === 'offline') return false
+      transport.sendOps(ops)
+      return true
+    },
+  })
+
+  // 照片只走直连：bridge 不缓存、不排队，没有 P2P 时明确返回 none（D084）。
+  setPhotoBridge({
+    link: () => transport?.photoLink() ?? 'none',
+    send: (frame) => transport?.sendPhoto(frame) ?? -1,
+    subscribe: (handler) => transport?.subscribePhoto(handler) ?? (() => {}),
+  })
+
+  transport.subscribeSnapshot((incoming) => {
+    if (session && incoming.space.id !== session.spaceId) return
+
+    const validation = safeValidateScreenSpec(incoming.spec)
+    if (!validation.ok) return
+
+    const snapshot: RoomSnapshot = {
+      space: incoming.space,
+      spec: validation.spec,
+      mode: normalizeMode(incoming.mode, validation.spec),
+      events: incoming.events.filter((event) => safeValidateSpaceEvent(event)).slice(0, MAX_EVENTS),
+    }
+
+    // 快照可能早于 P2P 直达事件落库，合并而不是整表替换，避免消息短暂消失（FLAKE-01）。
+    const local: RoomSnapshot = {
+      space: get().space ?? snapshot.space,
+      spec: get().spec ?? snapshot.spec,
+      mode: get().mode,
+      events: get().events,
+    }
+    const next = mergeRoomSnapshot(local, snapshot)
+
+    set({
+      space: next.space,
+      spec: next.spec,
+      mode: next.mode,
+      events: next.events,
+      aiCandidate: null,
+    })
+    persist(next)
+
+    // 新端入房或断线重连：合并快照里的 todo / calendar 全量状态。
+    void receiveSnapshot(incoming.sync)
+  })
+
+  transport.subscribe((event) => {
+    if (!safeValidateSpaceEvent(event)) return
+
+    set((state) => {
+      if (!state.space || !state.spec) return state
+
+      const current: RoomSnapshot = {
+        space: state.space,
+        spec: state.spec,
+        mode: state.mode,
+        events: state.events,
+      }
+      const next = reduceRoom(current, event)
+      if (next === current) return state
+
+      persist(next)
+      return {
+        space: next.space,
+        spec: next.spec,
+        mode: next.mode,
+        events: next.events,
+      }
+    })
+  })
+
+  void transport.connect(spaceId)
 }
 
 const MAIN_VARIANTS = ['presence', 'countdown', 'note', 'list', 'metric'] as const
@@ -294,6 +417,9 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
   transportKind: 'local',
   cloud: null,
   pairing: null,
+  apiBase: getApiBaseUrl(),
+  apiBaseLink: 'unknown',
+  apiBaseNotice: null,
   cloudBusy: false,
   cloudError: null,
   aiBusy: false,
@@ -337,105 +463,7 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
     void initSync(space.id)
 
     if (transport) return
-
-    // 测试隔离：URL 带 noP2P 时强制走纯 Cloud，便于验证断线补发等纯云端行为。
-    const disableP2P =
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).has('noP2P')
-    transport = session
-      ? new NegotiatedTransport({
-          token: session.token,
-          baseUrl: getApiBaseUrl(),
-          webRTCSupported: probeCapabilities().webRTC && !disableP2P,
-          onKindChange: (kind) => set({ transportKind: kind }),
-        })
-      : new LocalTransport()
-
-    transport.subscribeStatus((status) => {
-      set({ status, online: status === 'online' })
-      if (status === 'online') flushPendingOps()
-    })
-
-    transport.subscribeOps((ops) => {
-      void receiveOps(ops)
-    })
-
-    setSyncBridge({
-      sendOps: (ops) => {
-        if (!transport || transport.status() === 'offline') return false
-        transport.sendOps(ops)
-        return true
-      },
-    })
-
-    // 照片只走直连：bridge 不缓存、不排队，没有 P2P 时明确返回 none（D084）。
-    setPhotoBridge({
-      link: () => transport?.photoLink() ?? 'none',
-      send: (frame) => transport?.sendPhoto(frame) ?? -1,
-      subscribe: (handler) => transport?.subscribePhoto(handler) ?? (() => {}),
-    })
-
-    transport.subscribeSnapshot((incoming) => {
-      if (session && incoming.space.id !== session.spaceId) return
-
-      const validation = safeValidateScreenSpec(incoming.spec)
-      if (!validation.ok) return
-
-      const snapshot: RoomSnapshot = {
-        space: incoming.space,
-        spec: validation.spec,
-        mode: normalizeMode(incoming.mode, validation.spec),
-        events: incoming.events.filter((event) => safeValidateSpaceEvent(event)).slice(0, MAX_EVENTS),
-      }
-
-      // 快照可能早于 P2P 直达事件落库，合并而不是整表替换，避免消息短暂消失（FLAKE-01）。
-      const local: RoomSnapshot = {
-        space: get().space ?? snapshot.space,
-        spec: get().spec ?? snapshot.spec,
-        mode: get().mode,
-        events: get().events,
-      }
-      const next = mergeRoomSnapshot(local, snapshot)
-
-      set({
-        space: next.space,
-        spec: next.spec,
-        mode: next.mode,
-        events: next.events,
-        aiCandidate: null,
-      })
-      persist(next)
-
-      // 新端入房或断线重连：合并快照里的 todo / calendar 全量状态。
-      void receiveSnapshot(incoming.sync)
-    })
-
-    transport.subscribe((event) => {
-      if (!safeValidateSpaceEvent(event)) return
-
-      set((state) => {
-        if (!state.space || !state.spec) return state
-
-        const current: RoomSnapshot = {
-          space: state.space,
-          spec: state.spec,
-          mode: state.mode,
-          events: state.events,
-        }
-        const next = reduceRoom(current, event)
-        if (next === current) return state
-
-        persist(next)
-        return {
-          space: next.space,
-          spec: next.spec,
-          mode: next.mode,
-          events: next.events,
-        }
-      })
-    })
-
-    void transport.connect(space.id)
+    mountTransport(session, space.id, set, get)
   },
 
   sendNote: (text, options) => {
@@ -882,6 +910,36 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
     } catch (error) {
       set({ cloudError: errorMessage(error), cloudBusy: false })
     }
+  },
+
+  commitApiBase: async (base) => {
+    writeApiBaseOverride(base)
+
+    const { cloud, space } = get()
+    set({
+      apiBase: getApiBaseUrl(),
+      apiBaseLink: 'unknown',
+      apiBaseNotice: null,
+      // 旧配对码属于旧服务器，切换后必须重新签发。
+      pairing: null,
+      cloudError: null,
+    })
+
+    if (!cloud || !space) {
+      set({
+        apiBaseNotice: base ? '服务器地址已保存，加入空间时生效' : '已恢复默认服务器地址',
+      })
+      return
+    }
+
+    set({ transportKind: 'cloud', status: 'connecting', apiBaseLink: 'checking' })
+    mountTransport(cloud, space.id, set, get)
+
+    const link = await probeSpaceRequest(cloud)
+    const check = describeSessionSwitch(link)
+    set({ apiBaseLink: link, apiBaseNotice: check.message, pairing: null })
+
+    if (link === 'ok') void get().refreshPairingCode()
   },
 
   refreshPairingCode: async () => {
