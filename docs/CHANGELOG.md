@@ -28,6 +28,13 @@
 - `todo` / `calendar` 跨端同步：新增 `ops` 协议帧与字段级 LWW（lamport / 时刻 / actor 全序），删除走 `deleted` 墓碑；房间快照携带 `sync` 状态，重连按字段合并并回推本地胜出项；op id 去重保证断线重放不重复（D046 / D055）。
 - PWA 安装物料：192 / 512 PNG 与 maskable 512 图标（`scripts/generate-icons.mjs` 生成），manifest 补 `id` / `categories` / `display_override`；Service Worker 预缓存图标并保留离线导航回退。
 
+### Fixed
+- 控制端编辑 ScreenDoc 点「应用」后实时推送到已打开的屏端：新增 `doc` 同步域（整份 JSON、LWW，≤ 24 KB），复用 local BroadcastChannel / cloud / P2P 同一条 ops 通道；屏端经 IndexedDB `docs` 投影更新，内容未变不重发，避免回环（BUG-01 / D066）。
+- `todo` 200 条在 hero 高度下最后 8 条不可达：窗口行数改由容器实测高度与固定行高换算（视口行数 + 1 缓冲），滚动起点夹到末尾，最终一条可见可勾选（BUG-02）。
+- 相册只读屏端支持点按 / 左右滑动切图，低配同样可用；滑动后的补发 click 400 ms 内忽略，避免连跳两张（BUG-03）。
+- 记事本 `flip` 模式支持左右滑动翻页，复用 48 px 手势阈值（BUG-04）。
+- P2P 重连后消息短暂消失：房间快照与本地增量事件改为按 id 幂等合并（并集 + 时间倒序 + 上限），慢层取版本更高的一侧，两种到达顺序结果一致（FLAKE-01）。
+
 ### Changed
 - 构建预算按“首屏 vs 懒加载”分开统计：首屏 JS（index.html 直接引用）≤ 170 KB，组件 renderer 与编辑器单 chunk ≤ 30 KB；M2 第二批后首屏 gzip 145.68 KB、首次加载 152.44 KB，编辑器懒加载 12.39 KB。
 - 编辑器改为独立懒加载面板；控制端首屏不再包含属性表单与数据编辑器，首屏体积较首批下降。

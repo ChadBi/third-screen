@@ -137,6 +137,15 @@
 >
 > 共享夹具在 `tests/e2e/m1-fixtures.ts`（写 ScreenDoc、写 IndexedDB、假时钟、左滑手势）。
 > 已知缺口一律用 `test.fail(...)` 标注并写明 BUG 编号：缺陷修复后该用例会转为失败，提醒移除标记而不是偷偷变绿。
+>
+> `feat/bugfix-m1`（2026-12-15）摘除了全部 4 条 `test.fail`，并补两条确定性回归：
+>
+> - `m1-data-sync.spec.ts › 文档 props 改动应立即同步到已打开的屏端`（BUG-01：`doc` 域 op 推送）
+> - `m1-widgets.spec.ts › todo：200 条滚到底能看到最后一条`（BUG-02：窗口行数按容器高度换算）
+> - `m1-widgets.spec.ts › album：只读屏端点击/滑动切到下一张`（BUG-03）、`notebook：flip 模式左右滑动翻页`（BUG-04）
+> - 单测：`room.test.ts › mergeRoomSnapshot（FLAKE-01 回归）` 锁「快照 + 增量」幂等合并语义；`sync-schema` / `sync-reconnect` 补 `doc` 域校验与 LWW；`widgets-todo` 补 `todoWindowSize`。
+>
+> 待办窗口化口径随之改为「挂载 = 视口行数 + 1 缓冲」（720×1280 的 hero 下 22 行），不再是固定 14 行。
 
 ---
 
@@ -168,11 +177,13 @@
 > | JS 堆 | 5.6 MB | ≤ 150 MB | 通过 |
 > | 静止帧率 | 62.3 fps | ≥ 30 fps | 通过 |
 > | 轮播帧率 | 62.5 fps | ≥ 24 fps | 通过 |
-> | 200 条待办滚动帧率 | 62.5 fps，挂载 14 行 | ≥ 30 fps，≤ 20 行 | 通过 |
+> | 200 条待办滚动帧率 | 62.5 fps，挂载 22 行 | ≥ 30 fps，挂载 ≤ 24 行 | 通过 |
 > | 首屏 JS（gzip） | 145.68 KB | ≤ 170 KB | 通过（`pnpm check:budget`） |
 > | 首次加载合计（gzip） | 152.44 KB | ≤ 280 KB | 通过 |
 >
 > 局限：headless Chromium + 桌面 CPU，只能当回归趋势；Android 8 实体机长稳与真实 60Hz 屏仍需人工记录。实测原始数据写入 `tests/perf/results/m1-perf.json`（不入库）。
+>
+> `feat/bugfix-m1` 复测（2026-12-15，修 BUG-02 后窗口由 14 行变 22 行）：首屏可交互 752 ms、最长任务 194 ms、静止 62.3 fps、轮播 62.5 fps、200 条滚动 62.5 fps（挂载 22 行，长任务 0）。帧率与长任务未退化，挂载行数上限同步由 20 调为 24（= 视口行数 21 + 1 缓冲）。首屏 JS 146.37 KB gzip、首次加载 153.13 KB。
 
 ---
 
