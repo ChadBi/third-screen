@@ -1,0 +1,271 @@
+name: Release
+
+# 推送 v* 标签即发布：构建 web 与双 ABI debug APK，附带校验和，自动创建 GitHub Release。
+# 正文取 docs/releases/<tag>.md，标签必须与 package.json 的版本一致。
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 已存在的版本标签（如 v2.0.0），用于重跑发布
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  guard:
+    name: 版本一致性
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 校验标签与 package.json 一致
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          if [ "v${VERSION}" != "$TAG" ]; then
+            echo "标签 ${TAG} 与 package.json 版本 ${VERSION} 不一致" >&2
+            exit 1
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "发布版本：${VERSION}"
+
+  web:
+    name: web 构建
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: '1'
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: 安装 Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 构建
+        run: pnpm build
+
+      - name: 预算检查
+        run: pnpm check:budget
+
+      - name: 打包 dist
+        run: |
+          set -euo pipefail
+          cd dist
+          zip -qr ../web-dist.zip .
+          cd ..
+          ls -lh web-dist.zip
+
+      - name: 上传 web 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web-dist.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    name: android debug apk
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CI: '1'
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: 安装 Node 22
+        uses: actions/setup-node@v4
+        with:
+          # Capacitor 8 的 CLI 要求 Node >= 22
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: 准备 Android SDK
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          CMDLINE_TOOLS="$(ls -d "$SDK_ROOT"/cmdline-tools/*/bin | tail -1)"
+          export PATH="$CMDLINE_TOOLS:$PATH"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          yes | sdkmanager --licenses > /dev/null || true
+          CANDIDATES="$(sdkmanager --list | awk '{print $1}' | grep -xE 'platforms;android-[0-9]+' | sort -u -V)"
+          PLATFORM="$(echo "$CANDIDATES" | tail -1)"
+          if [ -z "$PLATFORM" ]; then
+            echo "没有找到可用的 Android platform" >&2
+            exit 1
+          fi
+          echo "使用 $PLATFORM"
+          sdkmanager --install "$PLATFORM" "platform-tools"
+
+      - name: Gradle 缓存
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 打包契约校验
+        run: pnpm check:android
+
+      - name: 构建 debug APK
+        # 共享 runner 的 Maven Central 会 429，退避重试三次，避免整条流水线被一次限流卡死。
+        run: |
+          attempt=1
+          until pnpm build:android:debug -- --refresh-dependencies; do
+            if [ "$attempt" -ge 3 ]; then
+              echo "Android 打包连续失败 3 次，放弃" >&2
+              exit 1
+            fi
+            attempt=$((attempt + 1))
+            sleep $((attempt * 15))
+          done
+
+      - name: 核对 APK 版本
+        run: |
+          set -euo pipefail
+          VERSION="${{ needs.guard.outputs.version }}"
+          # 与 android/app/build.gradle 的换算口径一致：major * 10000 + minor * 100 + patch
+          EXPECTED_CODE="$(node -e '
+            const { readFileSync } = require("node:fs")
+            const [major, minor, patch] = readFileSync("package.json", "utf8")
+              .match(/"version":\s*"([^"]+)"/)[1]
+              .split(".")
+              .map((part) => Number.parseInt(part, 10))
+            console.log(major * 10000 + minor * 100 + patch)
+          ')"
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)"
+          for apk in android/app/build/outputs/apk/debug/*.apk; do
+            echo "== $apk =="
+            BADGING="$("$aapt2" dump badging "$apk")"
+            echo "$BADGING" | grep -E "^package:|^sdkVersion|^targetSdkVersion" || true
+            echo "$BADGING" | grep -q "versionCode='${EXPECTED_CODE}'" || {
+              echo "$apk 的 versionCode 不是 ${EXPECTED_CODE}" >&2
+              exit 1
+            }
+            echo "$BADGING" | grep -q "versionName='${VERSION}'" || {
+              echo "$apk 的 versionName 不是 ${VERSION}" >&2
+              exit 1
+            }
+          done
+
+      - name: 整理 APK 名称
+        run: |
+          set -euo pipefail
+          VERSION="${{ needs.guard.outputs.version }}"
+          mkdir -p release-apk
+          for apk in android/app/build/outputs/apk/debug/*.apk; do
+            name="$(basename "$apk")"
+            case "$name" in
+              *arm64-v8a*) abi="arm64-v8a" ;;
+              *armeabi-v7a*) abi="armeabi-v7a" ;;
+              *) abi="unknown" ;;
+            esac
+            cp "$apk" "release-apk/third-screen-${VERSION}-${abi}-debug.apk"
+          done
+          ls -lh release-apk
+
+      - name: 上传 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: release-apk/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: 创建 GitHub Release
+    needs: [guard, web, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 下载产物
+        uses: actions/download-artifact@v4
+        with:
+          pattern: '{web-dist,android-debug-apk}'
+          merge-multiple: true
+          path: release-assets
+
+      - name: 生成 SHA256SUMS
+        run: |
+          set -euo pipefail
+          cd release-assets
+          ls -lh
+          sha256sum *.zip *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: 创建 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ needs.guard.outputs.tag }}"
+          NOTES="docs/releases/${TAG}.md"
+          if [ ! -f "$NOTES" ]; then
+            echo "缺少发布说明 $NOTES" >&2
+            exit 1
+          fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --title "第三块屏 ${TAG}" --notes-file "$NOTES"
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" \
+              --title "第三块屏 ${TAG}" \
+              --notes-file "$NOTES" \
+              --verify-tag \
+              release-assets/*
+          fi
+
+      - name: 核对 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ needs.guard.outputs.tag }}"
+          gh release view "$TAG" --json tagName,url,assets \
+            --jq '"release: \(.url)\n" + (.assets[] | "  \(.name)  \(.size) bytes")'

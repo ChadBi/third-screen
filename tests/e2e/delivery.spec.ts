@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('控制端显示版本与传输方式', async ({ page }) => {
   await page.goto('/')
 
-  await expect(page.getByText('v1.1.0 · 单机', { exact: true })).toBeVisible()
+  await expect(page.getByText('v2.0.0 · 单机', { exact: true })).toBeVisible()
 })
 
 test('可导出空间数据且不包含 private 留言', async ({ page }) => {

@@ -4,7 +4,7 @@
 
 闲置的旧手机 / 旧平板，说一句话就能变成此刻需要的屏：相册、时钟、信息板、待办、日历、记事本、聊天墙、语音便签、画板……用途不预设，场景不限定。核心是 **一句话造屏** 与 **可组合的组件平台**，而不是某一类固定看板。
 
-**当前状态**：v1.1.0 是旧定位（宿舍 / 合租共享屏）的封版基线，成果保留。v2 定位重构（旧手机万金油平台）已在 `docs/platform-v2` 完成文档重构，平台化技术方案见 [docs/ARCHITECTURE-V2.md](docs/ARCHITECTURE-V2.md)；M1 平台底座尚未开工，里程碑、验收标准与性能预算见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+**当前状态**：v2.0.0 已发布（2026-12-15），平台化重构交付 M1 平台底座与六组件、M2 八组件与编辑器、M3 Android 显示端壳、M4 性能与稳定性收尾。平台化技术方案见 [docs/ARCHITECTURE-V2.md](docs/ARCHITECTURE-V2.md)，里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)，发布说明见 [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md)。
 
 ---
 
@@ -20,7 +20,7 @@
 | [docs/TESTING.md](docs/TESTING.md) | 测试分层、设备矩阵、26 条 AI mock DSL v2 prompt 回归集 |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | 关键决策与理由 |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | 版本变更记录 |
-| [docs/RELEASE.md](docs/RELEASE.md) | v1.0 交付快照、部署、回滚与已知问题 |
+| [docs/RELEASE.md](docs/RELEASE.md) | v1.1 交付快照、部署、回滚与已知问题（v2.0.0 见 docs/releases） |
 | [TODO.md](TODO.md) | 里程碑执行清单与验收标准 |
 | [AGENTS.md](AGENTS.md) | Git 工作流、代码红线、协作约束 |
 | [第三块屏-项目简报.md](第三块屏-项目简报.md) | 调研过程与背景资料（历史文档） |
@@ -45,7 +45,7 @@ pnpm typecheck
 pnpm build
 ```
 
-当前可运行版本为 v1.1.0（旧定位封版）：局域网 P2P、云端同步、AI 造屏、8 组件与 3 模板、旧设备低配与离线、空间导出；控制端可查看版本与传输方式，屏端可安装为 PWA。v2 定位重构只改文档与规划，代码尚未迁移，M1 起按 [docs/ROADMAP.md](docs/ROADMAP.md) 重构。AI 需要 Worker 与云端空间，不启动 Worker 时仍可完整体验单机双标签页模式。交付与回滚见 [docs/RELEASE.md](docs/RELEASE.md)。
+当前可运行版本为 v2.0.0：14 个组件（时钟、相册、信息板、待办、日历、记事本、日程、天气、计时、聊天墙、画板、语音便签、照片墙、每日一句）、受约束布局引擎、一句话造屏 DSL v2、可视化编辑器、跨端同步（单机 / 局域网 / 云端）、PWA 与 Android 显示端壳。AI 需要 Worker 与云端空间，不启动 Worker 时仍可完整体验单机双标签页模式。发布说明与安装步骤见 [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md)，交付与回滚见 [docs/RELEASE.md](docs/RELEASE.md)。
 
 ### AI 配置
 
