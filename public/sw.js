@@ -3,8 +3,16 @@
  * 目标：断网时仍能打开应用壳，并保留屏端最后一帧（最后一帧存在 localStorage）。
  * 不缓存 /api 与 /health，避免把鉴权数据或健康检查写进缓存。
  */
-const CACHE = 'third-screen-v1'
-const SHELL = ['/', '/display', '/favicon.svg', '/manifest.webmanifest']
+const CACHE = 'third-screen-v2'
+const SHELL = [
+  '/',
+  '/display',
+  '/favicon.svg',
+  '/manifest.webmanifest',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+]
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
