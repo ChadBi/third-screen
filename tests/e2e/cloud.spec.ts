@@ -24,7 +24,7 @@ test('云端双端同步、断线补发与错误令牌拒绝', async ({ context,
   expect(space.code).toMatch(/^\d{6}$/)
 
   // noP2P 隔离：本用例验证纯 Cloud 断线补发，禁用 P2P 避免同 context 双页直连干扰。
-  const query = `?space=${encodeURIComponent(space.spaceId)}&token=${encodeURIComponent(space.token)}&noP2P=1`
+  const query = `?space=${encodeURIComponent(space.spaceId)}&token=${encodeURIComponent(space.token)}&noP2P=1&noOnboarding=1`
 
   const display = await context.newPage()
   await display.clock.install({ time: nextDaytime() })

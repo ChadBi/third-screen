@@ -78,7 +78,7 @@ export async function openDisplay(page: Page, time: Date = DAYTIME): Promise<voi
 
 /** 已安装时钟的页面再次进入屏端（重复 seed 文档后使用，避免重复 install）。 */
 export async function showDisplay(page: Page): Promise<void> {
-  await page.goto('/display')
+  await page.goto('/display?noOnboarding=1')
   await expect(page.locator('.display-root')).toBeVisible()
 }
 

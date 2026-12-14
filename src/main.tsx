@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './app/App'
 import { ErrorBoundary } from './app/ErrorBoundary'
+import { installChunkRecovery } from './platform/recovery'
+
+installChunkRecovery()
 
 // 只在生产环境注册：开发时避免 Service Worker 干扰 Vite HMR。
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

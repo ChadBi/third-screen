@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DisplayShell } from '../renderer/DisplayShell'
-import { deriveTickerSpec, getQuietState } from '../core/scheduler'
+import { DisplayOnboarding, onboardingDone } from '../renderer/DisplayOnboarding'
+import { deriveTickerSpec, getQuietState, tickerIntervalFor } from '../core/scheduler'
 import { boardFeedItems } from '../core/board'
 import { migrateScreenSpec } from '../core/spec/migrate'
 import { useClockNow } from '../renderer/clock-source'
@@ -20,7 +21,7 @@ export function DisplayPage() {
   const status = useSpaceStore((state) => state.status)
   const init = useSpaceStore((state) => state.init)
 
-  const lowPower = useDeviceStore((state) => state.lowPower)
+  const tier = useDeviceStore((state) => state.tier)
   const initDevice = useDeviceStore((state) => state.init)
 
   const editableDoc = useDocStore((state) => state.doc)
@@ -30,15 +31,26 @@ export function DisplayPage() {
   const [tickerIndex, setTickerIndex] = useState(0)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [wakeHintDismissed, setWakeHintDismissed] = useState(false)
+  const [onboardingOpen, setOnboardingOpen] = useState(false)
   const wakeState = useWakeLock(true)
 
   // App 内常亮由原生壳负责，Web Wake Lock 只作二次兜底
+  const native = useShellStore((state) => state.native)
   const initShell = useShellStore((state) => state.init)
   const nativeKeepAwake = useShellStore((state) => state.state?.keepAwake ?? false)
 
   useEffect(() => {
     void initShell()
   }, [initShell])
+
+  // 首帧稳定后再弹引导：不把引导的渲染算进首屏长任务。
+  useEffect(() => {
+    if (onboardingDone()) return
+    // 测试隔离开关：自动化用例不弹引导，避免遮挡屏端设置等真实交互。
+    if (new URLSearchParams(window.location.search).has('noOnboarding')) return
+    const timer = window.setTimeout(() => setOnboardingOpen(true), 900)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     init()
@@ -49,24 +61,30 @@ export function DisplayPage() {
     if (space) initDoc(space.id, spec)
   }, [space, spec, initDoc])
 
-  const tickerInterval = space?.rules.tickerIntervalMs ?? 20_000
+  const tickerInterval = tickerIntervalFor(space?.rules.tickerIntervalMs ?? 20_000, tier)
 
-  // 低配模式停掉 ticker 轮播；使用可编辑 v2 文档时不需要 v1 ticker。
+  // 低端停掉 ticker 轮播、中端降频；使用可编辑 v2 文档时不需要 v1 ticker。
   useEffect(() => {
-    if (lowPower || editableDoc) return
+    if (tickerInterval <= 0 || editableDoc) return
     const timer = setInterval(() => setTickerIndex((index) => index + 1), tickerInterval)
     return () => clearInterval(timer)
-  }, [tickerInterval, lowPower, editableDoc])
+  }, [tickerInterval, editableDoc])
 
+  // 有可编辑 v2 文档时不再推导 v1 快层与迁移，避免每次分钟 tick 都白算一遍。
   const liveSpec = useMemo(
-    () => (space && spec ? deriveTickerSpec(spec, space, events, now, tickerIndex) : null),
-    [space, spec, events, now, tickerIndex],
+    () =>
+      !editableDoc && space && spec
+        ? deriveTickerSpec(spec, space, events, now, tickerIndex)
+        : null,
+    [editableDoc, space, spec, events, now, tickerIndex],
   )
 
-  // 快层仍由 scheduler 推导；有可编辑 v2 文档时优先渲染文档。
   const liveDoc = useMemo(
-    () => (liveSpec ? migrateScreenSpec(liveSpec, { id: 'scr_display', now: 0 }) : null),
-    [liveSpec],
+    () =>
+      !editableDoc && liveSpec
+        ? migrateScreenSpec(liveSpec, { id: 'scr_display', now: 0 })
+        : null,
+    [editableDoc, liveSpec],
   )
   const doc = editableDoc ?? liveDoc
 
@@ -79,7 +97,7 @@ export function DisplayPage() {
     const members = space?.members ?? []
     return {
       now,
-      perfTier: lowPower ? 'low' : 'high',
+      perfTier: tier,
       mode: 'display',
       canWrite: true,
       feed: boardFeedItems(events, members, { order: 'score', now, limit: 200 }),
@@ -87,9 +105,9 @@ export function DisplayPage() {
       urgentCount: quiet?.queuedUrgent ?? 0,
       screenId: doc?.id,
     }
-  }, [doc, events, lowPower, now, quiet, space])
+  }, [doc, events, tier, now, quiet, space])
 
-  if (!space || !liveSpec || !doc) {
+  if (!space || !doc) {
     return <div className="h-[100dvh] w-full bg-[var(--bg)]" />
   }
 
@@ -104,7 +122,7 @@ export function DisplayPage() {
   return (
     <DisplayShell
       doc={doc}
-      perfTier={lowPower ? 'low' : 'high'}
+      perfTier={tier}
       showPresent={hasPresentMember}
       runtime={runtime}
       className="h-[100dvh]"
@@ -147,6 +165,10 @@ export function DisplayPage() {
       >
         <span aria-hidden="true">···</span>
       </button>
+
+      {onboardingOpen ? (
+        <DisplayOnboarding native={native} onClose={() => setOnboardingOpen(false)} />
+      ) : null}
 
       {settingsOpen ? (
         <DisplaySettings wakeState={wakeState} onClose={() => setSettingsOpen(false)} />

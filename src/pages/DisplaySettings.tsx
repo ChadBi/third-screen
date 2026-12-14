@@ -1,16 +1,17 @@
 import { useState } from 'react'
-import { describeOrientation } from '../core/device'
+import { describeOrientation, describePerfTier } from '../core/device'
 import { clearLogs, readLogs } from '../platform/logger'
 import type { WakeLockState } from '../platform/wake-lock'
 import { useDeviceStore } from '../stores/deviceStore'
-import type { LowPowerPreference } from '../stores/deviceStore'
+import type { PerfPreference } from '../stores/deviceStore'
 import { useShellStore } from '../stores/shellStore'
 import type { NativeShellState } from '../platform/native'
 
-const preferences: Array<{ value: LowPowerPreference; label: string; hint: string }> = [
+const preferences: Array<{ value: PerfPreference; label: string; hint: string }> = [
   { value: 'auto', label: '自动', hint: '按设备能力判断' },
-  { value: 'on', label: '强制低配', hint: '关动效、停轮播' },
-  { value: 'off', label: '关闭', hint: '保持完整体验' },
+  { value: 'high', label: '高端', hint: '完整动效与轮播' },
+  { value: 'mid', label: '中端', hint: '轮播降频、减动效' },
+  { value: 'low', label: '强制低配', hint: '关动效、停轮播' },
 ]
 
 const wakeLockLabel: Record<WakeLockState, string> = {
@@ -86,7 +87,7 @@ export function DisplaySettings({
   const capabilities = useDeviceStore((state) => state.capabilities)
   const battery = useDeviceStore((state) => state.battery)
   const preference = useDeviceStore((state) => state.preference)
-  const lowPower = useDeviceStore((state) => state.lowPower)
+  const tier = useDeviceStore((state) => state.tier)
   const reasons = useDeviceStore((state) => state.reasons)
   const networkLabel = useDeviceStore((state) => state.networkLabel)
   const setPreference = useDeviceStore((state) => state.setPreference)
@@ -130,8 +131,8 @@ export function DisplaySettings({
           </button>
         </div>
 
-        <p className="mt-4 text-xs tracking-[0.18em] text-[var(--muted)]">低配模式</p>
-        <div className="mt-2 grid grid-cols-3 gap-2">
+        <p className="mt-4 text-xs tracking-[0.18em] text-[var(--muted)]">性能档位</p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
           {preferences.map((option) => {
             const selected = preference === option.value
             return (
@@ -154,9 +155,7 @@ export function DisplaySettings({
         </div>
 
         <p className="mt-2 text-[11px] leading-relaxed text-[var(--muted)]">
-          {lowPower
-            ? `当前：低配运行${reasons.length > 0 ? ` · ${reasons.join('、')}` : ''}`
-            : '当前：完整模式'}
+          {`当前：${describePerfTier(tier)}模式${reasons.length > 0 ? ` · ${reasons.join('、')}` : ''}`}
         </p>
 
         <p className="mt-4 text-xs tracking-[0.18em] text-[var(--muted)]">壳能力</p>

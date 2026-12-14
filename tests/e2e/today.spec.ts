@@ -30,7 +30,7 @@ test('首次打开即有今天的屏，切换模板保留成员与规则', async
 
   const display = await context.newPage()
   await display.clock.install({ time: nextDaytime() })
-  await display.goto('/display')
+  await display.goto('/display?noOnboarding=1')
 
   await expect(display.locator('[data-theme="home-warm"]')).toBeVisible({ timeout: 10_000 })
   await expect(display.locator('[data-role="main"]')).toBeVisible()
@@ -38,7 +38,7 @@ test('首次打开即有今天的屏，切换模板保留成员与规则', async
 
 test('8 个组件在 720×1280 与 1280×720 下都不溢出', async ({ page }) => {
   await page.clock.install({ time: nextDaytime() })
-  await page.goto('/display')
+  await page.goto('/display?noOnboarding=1')
   await expect(page.locator('[data-role="main"]')).toBeVisible()
 
   await page.evaluate((key) => {

@@ -15,7 +15,7 @@ test('AI 造屏：预览不直接上屏、确认应用、patch 修改与非法�
   expect(created.status()).toBe(201)
 
   const space = (await created.json()) as SpacePayload
-  const query = `?space=${encodeURIComponent(space.spaceId)}&token=${encodeURIComponent(space.token)}`
+  const query = `?space=${encodeURIComponent(space.spaceId)}&token=${encodeURIComponent(space.token)}&noOnboarding=1`
 
   const display = await context.newPage()
   await display.clock.install({ time: nextDaytime() })

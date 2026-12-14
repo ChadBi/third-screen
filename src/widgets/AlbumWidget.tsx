@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { resolveCarouselInterval, shuffleIds } from '../core/album'
 import type { LayoutRole, PerfTier, SizeClass, WidgetProps } from '../core/spec/types'
-import { useAlbumAssets, useAssetUrls } from '../data/client/albums'
+import { useAlbumAssets, useAssetUrl } from '../data/client/albums'
 import { useCarousel, usePageVisible } from '../renderer/use-carousel'
 import { albumManifest } from './album/manifest'
 import type { AlbumConfig } from './album/manifest'
@@ -34,7 +34,6 @@ function AlbumContent({
 }: AlbumWidgetProps & { value: AlbumConfig }) {
 
   const { assets, status } = useAlbumAssets(value.albumId)
-  const urls = useAssetUrls(assets)
   const low = perfTier === 'low'
   const visible = usePageVisible()
   const [failed, setFailed] = useState<Set<string>>(() => new Set())
@@ -71,7 +70,8 @@ function AlbumContent({
   const autoIndex = useCarousel(usable.length, interval, paused)
   const index = usable.length > 0 ? (autoIndex + manualStep) % usable.length : 0
   const asset = usable[index]
-  const url = asset ? urls[asset.id] : undefined
+  // 只给当前这张建 object URL；切图或卸载时自动 revoke。
+  const url = useAssetUrl(asset ?? null)
 
   if (status === 'loading') return <Surface />
   if (status === 'error') return <Hint text="这台设备暂时读不到照片" />

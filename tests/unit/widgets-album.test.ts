@@ -31,11 +31,13 @@ describe('album 配置校验', () => {
 })
 
 describe('D047 轮播间隔', () => {
-  it('高配 5–3600 秒，低配下限 10 秒', () => {
+  it('高配 5–3600 秒，低配下限 10 秒，中端翻倍', () => {
     expect(resolveCarouselInterval(5, 'high')).toBe(5)
     expect(resolveCarouselInterval(5, 'low')).toBe(10)
+    expect(resolveCarouselInterval(5, 'mid')).toBe(10)
+    expect(resolveCarouselInterval(20, 'mid')).toBe(40)
+    expect(resolveCarouselInterval(3600, 'mid')).toBe(3600)
     expect(resolveCarouselInterval(4, 'high')).toBe(5)
-    expect(resolveCarouselInterval(3600, 'high')).toBe(3600)
     expect(resolveCarouselInterval(9999, 'high')).toBe(3600)
     expect(resolveCarouselInterval(Number.NaN, 'high')).toBe(5)
   })

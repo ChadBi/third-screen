@@ -1,4 +1,5 @@
 import { compareDateKey, localDateKey } from './dates'
+import type { PerfTier } from './spec/types'
 
 /** M1 待办模型：扁平结构，今日由 due + 本地日期推导（不做今日快照）。 */
 export interface TodoItem {
@@ -127,12 +128,19 @@ export function todoWindow(total: number, start: number, size: number): TodoWind
 }
 
 /**
- * 窗口行数由容器可用高度决定：至少覆盖整屏，再多留一行缓冲。
+ * 窗口行数由容器可用高度决定：至少覆盖整屏，再多留缓冲。
  * 固定 14 行会让 hero 这类高容器在滚到底时留下看不到的尾部条目（BUG-02）。
+ * 中端只留 1 行缓冲，低端不启用窗口化（固定 5 条）。
  */
-export function todoWindowSize(viewHeight: number, rowHeight: number, baseCount: number): number {
+export function todoWindowSize(
+  viewHeight: number,
+  rowHeight: number,
+  baseCount: number,
+  perfTier: PerfTier = 'high',
+): number {
   const base = Math.max(3, Math.round(baseCount))
   const viewRows = rowHeight > 0 ? Math.ceil(viewHeight / rowHeight) : 0
+  if (perfTier === 'mid') return Math.max(base + 1, viewRows)
   return Math.max(base + 2, viewRows + 1)
 }
 

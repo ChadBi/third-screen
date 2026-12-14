@@ -4,11 +4,12 @@ export const CAROUSEL_MIN_SEC = 5
 export const CAROUSEL_MAX_SEC = 3600
 export const CAROUSEL_LOW_MIN_SEC = 10
 
-/** D047：轮播 5–3600 秒；低配下限 10 秒。非法值按边界收敛，不抛错。 */
+/** D047：轮播 5–3600 秒；低配下限 10 秒，中端间隔翻倍。非法值按边界收敛，不抛错。 */
 export function resolveCarouselInterval(value: number, perfTier: PerfTier): number {
   const min = perfTier === 'low' ? CAROUSEL_LOW_MIN_SEC : CAROUSEL_MIN_SEC
   const rounded = Number.isFinite(value) ? Math.round(value) : min
-  return Math.min(CAROUSEL_MAX_SEC, Math.max(min, rounded))
+  const clamped = Math.min(CAROUSEL_MAX_SEC, Math.max(min, rounded))
+  return perfTier === 'mid' ? Math.min(CAROUSEL_MAX_SEC, clamped * 2) : clamped
 }
 
 /**

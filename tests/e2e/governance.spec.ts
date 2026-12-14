@@ -127,7 +127,7 @@ test('private 事件被拒绝且不进入房间快照', async ({ context, reques
 
 test('23:30 进入静默：屏幕变暗、紧急留言排队，叫醒可突破', async ({ context, request }) => {
   const space = await createSpace(request, '静默验收')
-  const query = `?space=${space.spaceId}&token=${space.token}`
+  const query = `?space=${space.spaceId}&token=${space.token}&noOnboarding=1`
 
   const display = await context.newPage()
   await display.clock.install({ time: new Date(2026, 11, 7, 23, 30) })

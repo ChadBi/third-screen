@@ -13,10 +13,10 @@ import {
 } from '../e2e/m1-fixtures'
 
 /**
- * M1 性能冒烟（CPU 4× 降速模拟旧机）。
- * 门槛来自 docs/ROADMAP.md 3.2 的 M1 列：
- *   首屏可交互 ≤ 3.0s、静止帧率 ≥ 30fps、轮播帧率 ≥ 24fps、
- *   首屏无 > 200ms 长任务、JS 堆 ≤ 150MB。
+ * 性能冒烟（CPU 4× 降速模拟旧机）。
+ * M4 收紧后的门槛：
+ *   首屏可交互 ≤ 1.0s、静止帧率 ≥ 30fps、轮播帧率 ≥ 24fps、
+ *   首屏无 > 150ms 长任务、JS 堆 ≤ 150MB。
  * 结果同时写入 tests/perf/results/m1-perf.json 供报告引用。
  */
 
@@ -24,10 +24,10 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const RESULTS = resolve(HERE, 'results')
 const CPU_RATE = 4
 const BUDGET = {
-  ttiMs: 3000,
+  ttiMs: 1000,
   fpsStatic: 30,
   fpsCarousel: 24,
-  longTaskMs: 200,
+  longTaskMs: 150,
   heapMb: 150,
 }
 
