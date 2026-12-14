@@ -53,7 +53,8 @@ console.log(`  build type:  ${buildType}`)
 
 run('pnpm', ['build'])
 run('node', ['scripts/check-budget.mjs'])
-run('pnpm', ['exec', 'cap', 'copy', 'android'])
+// 用 sync 而不是 copy：原生工程里的 plugins 模块是生成物、不入库，必须由 sync 重建
+run('pnpm', ['exec', 'cap', 'sync', 'android'])
 
 run(process.platform === 'win32' ? 'gradlew.bat' : './gradlew', [gradleTask, '--no-daemon'], {
   cwd: join(root, 'android'),
