@@ -14,6 +14,9 @@
 - 新增 `docs/ROADMAP.md`：M1–M4 目标、交付范围、功能验收、性能预算与测量口径。
 - 重写 `TODO.md` 为里程碑执行清单；旧 v0.1–v1.1 版本线归档为历史。
 - `docs/DECISIONS.md` 增补 D037–D044，作废或替代 D002 / D007 / D010 / D013 / D023 / D027，新增待决 Q006–Q010。
+- 新增 `docs/ARCHITECTURE-V2.md`：平台化 V2 技术审计、组件注册表、布局引擎、一句话造屏 DSL、Android/鸿蒙打包与性能预算。
+- `ARCHITECTURE.md` 增加 V2 方案入口；`README.md` 文档导航同步。
+- `docs/DECISIONS.md` 补充 Q011–Q013（V2 组件范围、P2P 冻结、v1 迁移）。
 
 ### Notes
 - 本次仅文档与规划变更，无代码改动；可运行版本仍为 v1.1.0。

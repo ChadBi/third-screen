@@ -3,6 +3,7 @@
 > 状态：v1.1 实现稿 · 2026-12-07（2026-12-15 加注）
 > 本文描述 v1.1 已实现的架构。v2 目标架构（组件注册表、布局引擎、`ScreenSpec v2` / DSL、本地数据层、App 打包）按 `docs/ROADMAP.md` 在 M1–M3 落地，落地时同步本文。
 > 与 `docs/PRODUCT.md` 配套；实现偏离本文档时，先更新文档或补一条 `docs/DECISIONS.md`。
+> **V2 平台化技术审计与详细方案（Proposed）见 [ARCHITECTURE-V2.md](ARCHITECTURE-V2.md)。** 未确认前仍以现状代码为准。
 
 ---
 
