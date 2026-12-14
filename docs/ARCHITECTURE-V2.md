@@ -385,7 +385,7 @@ export interface WidgetManifest<P extends z.ZodType = z.ZodType> {
     contentProps?: string[]
   }
   /** 性能成本：1 轻 / 2 中 / 3 重（图片、地图、富文本） */
-  perf: { cost: 1 | 2 | 3; timers?: 'none' | 'minute' | 'second'; images?: boolean }
+  perf: { cost: 1 | 2 | 3; timers?: 'none' | 'minute' | 'second' | 'custom'; images?: boolean }
   /** 空态文案；渲染层必须使用 */
   empty: string
   /** 生命周期；deprecated 仍可渲染但 AI 不再推荐 */
@@ -404,6 +404,7 @@ export function defineWidget<P extends z.ZodType>(manifest: WidgetManifest<P>): 
 - `data` 只能引用已注册的数据源；未知数据源在编译期拒绝。
 - `actions` 只能引用已注册的本地动作；V2.0 不允许任意 URL / JS。
 - `perf.cost` 参与「单屏预算」：一个显示端文档最多 1 个 cost=3、最多 3 个 cost=2；超出由编译器降级或拒绝。
+- `perf.timers = 'custom'` 时，间隔必须在组件 props 中声明，取值 5–3600 秒；`perfTier=low` 下限 10 秒（D047）。
 - `status: deprecated` 的组件继续渲染，但 AI catalog 不包含；迁移期用。
 
 ### 4.2 双注册表
