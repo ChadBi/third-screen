@@ -44,6 +44,7 @@
 - **M1 隐私**：board feed 排除 `private` 与无人在场的 `present`；album / notebook 数据源 privacy 为 `local`，正文与照片不进入 ScreenDoc。
 - **M1 同步合并**：字段级 LWW 全序（lamport → 时刻 → actor → 值）；两端改不同字段都保留；重复 op 幂等；先删后改不复活；离线重连双向回推收敛；payload schema 拒绝 album / notebook 与 `private` 日历。
 - **PWA 可安装性**：manifest 必需字段、192/512/maskable PNG 实际尺寸、Service Worker 预缓存应用壳与离线导航回退。
+- **照片上屏（D083）**：64 KB 分块帧编解码与坏帧丢弃；meta 的块数 / 总大小 / 2 MB 上限 / albumId 校验；乱序重组、重复块与长度不符拒收；篡改一个字节即 SHA-256 失败；缺块按序号 NACK 补发且只重发缺失块；取消后立刻停发并发 `photo-cancel`；无直连时只给可读提示、不静默成功；屏端校验通过才落库、按内容哈希去重、超 3 轮回报 `photo-error`；`NegotiatedTransport.photoLink()` 只在 P2P 就绪时返回 `p2p`，照片帧永不发给 Cloud。
 - **显示端加入空间**：配对码只保留数字并截断 6 位；不足 6 位不提交；提交 / 成功 / 失败 / 重试的状态迁移；断网、码无效、码过期、令牌失效、空间不存在各有明确文案；启动入口判定（已有令牌 / 地址栏带码 / App 首开 / 令牌丢失 / Web 未加入保持单机）。
 
 ---
@@ -162,6 +163,8 @@
 > 共享夹具在 `tests/e2e/m1-fixtures.ts`（写 ScreenDoc、写 IndexedDB、假时钟、左滑手势）。
 >
 > v2.0.x（2026-12-15）新增 `tests/e2e/display-join.spec.ts`：模拟 Android 壳首次打开二选一；错误配对码给出提示与「重试」；用 mock registry（真实本地 Worker 建空间，只替换「码 → 空间」）以 6 位码加入；控制端编辑器添加组件并「应用」后，屏端文档投影出现新组件；退出空间回到单机。另含 Web `/display?code=` 直接加入的用例。单测见 `tests/unit/display-join.test.ts`。
+>
+> 核心场景「照片上屏」（D083）新增 `tests/e2e/photo-to-screen.spec.ts`：控制端与屏端各一个 context 加入同一空间，等 P2P 直连就绪后在相册配置里选一张噪声 PNG（压缩后多块）并点「发送照片到屏幕」；屏端相册即时出现该图、`photoReceipts` 计数为 1，再发一次同一张仍为 1。第二条用例覆盖「屏端当前不是相册」时的一次性轻提示。单测见 `tests/unit/photo-transfer.test.ts`（分块帧编解码、meta 校验、乱序重组、篡改检测、缺块补发、取消、屏端 NACK 补块与去重）。
 > 已知缺口一律用 `test.fail(...)` 标注并写明 BUG 编号：缺陷修复后该用例会转为失败，提醒移除标记而不是偷偷变绿。
 >
 > `feat/bugfix-m1`（2026-12-15）摘除了全部 4 条 `test.fail`，并补两条确定性回归：

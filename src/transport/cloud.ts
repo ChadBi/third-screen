@@ -3,7 +3,7 @@ import { parseServerFrame } from '../core/protocol'
 import type { ServerFrame } from '../core/protocol'
 import type { RoomSnapshot } from '../core/room'
 import type { SyncOp } from '../core/sync'
-import type { Transport, TransportStatus, Unsubscribe } from './types'
+import type { PhotoLink, Transport, TransportStatus, Unsubscribe } from './types'
 
 type Handler = (event: SpaceEvent) => void
 type OpsHandler = (ops: SyncOp[]) => void
@@ -171,6 +171,19 @@ export class CloudTransport implements Transport {
 
   status(): TransportStatus {
     return this.currentStatus
+  }
+
+  /** 云端不承载照片：照片只走 P2P 直连（D083），这里不排队也不兜底。 */
+  photoLink(): PhotoLink {
+    return 'none'
+  }
+
+  sendPhoto(_frame: string | ArrayBuffer): number {
+    return -1
+  }
+
+  subscribePhoto(_handler: (frame: string | ArrayBuffer) => void): Unsubscribe {
+    return () => {}
   }
 
   /** 用户点「重试」：跳过退避，立刻换一条新连接。 */

@@ -1,7 +1,7 @@
 import type { SpaceEvent } from '../core/model'
 import type { RoomSnapshot } from '../core/room'
 import type { SyncOp } from '../core/sync'
-import type { Transport, TransportStatus, Unsubscribe } from './types'
+import type { PhotoLink, Transport, TransportStatus, Unsubscribe } from './types'
 
 type Handler = (event: SpaceEvent) => void
 type OpsHandler = (ops: SyncOp[]) => void
@@ -114,6 +114,19 @@ export class LocalTransport implements Transport {
 
   status(): TransportStatus {
     return this.currentStatus
+  }
+
+  /** 单机模式两端共用本机存储，照片本就在屏端可用，不需要也不应该走「发送」。 */
+  photoLink(): PhotoLink {
+    return 'none'
+  }
+
+  sendPhoto(_frame: string | ArrayBuffer): number {
+    return -1
+  }
+
+  subscribePhoto(_handler: (frame: string | ArrayBuffer) => void): Unsubscribe {
+    return () => {}
   }
 
   close(): void {
