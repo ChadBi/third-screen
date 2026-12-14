@@ -40,6 +40,8 @@
 - **M1 日历**：闰年 2 月、跨年补位、周一起始、6×7 固定网格、事件点溢出 `+`。
 - **M1 记事本**：分页稳定、页码收敛、20,000 字上限、500ms 自动保存常量。
 - **M1 隐私**：board feed 排除 `private` 与无人在场的 `present`；album / notebook 数据源 privacy 为 `local`，正文与照片不进入 ScreenDoc。
+- **M1 同步合并**：字段级 LWW 全序（lamport → 时刻 → actor → 值）；两端改不同字段都保留；重复 op 幂等；先删后改不复活；离线重连双向回推收敛；payload schema 拒绝 album / notebook 与 `private` 日历。
+- **PWA 可安装性**：manifest 必需字段、192/512/maskable PNG 实际尺寸、Service Worker 预缓存应用壳与离线导航回退。
 
 ---
 
@@ -143,6 +145,8 @@
 > v1.0.1 生产 Lighthouse（移动端模拟）：性能 99 / 无障碍 100 / 最佳实践 100 / SEO 100；FCP 1.1s、LCP 1.1s、TBT 90ms、CLS 0。实体旧机长稳仍未实测，未测前不宣称设备矩阵全部通过。
 >
 > v1.1 新增测试：单测 +30（protocol 11 / cloud-signaling 6 / p2p 7 / negotiator 6），E2E +1（p2p 双端建链与断网恢复）；合计 102 单测、21 E2E 全绿。P2P 在 localhost loopback 验证，实体双机长稳待测（见 RELEASE 已知问题）。`?noP2P=1` 为测试隔离开关，强制纯 Cloud 路径。
+>
+> M1 同步与 PWA：单测新增 `sync-merge` / `sync-reconnect` / `sync-schema` / `pwa` 四组，覆盖字段级合并、冲突、离线重连、重放去重、payload 白名单与安装物料；全套 241 单测全绿。构建预算：单 chunk 150.36 KB gzip（≤160）、JS 合计 160.98 KB（≤170）、首次加载 167.15 KB。双机跨端实测与 Lighthouse 安装性仍需在真实环境补测。
 
 ---
 

@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import type { CalendarEvent } from '../../core/calendar'
 import { calendarEventTitle } from '../../core/calendar'
 import { ME_ID } from '../seed'
-import { idbDelete, idbGetAll, idbPut, isMemoryMode, newId, notifyStore, subscribeStore } from './idb'
+import { idbDelete, idbGetAll, isMemoryMode, newId, notifyStore, subscribeStore } from './idb'
 import type { DataStatus } from './idb'
+import { commitCalendarEvent, removeCalendarEvent } from './sync'
 
 export async function loadCalendarEvents(): Promise<CalendarEvent[]> {
   const rows = await idbGetAll<CalendarEvent>('calendarEvents')
@@ -28,17 +29,12 @@ export async function addCalendarEvent(date: string, title: string): Promise<Cal
     updatedAt: now,
     actorId: ME_ID,
   }
-  await idbPut('calendarEvents', event)
-  notifyStore('calendarEvents')
+  await commitCalendarEvent(event)
   return event
 }
 
 export async function deleteCalendarEvent(id: string): Promise<void> {
-  const rows = await idbGetAll<CalendarEvent>('calendarEvents')
-  const event = rows.find((row) => row.id === id)
-  if (!event) return
-  await idbPut('calendarEvents', { ...event, deletedAt: Date.now(), updatedAt: Date.now() })
-  notifyStore('calendarEvents')
+  await removeCalendarEvent(id)
 }
 
 export async function clearCalendarEvents(): Promise<void> {

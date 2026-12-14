@@ -910,6 +910,25 @@ type Op =
 - 消息/在场保留为独立 `feed` 事件，最多 200 条、7 天；不属于文档 op。
 - `private` 内容不进 op、不进 feed、不进 Transport。
 
+**M1 已落地（组件数据 op，D046 / D055）**：文档 op 仍属 M2 编辑器范围；M1 只为 `todo` / `calendar` 增加了组件数据 op，复用同一批 Transport 与 Room：
+
+```ts
+type SyncOp = {
+  id: string
+  domain: 'todo' | 'calendar'
+  entityId: string
+  // 只带本次变化的字段；每个字段自带 LWW 戳
+  fields: Record<string, { v: string | number | boolean; l: number; t: number; a: string }>
+}
+
+type ClientFrame = { kind: 'ops'; ops: SyncOp[] }   // ≤100 条/帧
+type ServerFrame = { kind: 'ops'; ops: SyncOp[]; from?: string }
+```
+
+- 删除用 `deleted: true` 墓碑字段表达，与其它字段共用 LWW；先删后改不会复活。
+- `RoomSnapshot.sync` 保存按域归并后的实体与最近 op id；新端直接拿全量，重连按字段合并并回推本地胜出字段。
+- 服务端逐字段校验白名单：`todo` 只允许 listId / text / done / group / due / order / createdAt / deleted；`calendar` 只允许 date / title / allDay / visibility（仅 `space`）/ createdAt / deleted；`album` / `notebook` 不在域内。
+
 ### 8.4 持久化
 
 | 数据 | 位置 | 策略 |
@@ -1029,9 +1048,9 @@ ArkTS 壳的关键点：
 
 ### 9.5 PWA 物料补齐
 
-- 图标：192×192、512×512 PNG，maskable；保留 SVG 作为矢量。
-- `manifest`：`display: standalone`、`orientation: any`（控制端）/ `portrait` 或 `landscape`（显示端按构建变体）、`screenshots`、`categories`。
-- Service Worker：构建时生成 precache manifest（Vite 插件或手写脚本），缓存所有 hash chunk；`CACHE` 名带版本；导航请求 network-first，静态资源 cache-first。
+- 图标：192×192、512×512 PNG，maskable；保留 SVG 作为矢量。**M1 已落地**：`public/icons/icon-192.png`、`icon-512.png`、`icon-maskable-512.png`，由 `scripts/generate-icons.mjs` 生成。
+- `manifest`：`display: standalone`、`orientation: any`（控制端）/ `portrait` 或 `landscape`（显示端按构建变体）、`screenshots`、`categories`。M1 已补 `id` / `categories` / `display_override`，`screenshots` 与分变体留到 M3。
+- Service Worker：构建时生成 precache manifest（Vite 插件或手写脚本），缓存所有 hash chunk；`CACHE` 名带版本；导航请求 network-first，静态资源 cache-first。M1 先手写 `public/sw.js` 预缓存应用壳与图标，hash chunk 仍走运行时缓存。
 - 安装引导：Android Chrome 的 `beforeinstallprompt` 保留；iOS 只做控制端，不承诺显示端。
 - 安全：HTTPS、CSP（禁止 `unsafe-eval`；AI 不返回 HTML）、`frame-ancestors`、`Referrer-Policy`。
 

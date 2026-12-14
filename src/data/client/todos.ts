@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import type { TodoItem } from '../../core/todo'
 import { createTodoItem, TODO_TEXT_MAX } from '../../core/todo'
 import { ME_ID } from '../seed'
-import { idbDelete, idbGetAll, idbPut, isMemoryMode, newId, notifyStore, subscribeStore } from './idb'
+import { idbDelete, idbGetAll, isMemoryMode, newId, notifyStore, subscribeStore } from './idb'
 import type { DataStatus } from './idb'
+import { commitTodoItem, removeTodoItem } from './sync'
 
 function sortItems(items: TodoItem[]): TodoItem[] {
   return items.sort((left, right) => left.order - right.order || left.createdAt - right.createdAt)
@@ -23,23 +24,16 @@ export async function addTodoItem(listId: string, text: string, due?: string): P
     actorId: ME_ID,
     ...(due ? { due } : {}),
   })
-  await idbPut('todos', item)
-  notifyStore('todos')
+  await commitTodoItem(item)
   return item
 }
 
 export async function saveTodoItem(item: TodoItem): Promise<void> {
-  await idbPut('todos', item)
-  notifyStore('todos')
+  await commitTodoItem(item)
 }
 
-export async function deleteTodoItem(id: string, actorId: string): Promise<void> {
-  const now = Date.now()
-  const rows = await idbGetAll<TodoItem>('todos')
-  const item = rows.find((row) => row.id === id)
-  if (!item) return
-  await idbPut('todos', { ...item, deletedAt: now, updatedAt: now, actorId })
-  notifyStore('todos')
+export async function deleteTodoItem(id: string): Promise<void> {
+  await removeTodoItem(id)
 }
 
 export async function purgeTodoItems(): Promise<void> {
@@ -100,7 +94,7 @@ export function useTodos(listId: string): TodosState {
 
   const remove = useCallback(async (id: string) => {
     setItems((current) => current.filter((row) => row.id !== id))
-    await deleteTodoItem(id, ME_ID)
+    await deleteTodoItem(id)
   }, [])
 
   return { items, status, persistent: !isMemoryMode(), add, toggle, remove }
