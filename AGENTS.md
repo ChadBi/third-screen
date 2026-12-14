@@ -10,21 +10,23 @@
 按顺序阅读：
 
 1. `README.md` — 项目是什么
-2. `docs/PRODUCT.md` — 产品形态与范围（冲突时以它为准）
-3. `docs/ARCHITECTURE.md` — 技术架构与红线
-4. `docs/DESIGN.md` — 视觉与交互规范
-5. `docs/TESTING.md` — 测试与验收
-6. `TODO.md` — 当前版本做什么
-7. `docs/DECISIONS.md` — 已经拍板的事，不要重复讨论
+2. `docs/PRODUCT.md` — 定位、场景、能力目录与体验原则（冲突时以它为准）
+3. `docs/ROADMAP.md` — 当前里程碑、验收标准与性能预算
+4. `docs/ARCHITECTURE.md` — 技术架构与红线
+5. `docs/DESIGN.md` — 视觉与交互规范
+6. `docs/TESTING.md` — 测试与验收
+7. `TODO.md` — 当前里程碑做什么
+8. `docs/DECISIONS.md` — 已经拍板的事，不要重复讨论
 
 ---
 
 ## 1. 项目事实
 
 - 一句话：把一句话，编译成一块属于这个空间的屏。
-- 形态：Web PWA；控制端用手机，显示端用旧手机/旧平板。
+- 定位：旧手机万金油平台——任何场景（宿舍、居家办公、玄关、工位等）都能用，组件覆盖相册、时钟、信息板、待办、日程、日历、记事本、聊天、语音、画板等。
+- 形态：Web PWA 为主线；控制端用手机，显示端用旧手机/旧平板；M3 增加 Android App 与鸿蒙适配。
 - 技术栈：React 19 + TypeScript + Vite + Tailwind；Cloudflare Workers + Durable Objects。
-- 当前阶段：v1.1.0 已完成（局域网 P2P，D031 解除）；v1.0 封版基线仍在 `main`。
+- 当前阶段：v1.1.0 为旧定位封版基线（成果保留）；v2 定位重构进行中，M1 平台底座未开工，按 `docs/ROADMAP.md` 推进。
 - 预期命令（v0.1 建立后必须可用）：
 
 ```bash
@@ -120,11 +122,13 @@ feat(renderer): 支持四槽位布局与空态
 
 ## 6. 产品红线
 
-- MVP 范围锁死：3 模板 / 8 组件 / 4 规则 / 3 传输 / 1 条 AI 链路。扩大范围必须先改 `docs/PRODUCT.md` 与 `docs/DECISIONS.md`。
-- 新增组件、规则、传输方式，必须先写决策记录与验收标准。
+- 能力目录按 `docs/ROADMAP.md` 的里程碑扩张，不在里程碑外临时加组件或场景。
+- 新增组件必须先进注册表（props schema、默认/最小尺寸、数据源、性能预算），并写决策记录与验收标准。
+- 不做 iOS；Android 8+ 与鸿蒙优先。
+- 照片、记事本、语音等私人内容默认只存本地；不做摄像头采集、人脸识别、常驻语音监听与唤醒词。
+- 每个里程碑必须通过性能门禁（首屏、帧率、内存、包体、长稳），未达标不得声称"流畅"或"完成"。
 - 修改评分公式必须同时提交单测，并说明对公平性的影响。
 - 文案不承诺做不到的事（例如"离线也能 AI 生成""永不掉线"）。
-- 不采集摄像头、不做人脸识别、不做常驻语音监听。
 
 ---
 
@@ -132,11 +136,11 @@ feat(renderer): 支持四槽位布局与空态
 
 | 改动类型 | 必须同步 |
 |---|---|
-| 产品行为 / 范围 | `docs/PRODUCT.md` + `TODO.md` + `docs/CHANGELOG.md` |
+| 产品行为 / 范围 | `docs/PRODUCT.md` + `docs/ROADMAP.md` + `TODO.md` + `docs/CHANGELOG.md` |
 | 技术选型 / 架构 | `docs/ARCHITECTURE.md` + `docs/DECISIONS.md` |
 | 视觉 / 交互 | `docs/DESIGN.md` |
 | 测试策略 / 回归集 | `docs/TESTING.md` |
-| 版本进度 | `TODO.md` |
+| 版本进度 | `docs/ROADMAP.md` + `TODO.md` |
 
 文档与代码不一致时，**先修文档再合并**。
 
@@ -151,7 +155,8 @@ feat(renderer): 支持四槽位布局与空态
 - [ ] `pnpm test` 通过
 - [ ] 涉及 UI：双标签页手动冒烟
 - [ ] 涉及同步：断网与恢复验证
-- [ ] 涉及 AI：20 条 prompt 回归集全量跑
+- [ ] 涉及 AI：prompt 回归集全量跑（M1 起 40 条）
+- [ ] 性能门禁：按 `docs/ROADMAP.md` 第 3 节跑首屏 / 帧率 / 内存 / 包体
 - [ ] 涉及设备：至少一台 Android 8 旧机 + 桌面
 
 未通过不得声称"完成"。
