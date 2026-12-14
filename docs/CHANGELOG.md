@@ -4,23 +4,14 @@
 
 ## [Unreleased]
 
+> 目标版本 `2.0.0`（M1 + M2）。M3 Android 打包在 `feat/m3-android`（PR #13）进行中，未计入本段。
+
 ### Added
-- M2 第二批 4 个组件：`chat-wall` / `drawing` / `voice-note` / `photo-wall`；均提供 manifest、空/加载/错误/静默/低配状态与单元测试，renderer 懒加载并接入 `LayoutRenderer`。
-- `chat-wall` 与 `board` 共用 `feed`（D054）：按时间正序、只保留最近 N 条，支持只看今天、按日分组、自动滚底；private 留言在进入 feed 前已被过滤。
-- `drawing` 画板（D053）：0–1 归一化笔迹 JSON，单幅 ≤ 500 笔 / 8,000 点 / 24 KB，整幅字段 LWW；控制端与屏端均可画，低配只回放最近 200 笔并按帧合批绘制。
-- `voice-note` 语音便签（D043 / D044）：MediaRecorder 录制、只在用户点击时申请麦克风；音频 blob 只存本机 IndexedDB，跨设备显示空态，不同步、不导出。
-- `photo-wall` 照片墙：多图网格、相框、说明文字与每日轮换；照片选择只存本机，跨设备显示空态，与 `album` 的轮播形态区分。
-- M2 编辑器：草稿预览 + 应用，添加/删除组件、上移/下移、移到分区、四档尺寸（sm/md/lg/hero）、主题/密度/字号、组件库成本置灰；复用 `manifestById`、`validateDoc` 与 `LayoutRenderer`。
-- 编辑器撤销/重做 20 步：结构 / 字段补丁（增删块记录布局节点与块定义，不存整份文档），连续输入 800ms 合并；撤销时跳过已被远程修改的字段并提示。
-- 数据源新增 `drawing`（public）与 `voice`（local，需 microphone）；新增 `drawings` / `voiceNotes` / `photoWallSelections` 三个 IndexedDB store（DB v3）。
-- 同步域扩展 `drawing`：只同步一个 `strokes` JSON 字段，后保存的整幅覆盖前一幅；本机旧画板首次接入时按原 `updatedAt` / actor 作为初始戳。
-- M2 第一批 4 个组件：`agenda` / `weather` / `timer` / `daily-quote`；均提供 manifest（props schema、默认值、数据源、性能成本、懒加载 renderer）、空/加载/错误/离线/低配状态与单元测试，并接入 `LayoutRenderer` 与控制端最小配置入口。
-- `agenda` 与 `calendar` 共用日历事件：新增 `CalendarEventV2` 的 `startMin` / `endMin` 与标题 20 字上限，旧数据保持“全天”（D051 / M2 spec 1.3.2）。
-- `weather` 走 Worker `/api/v2/weather` 代理 Open-Meteo，只传内置城市 id；30 分钟缓存、6 小时 stale 上限，失败只降级本块（D051）。
-- `timer` 本机状态机：单调时钟计时、刷新恢复、番茄阶段与长休息、低配关闭进度条；只在屏端点击开始/暂停/重置（D052）。
-- `daily-quote` 内置本地句库，按 `日期 + 库 id` 确定性轮换，支持固定句与自定义句，不联网、不调用模型。
-- 数据源新增 `weather` / `timer` / `quote`，`requires` 枚举扩展 `microphone`。
-- M1 首批 6 个组件：`clock` / `album` / `board` / `todo` / `calendar` / `notebook`；均提供 manifest（props schema、默认值、数据源、性能成本、懒加载 renderer）并接入 `LayoutRenderer`。
+
+**M1 平台底座与六组件（PR #4 `a9674c0` / #6 `dcb04b0` / #8 `425f442`）**
+
+- 平台底座：组件注册表（`type` / props schema / 尺寸 / 网格 / 数据源 / 能力 / 性能预算）、受约束布局引擎（分区 + 12 列网格 + 三档密度 + 安全区，拒绝自由坐标）、`ScreenDoc v2` 与 v1 兼容读取、DSL 编译与 patch、8 套主题令牌。
+- 首批 6 个组件：`clock` / `album` / `board` / `todo` / `calendar` / `notebook`；均提供 manifest（props schema、默认值、数据源、性能成本、懒加载 renderer），并接入 `LayoutRenderer`。
 - 组件运行时 `WidgetRuntime`：分钟时钟、性能档、公共留言 feed、静默与紧急计数由 `DisplayShell` 注入，组件不直接读 store（D048）。
 - 本机数据层：IndexedDB 保存相册照片/缩略图、待办、日历事件与记事本正文；同浏览器标签页通过 BroadcastChannel 刷新（D049）。
 - 控制端最小配置入口：添加组件、改 props / 尺寸、导入照片、增删待办与日历事件、记事本自动保存（D050）。
@@ -28,42 +19,68 @@
 - `todo` / `calendar` 跨端同步：新增 `ops` 协议帧与字段级 LWW（lamport / 时刻 / actor 全序），删除走 `deleted` 墓碑；房间快照携带 `sync` 状态，重连按字段合并并回推本地胜出项；op id 去重保证断线重放不重复（D046 / D055）。
 - PWA 安装物料：192 / 512 PNG 与 maskable 512 图标（`scripts/generate-icons.mjs` 生成），manifest 补 `id` / `categories` / `display_override`；Service Worker 预缓存图标并保留离线导航回退。
 
+**M2 八组件与编辑器（PR #9 `0357872` / #12 `b15dafe`）**
+
+- M2 第一批 4 个组件：`agenda` / `weather` / `timer` / `daily-quote`；均提供 manifest（props schema、默认值、数据源、性能成本、懒加载 renderer）、空/加载/错误/离线/低配状态与单元测试，并接入 `LayoutRenderer` 与控制端最小配置入口。
+- `agenda` 与 `calendar` 共用日历事件：新增 `CalendarEventV2` 的 `startMin` / `endMin` 与标题 20 字上限，旧数据保持“全天”（D051 / M2 spec 1.3.2）。
+- `weather` 走 Worker `/api/v2/weather` 代理 Open-Meteo，只传内置城市 id；30 分钟缓存、6 小时 stale 上限，失败只降级本块（D051）。
+- `timer` 本机状态机：单调时钟计时、刷新恢复、番茄阶段与长休息、低配关闭进度条；只在屏端点击开始/暂停/重置（D052）。
+- `daily-quote` 内置本地句库，按 `日期 + 库 id` 确定性轮换，支持固定句与自定义句，不联网、不调用模型。
+- M2 第二批 4 个组件：`chat-wall` / `drawing` / `voice-note` / `photo-wall`；均提供 manifest、空/加载/错误/静默/低配状态与单元测试，renderer 懒加载并接入 `LayoutRenderer`。
+- `chat-wall` 与 `board` 共用 `feed`（D054）：按时间正序、只保留最近 N 条，支持只看今天、按日分组、自动滚底；private 留言在进入 feed 前已被过滤。
+- `drawing` 画板（D053）：0–1 归一化笔迹 JSON，单幅 ≤ 500 笔 / 8,000 点 / 24 KB，整幅字段 LWW；控制端与屏端均可画，低配只回放最近 200 笔并按帧合批绘制。
+- `voice-note` 语音便签（D043 / D044）：MediaRecorder 录制、只在用户点击时申请麦克风；音频 blob 只存本机 IndexedDB，跨设备显示空态，不同步、不导出。
+- `photo-wall` 照片墙：多图网格、相框、说明文字与每日轮换；照片选择只存本机，跨设备显示空态，与 `album` 的轮播形态区分。
+- 数据源新增 `weather` / `timer` / `quote` / `feed` / `calendar` / `notebook` / `drawing` / `voice`；`requires` 枚举扩展 `microphone`；`asset` 隐私改为 `local`（D043）。
+- 数据层新增 `drawings` / `voiceNotes` / `photoWallSelections` 三个 IndexedDB store（DB v3）；同步域扩展 `drawing`，只同步 `strokes` 字段。
+- 可视化编辑器：草稿预览 + 应用，添加/删除组件、上移/下移、移到分区、四档尺寸（sm/md/lg/hero）、主题/密度/字号、组件库成本置灰；复用 `manifestById`、`validateDoc` 与 `LayoutRenderer`。
+- 编辑器撤销/重做 20 步：结构 / 字段补丁（增删块记录布局节点与块定义，不存整份文档），连续输入 800ms 合并；撤销时跳过已被远程修改的字段并提示。
+
+### Changed
+
+- 构建预算按“首屏 vs 懒加载”分开统计：首屏 JS（index.html 直接引用）≤ 170 KB，组件 renderer 与编辑器单 chunk ≤ 30 KB；M2 第二批后首屏 gzip 145.68 KB、首次加载 152.44 KB，编辑器懒加载 12.39 KB（#12）。
+- 编辑器改为独立懒加载面板；控制端首屏不再包含属性表单与数据编辑器，首屏体积较首批下降（#12）。
+- manifest `perf.timers` 增加 `custom`；数据源新增 `feed` / `calendar` / `notebook`，`asset` 隐私改为 `local`（D043，`#6` / `#12`）。
+- 显示端优先渲染本地 `ScreenDoc`，缺省继续回退 v1 `ScreenSpec` 迁移结果（#4）。
+- 布局块改为同层均分高度，避免图片或长列表把整屏撑破（#6）。
+- `Transport` 接口新增 `subscribeOps` / `sendOps`，三种实现（local / cloud / p2p）与协调器保持同一契约；`CloudTransport` 离线队列可缓存 ops 帧（#8）。
+- `Room` DO 对 ops 逐字段 zod 校验后写入快照并广播给所有端（含发送端）；快照新增可选 `sync` 字段，旧快照按空状态兼容（#8）。
+
 ### Fixed
-- 控制端编辑 ScreenDoc 点「应用」后实时推送到已打开的屏端：新增 `doc` 同步域（整份 JSON、LWW，≤ 24 KB），复用 local BroadcastChannel / cloud / P2P 同一条 ops 通道；屏端经 IndexedDB `docs` 投影更新，内容未变不重发，避免回环（BUG-01 / D066）。
-- `todo` 200 条在 hero 高度下最后 8 条不可达：窗口行数改由容器实测高度与固定行高换算（视口行数 + 1 缓冲），滚动起点夹到末尾，最终一条可见可勾选（BUG-02）。
-- 相册只读屏端支持点按 / 左右滑动切图，低配同样可用；滑动后的补发 click 400 ms 内忽略，避免连跳两张（BUG-03）。
-- 记事本 `flip` 模式支持左右滑动翻页，复用 48 px 手势阈值（BUG-04）。
-- P2P 重连后消息短暂消失：房间快照与本地增量事件改为按 id 幂等合并（并集 + 时间倒序 + 上限），慢层取版本更高的一侧，两种到达顺序结果一致（FLAKE-01）。
 
-### Changed
-- 构建预算按“首屏 vs 懒加载”分开统计：首屏 JS（index.html 直接引用）≤ 170 KB，组件 renderer 与编辑器单 chunk ≤ 30 KB；M2 第二批后首屏 gzip 145.68 KB、首次加载 152.44 KB，编辑器懒加载 12.39 KB。
-- 编辑器改为独立懒加载面板；控制端首屏不再包含属性表单与数据编辑器，首屏体积较首批下降。
-- manifest `perf.timers` 增加 `custom`；数据源新增 `feed` / `calendar` / `notebook`，`asset` 隐私改为 `local`（D043）。
-- 显示端优先渲染本地 `ScreenDoc`，缺省继续回退 v1 `ScreenSpec` 迁移结果。
-- 布局块改为同层均分高度，避免图片或长列表把整屏撑破。
-- `Transport` 接口新增 `subscribeOps` / `sendOps`，三种实现（local / cloud / p2p）与协调器保持同一契约；`CloudTransport` 离线队列可缓存 ops 帧。
-- `Room` DO 对 ops 逐字段 zod 校验后写入快照并广播给所有端（含发送端）；快照新增可选 `sync` 字段，旧快照按空状态兼容。
+**四条缺陷与一条偶发竞态（PR #14 `d2fe52b`）**
 
-### Notes
-- `todo` / `calendar` / `drawing` 已有跨端同步与离线合并单测；双机真机与 Lighthouse 安装性检查需在真实环境补测。`album` / `notebook` / `voice-note` / `photo-wall` 按 D043 永不同步。
-- 编辑器撤销/重做与字段冲突跳过已有单测；跨端同时打开编辑器的实时合并仍待补，当前只在检测到基准文档变化时提示“屏幕已被其他人修改”。
+- 编辑推屏：控制端编辑 ScreenDoc 点「应用」后实时推送到已打开的屏端：新增 `doc` 同步域（整份 JSON、LWW，≤ 24 KB），复用 local BroadcastChannel / cloud / P2P 同一条 ops 通道；屏端经 IndexedDB `docs` 投影更新，内容未变不重发，避免回环（BUG-01 / D066）。
+- 待办尾部：`todo` 200 条在 hero 高度下最后 8 条不可达：窗口行数改由容器实测高度与固定行高换算（视口行数 + 1 缓冲），滚动起点夹到末尾，最终一条可见可勾选（BUG-02）。
+- 相册触摸：只读屏端支持点按 / 左右滑动切图，低配同样可用；滑动后的补发 click 400 ms 内忽略，避免连跳两张（BUG-03）。
+- 记事本触摸：`flip` 模式支持左右滑动翻页，复用 48 px 手势阈值（BUG-04）。
+- P2P 重连合并：P2P 重连后消息短暂消失，房间快照与本地增量事件改为按 id 幂等合并（并集 + 时间倒序 + 上限），慢层取版本更高的一侧，两种到达顺序结果一致（FLAKE-01）。
 
-### Changed
+### 测试数据
+
+- 单测 **385 条**通过（38 个文件，`pnpm test`）；E2E **51 条**通过（`pnpm test:e2e`，0 条 `test.fail` 残留）；lint 0 error（28 条既有 warning）、typecheck 通过（#14 回归）。
+- 性能 **4 项**（`pnpm test:perf`，生产构建 + `vite preview`，CPU 4× 降速，720×1280）：首屏可交互 **752 ms**（门槛 ≤ 3000 ms）、首屏最长任务 **194 ms**（门槛无 > 200 ms）、静止帧率 **62.3 fps**（门槛 ≥ 30 fps）、JS 堆 **5.6 MB**（门槛 ≤ 150 MB）。
+- 包体：首屏 JS 146.37 KB gzip（≤ 170 KB）、首次加载 153.13 KB（≤ 280 KB）。
+- 口径与局限：性能为 headless Chromium + 桌面 CPU 4×，只作回归趋势，不等同 Android 8 实体机；真机 8 小时长稳、双机同步、Lighthouse 安装性、40 条 prompt 回归仍未测，见 `docs/reports/M1-widgets-test-report.md`。
+
+### Docs
+
 - 产品定位重构为「旧手机万金油平台」：一句话造屏，覆盖宿舍、居家办公、玄关、工位等任意场景；作废 3 模板 / 8 组件 / 4 规则 MVP 边界（D037）。
 - 明确不做 iOS，Android 8+ 与鸿蒙优先（D038）；允许重构与丢弃旧代码，PWA 主线 + M3 App 打包（D039/D040）。
 - 确立组件注册表 + 布局引擎 + DSL v2 方向（D041），性能以旧手机为基准并按里程碑设门禁（D042）。
-
-### Docs
 - 重写 `docs/PRODUCT.md`：定位、目标用户与场景、能力目录（首版与后续）、体验原则、非目标。
-- 新增 `docs/ROADMAP.md`：M1–M4 目标、交付范围、功能验收、性能预算与测量口径。
+- 新增 `docs/ROADMAP.md`：M1–M4 目标、交付范围、功能验收、性能预算与测量口径；2026-12-15 同步 M1 / M2 完成状态与 PR 记录。
 - 重写 `TODO.md` 为里程碑执行清单；旧 v0.1–v1.1 版本线归档为历史。
-- `docs/DECISIONS.md` 增补 D037–D044，作废或替代 D002 / D007 / D010 / D013 / D023 / D027，新增待决 Q006–Q010。
-- 新增 `docs/ARCHITECTURE-V2.md`：平台化 V2 技术审计、组件注册表、布局引擎、一句话造屏 DSL、Android/鸿蒙打包与性能预算。
-- `ARCHITECTURE.md` 增加 V2 方案入口；`README.md` 文档导航同步。
-- `docs/DECISIONS.md` 补充 Q011–Q013（V2 组件范围、P2P 冻结、v1 迁移）。
+- `docs/DECISIONS.md` 增补 D037–D044，作废或替代 D002 / D007 / D010 / D013 / D023 / D027，新增待决 Q006–Q010；补充 Q011–Q013。
+- 新增 `docs/ARCHITECTURE-V2.md`：平台化 V2 技术审计、组件注册表、布局引擎、一句话造屏 DSL、Android/鸿蒙打包与性能预算；`ARCHITECTURE.md` 增加 V2 方案入口，`README.md` 文档导航同步。
+- 新增组件与打包规格：`docs/specs/M1-components.md`（#5）、`docs/specs/M2-components.md`（#7）、`docs/specs/M3-packaging.md`（#10）。
+- 新增 `docs/reports/M1-widgets-test-report.md`（#11）：M1 六组件 E2E、隐私与低配用例、性能实测、缺陷与修复记录。
+- 新增 `docs/releases/v2.0.0.md` 发布说明草稿（定位、亮点、升级注意、已知限制）。
 
 ### Notes
-- 本次仅文档与规划变更，无代码改动；可运行版本仍为 v1.1.0。
+
+- 场景模板 6 个 / 10 个、编辑器换组件与换数据源、10 版版本历史、跨端同时编辑、40 条 prompt 回归、真机长稳仍未完成；状态见 `docs/ROADMAP.md` 4.5 / 5.5 与 `TODO.md`。
+- 在线 AI 仍输出 v1 `ScreenSpec` slots，DSL v2 只完成本地编译与 patch（Phase 5 接入）。
 
 ## [1.1.0] - 2026-12-09
 
