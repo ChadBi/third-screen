@@ -3,6 +3,9 @@ import type { RoomSnapshot } from '../core/room'
 
 export type TransportStatus = 'connecting' | 'online' | 'degraded' | 'offline'
 
+/** 当前激活的传输实现，用于页脚展示与发送端路由。 */
+export type TransportKind = 'local' | 'cloud' | 'p2p'
+
 export type Unsubscribe = () => void
 
 /**
