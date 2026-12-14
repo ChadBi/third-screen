@@ -20,6 +20,7 @@
 | v0.8 | 多端适配 | `feature/v0.8-multidevice` | 已完成 |
 | v0.9 | 交付与运维 | `feature/v0.9-delivery` | 已完成 |
 | v1.0 | 封版交付 | `release/v1.0` | 已完成（v1.0.1 补丁） |
+| v1.1 | 局域网 P2P | `feature/v1.1-p2p` | 已完成 |
 
 ---
 
@@ -294,3 +295,34 @@ iOS 显示端、多屏联动。
 ### 本版本不做
 
 任何功能变更。
+
+---
+
+## v1.1 · 局域网 P2P
+
+**目标**：解除 D031，实现 WebRTC P2P 传输，让同空间多端低延迟直连，P2P 失败自动回退云端。
+
+### 清单
+
+- [x] 协议扩展：`signal` / `hello` / `peers` / `peer-join` / `peer-leave` 帧与解析（`src/core/protocol.ts`）
+- [x] Worker 信令透传：`Room` DO 按 `to` 定向转发 signal，不解析不持久化；连接建立下发 hello/peers，关闭广播 peer-leave
+- [x] `CloudTransport` 信令钩子（`onSignal` / `onPresence` / `onHello` / `sendSignal`）
+- [x] `P2PTransport`：WebRTC DataChannel mesh ≤4 端、glare 字典序 tie-break、private 过滤、5s 心跳、降级关闭
+- [x] `NegotiatedTransport` 协调器：协商 / 切换 / 8s 超时 / 全断回退
+- [x] `spaceStore` 接入协调器 + `transportKind` 状态
+- [x] 控制端页脚显示「局域网」
+- [x] 版本号 bump 1.0.1 → 1.1.0（四处同步）
+- [x] 文档同步（ARCHITECTURE / TODO / CHANGELOG / RELEASE / README / AGENTS）
+
+### 验收
+
+- [x] `pnpm lint` / `typecheck` / `test` / `test:e2e` 全绿（102 单测 + 21 E2E）
+- [x] P2P 单测覆盖状态机 / glare / private 过滤 / 心跳 / 上限 4
+- [x] E2E 覆盖双端建链（页脚「局域网」）与断网恢复无重复
+- [x] `private` 事件不出现在任何 P2P DataChannel（复用 `isShareableEvent`）
+
+### 本版本不做
+
+- TURN 中继服务器（仅 STUN，跨网回退 Cloud）
+- 离线二维码信令（新端配对需联网）
+- 实体双机 P2P 长稳测试（E2E 在 localhost loopback 验证；真机长稳待测，见 RELEASE 已知问题）

@@ -1,6 +1,6 @@
-# 第三块屏 · v1.0 交付与回滚
+# 第三块屏 · v1.1 交付与回滚
 
-> 状态：v1.0.1 · 2026-12-08
+> 状态：v1.1.0 · 2026-12-09
 > 本文是封版快照与应急手册；产品范围以 `docs/PRODUCT.md` 为准。
 
 ---
@@ -9,13 +9,13 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | `1.0.1` |
+| 版本 | `1.1.0` |
 | 前端 | https://third-screen.pages.dev |
 | Worker | https://third-screen.chadbi1978.workers.dev |
-| 健康检查 | `GET /health` → `{ status: "ok", version: "1.0.1" }` |
-| 分支 / 标签 | `main` / `v1.0.1`（v1.0.0 为封版基线） |
-| 应用壳 | gzip 125.47 KB（预算 ≤ 200 KB） |
-| 自动化 | 72 条单测、20 条 E2E、`pnpm smoke` 6 项 |
+| 健康检查 | `GET /health` → `{ status: "ok", version: "1.1.0" }` |
+| 分支 / 标签 | `main` / `v1.1.0`（v1.0.0 为封版基线，v1.0.1 为无障碍补丁） |
+| 应用壳 | gzip ~127 KB（预算 ≤ 200 KB） |
+| 自动化 | 102 条单测、21 条 E2E、`pnpm smoke` 6 项 |
 | Lighthouse | 性能 99 / 无障碍 100 / 最佳实践 100 / SEO 100（移动端模拟） |
 | 兼容 | 显示端 Android 8+ Chrome；控制端 Android / iOS 16.4+ / 桌面 |
 
@@ -82,8 +82,9 @@ pnpm smoke
 
 | 级别 | 问题 | 影响 | 处理 |
 |---|---|---|---|
-| P2 | WebRTC P2P 未实现（D031） | 同 WiFi 仍走云端，多一次公网往返 | v1.x 评估 |
+| P2 | ~~WebRTC P2P 未实现（D031）~~ | 已解决 | v1.1.0 实现 WebRTC mesh P2P，解除 D031 |
 | P2 | 实体旧机未实测 | 帧率与 2 小时长稳只有预算与桌面数据；Lighthouse 已在生产移动端模拟达标 | 交付时说明，后续补测 |
+| P2 | 实体双机 P2P 长稳待测 | E2E 在 localhost loopback 验证建链与降级；真实同 WiFi 双机的长稳 / 弱网行为未做连续测试 | 后续补测，发现问题走 fix 分支 |
 | P3 | iOS 仅控制端 | 旧 iPhone 当屏不在承诺内 | 文档已注明 |
 | P3 | AI 依赖外部供应商 | 供应商故障时造屏失败，但屏幕保持上一版 | 重试或换供应商配置 |
 | P3 | 未提供导入 | 导出只能备份，不能恢复 | v1.x 评估 |
@@ -109,4 +110,4 @@ pnpm smoke
 SMOKE_WORKER=https://your-worker.workers.dev SMOKE_WEB=https://your-pages.pages.dev pnpm smoke
 ```
 
-干净环境复现（v1.0.1 实测）：在全新 `git worktree` 检出 tag `v1.0.1`，执行 `pnpm install --frozen-lockfile` 后 `lint / typecheck / test / build` 全部通过（72 条单测）。生产部署还需要 Cloudflare 登录与 Worker secret，不能在无凭据环境复现。
+干净环境复现（v1.1.0 实测）：在全新 `git worktree` 检出 tag `v1.1.0`，执行 `pnpm install --frozen-lockfile` 后 `lint / typecheck / test / test:e2e / build` 全部通过（102 条单测、21 条 E2E）。生产部署还需要 Cloudflare 登录与 Worker secret，不能在无凭据环境复现。
