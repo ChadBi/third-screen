@@ -16,6 +16,9 @@
     "test:perf": "playwright test --config=playwright.perf.config.ts",
     "test:prompts": "node scripts/run-prompts.mjs",
     "check:budget": "node scripts/check-budget.mjs",
+    "check:android": "node scripts/check-android-packaging.mjs",
+    "build:android": "node scripts/build-android.mjs",
+    "build:android:debug": "node scripts/build-android.mjs --debug",
     "deploy:api": "wrangler deploy",
     "deploy:web": "pnpm build && wrangler pages deploy dist --project-name third-screen --branch main",
     "smoke": "node scripts/smoke.mjs",
@@ -35,6 +38,9 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/cli": "8.7.1",
+    "@capacitor/core": "8.7.1",
     "@cloudflare/workers-types": "^5.20261203.1",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",

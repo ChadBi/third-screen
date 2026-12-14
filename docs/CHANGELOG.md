@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 
-> 目标版本 `2.0.0`（M1 + M2）。M3 Android 打包在 `feat/m3-android`（PR #13）进行中，未计入本段。
+> 目标版本 `2.0.0`（M1 + M2 + M3 Android 打包）。M3 的 Android 壳见下方 M3 段（PR #13），鸿蒙与真机验收仍未计入。
 
 ### Added
 
@@ -36,6 +36,13 @@
 - 可视化编辑器：草稿预览 + 应用，添加/删除组件、上移/下移、移到分区、四档尺寸（sm/md/lg/hero）、主题/密度/字号、组件库成本置灰；复用 `manifestById`、`validateDoc` 与 `LayoutRenderer`。
 - 编辑器撤销/重做 20 步：结构 / 字段补丁（增删块记录布局节点与块定义，不存整份文档），连续输入 800ms 合并；撤销时跳过已被远程修改的字段并提示。
 
+**M3 Android 显示端打包（PR #13）**
+
+- Android 显示端壳（Capacitor 8.7.1，compileSdk 36，D056）：`android/` 工程入库，appId `com.chadbi.thirdscreen`、应用名「第三块屏」、`webDir` 指向 `dist`；`dist` 打进安装包，断网首装即可启动，云端同步与 P2P 失败不阻塞本地渲染。只做显示端，控制端仍走浏览器 PWA。
+- 原生能力桥 `ScreenShell`（`src/platform/native.ts` + `ScreenShellPlugin`）：常亮（`FLAG_KEEP_SCREEN_ON`）、沉浸式全屏、屏幕固定（`startLockTask`，非 device owner 时如实返回未生效）、开机自启（`BootReceiver`）、返回键不退出；屏端设置新增四个开关，默认按「旧手机长期挂墙」全部打开，Android 10+ 的自启限制在设置里说明并提供系统应用页入口。
+- 打包脚本与契约校验：`pnpm build:android`、`pnpm build:android:debug`、`pnpm check:android`；版本号从 `package.json` 换算成 `versionCode`，release 按 ABI 拆 `arm64-v8a` 主包 + `armeabi-v7a` 兜底包并统计单包 ≤ 12 MB，签名材料只从环境变量或未入库的 `android/keystore.properties` 读取。
+- CI 新增 `android` job（ubuntu + JDK 21 + Android SDK 36 + Node 22）：构建 debug APK 并上传 artifact；web 侧 lint / typecheck / test / build / budget 不变。
+
 ### Changed
 
 - 构建预算按“首屏 vs 懒加载”分开统计：首屏 JS（index.html 直接引用）≤ 170 KB，组件 renderer 与编辑器单 chunk ≤ 30 KB；M2 第二批后首屏 gzip 145.68 KB、首次加载 152.44 KB，编辑器懒加载 12.39 KB（#12）。
@@ -45,6 +52,8 @@
 - 布局块改为同层均分高度，避免图片或长列表把整屏撑破（#6）。
 - `Transport` 接口新增 `subscribeOps` / `sendOps`，三种实现（local / cloud / p2p）与协调器保持同一契约；`CloudTransport` 离线队列可缓存 ops 帧（#8）。
 - `Room` DO 对 ops 逐字段 zod 校验后写入快照并广播给所有端（含发送端）；快照新增可选 `sync` 字段，旧快照按空状态兼容（#8）。
+- 显示端判定统一走 `src/platform/route.ts`：App 内不再依赖 `/display` 路径（WebView 里没有该静态文件，离线重载会 404），`spaceStore` 的 `IS_DISPLAY` 复用同一判定，`private` 内容仍不进屏端（#13）。
+- 新增开发依赖 `@capacitor/core` / `@capacitor/cli` / `@capacitor/android`（8.7.1），只用于壳与打包；Web 包不引入 Capacitor，客户端通过壳注入的 `window.Capacitor` 调原生方法（#13）。
 
 ### Fixed
 
@@ -61,6 +70,7 @@
 - 单测 **385 条**通过（38 个文件，`pnpm test`）；E2E **51 条**通过（`pnpm test:e2e`，0 条 `test.fail` 残留）；lint 0 error（28 条既有 warning）、typecheck 通过（#14 回归）。
 - 性能 **4 项**（`pnpm test:perf`，生产构建 + `vite preview`，CPU 4× 降速，720×1280）：首屏可交互 **752 ms**（门槛 ≤ 3000 ms）、首屏最长任务 **194 ms**（门槛无 > 200 ms）、静止帧率 **62.3 fps**（门槛 ≥ 30 fps）、JS 堆 **5.6 MB**（门槛 ≤ 150 MB）。
 - 包体：首屏 JS 146.37 KB gzip（≤ 170 KB）、首次加载 153.13 KB（≤ 280 KB）。
+- Android：debug APK 单 ABI **4.17 MB**（arm64-v8a / armeabi-v7a 各一，目前无 native lib），`versionCode 10100` / `versionName 1.1.0`、minSdk 26 / targetSdk 36、权限仅 `INTERNET` + `RECEIVE_BOOT_COMPLETED`（#13，CI 实测；release 签名包待测）。
 - 口径与局限：性能为 headless Chromium + 桌面 CPU 4×，只作回归趋势，不等同 Android 8 实体机；真机 8 小时长稳、双机同步、Lighthouse 安装性、40 条 prompt 回归仍未测，见 `docs/reports/M1-widgets-test-report.md`。
 
 ### Docs

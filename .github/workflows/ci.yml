@@ -85,3 +85,85 @@ jobs:
 
       - name: 预算检查
         run: pnpm check:budget
+
+  android:
+    name: android debug apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CI: '1'
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: 安装 Node 22
+        uses: actions/setup-node@v4
+        with:
+          # Capacitor 8 的 CLI 要求 Node >= 22；web 三个 job 仍用 Node 20
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          # Capacitor 8 / AGP 8.13 的 Android 库以 Java 21 源级编译，JDK 17 无法构建
+          distribution: temurin
+          java-version: '21'
+
+      - name: 准备 Android SDK
+        run: |
+          set -euo pipefail
+          # runner 自带 cmdline-tools，但不在 PATH；不再用 setup-android（其 sdkmanager "tools" 已失效）
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          CMDLINE_TOOLS="$(ls -d "$SDK_ROOT"/cmdline-tools/*/bin | tail -1)"
+          export PATH="$CMDLINE_TOOLS:$PATH"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          yes | sdkmanager --licenses > /dev/null || true
+          # 装 SDK 仓库里实际可用的最新 platform（只认纯数字包名，忽略 38.0-beta1 这类预览包）
+          CANDIDATES="$(sdkmanager --list | awk '{print $1}' | grep -xE 'platforms;android-[0-9]+' | sort -u -V)"
+          echo "可用 platform："
+          echo "$CANDIDATES"
+          PLATFORM="$(echo "$CANDIDATES" | tail -1)"
+          if [ -z "$PLATFORM" ]; then
+            echo "没有找到可用的 Android platform" >&2
+            exit 1
+          fi
+          echo "使用 $PLATFORM"
+          sdkmanager --install "$PLATFORM" "platform-tools"
+          echo "ANDROID_COMPILE_SDK=${PLATFORM#platforms;android-}" >> "$GITHUB_ENV"
+
+      - name: Gradle 缓存
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 打包契约校验
+        run: pnpm check:android
+
+      - name: 构建 debug APK
+        # 共享 runner 的 Maven Central 会 429 或被缓存成缺失，强制刷新依赖元数据
+        run: pnpm build:android:debug -- --refresh-dependencies
+
+      - name: 读取 APK 信息
+        run: |
+          set -euo pipefail
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)"
+          for apk in android/app/build/outputs/apk/debug/*.apk; do
+            echo "== $apk =="
+            "$aapt2" dump badging "$apk" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^uses-permission" || true
+          done
+
+      - name: 上传 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

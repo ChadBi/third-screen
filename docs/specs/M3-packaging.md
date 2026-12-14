@@ -81,8 +81,8 @@
 
 | 项 | 取值 | 说明 |
 |---|---|---|
-| Android `applicationId` | `app.thirdscreen.screen` | **一经发布不可修改**；改动等于换应用，`IndexedDB` 与已配对身份全部丢失 |
-| 鸿蒙 `bundleName` | `app.thirdscreen.screen` | 同上，需与 AGC 应用一致 |
+| Android `applicationId` | `com.chadbi.thirdscreen` | **一经发布不可修改**；改动等于换应用，`IndexedDB` 与已配对身份全部丢失（原拟 `app.thirdscreen.screen`，2026-12-15 用户拍板统一到 `com.chadbi` 命名空间） |
+| 鸿蒙 `bundleName` | `com.chadbi.thirdscreen` | 同上，需与 AGC 应用一致 |
 | 应用名 | 第三块屏 | 与 `manifest.webmanifest` 的 `name` 一致 |
 | App 版本 | 与 `package.json` / Worker `/health` 同一 semver | ROADMAP 第 9 节要求三处一致 |
 | `versionName` | `1.2.0` | 展示与诊断用 |
@@ -119,20 +119,20 @@
 ```
 android/                              # Gradle 工程（由 cap add android 生成后纳入仓库）
   app/
-    build.gradle                      # applicationId / versionName / versionCode / minSdk 26
+    build.gradle                      # applicationId / 版本号换算 / ABI 分包 / release 签名
     src/main/
       AndroidManifest.xml             # 权限见 4.6
-      java/app/thirdscreen/screen/
-        MainActivity.java             # 窗口、沉浸式全屏、返回键
-        NativeBridgePlugin.java       # 能力契约（2.5）
+      java/com/chadbi/thirdscreen/
+        MainActivity.java             # 窗口、沉浸式全屏、启动时锁任务、返回键
+        ScreenShellPlugin.java        # 能力契约（2.5），插件名 ScreenShell
+        ShellController.java          # 常亮 / 全屏 / 锁任务 / device owner 判定
+        ShellSettings.java            # 开关持久化（本机 SharedPreferences）
         BootReceiver.java             # 开机自启
-        KioskController.java          # 屏幕固定 / 锁任务
-        BrightnessController.java     # 窗口级亮度（静默）
-        RendererRecovery.java         # onRenderProcessGone 恢复
       res/xml/                        # 网络与备份策略
       assets/public/                  # 由 cap copy 从 dist 同步，禁止手工改
 capacitor.config.ts                   # appId / appName / webDir / androidScheme
-scripts/build-android.sh              # 构建 + 体积统计 + 产物命名（不提交产物）
+scripts/build-android.mjs             # 构建 + 体积统计 + 产物命名（不提交产物）
+scripts/check-android-packaging.mjs   # appId / 版本换算 / ABI / 权限 / 备份校验
 ```
 
 约束：
@@ -150,17 +150,16 @@ scripts/build-android.sh              # 构建 + 体积统计 + 产物命名（�
 | `app-release.apk`（armeabi-v7a） | 32 位旧机兜底 | ≤ 12 MB |
 | 映射文件（`mapping.txt`）与符号表 | 崩溃定位 | 只留构建机与发布记录，不入库 |
 
-构建命令（需脚本化，`pnpm build:android`）：
+构建命令（已脚本化）：
 
 ```bash
-pnpm build                    # 产出 dist/
-npx cap copy android          # 同步内核资源
-cd android && ./gradlew assembleRelease \
-  -PversionName=1.2.0 -PversionCode=10200
+pnpm build:android            # = build + check:budget + cap copy + assembleRelease + 体积统计
+pnpm build:android --debug    # debug 包，真机冒烟与 CI 用
+pnpm check:android            # appId / 版本换算 / ABI / 权限 / 备份的契约校验
 ```
 
-- 签名信息走环境变量或未入库的 `keystore.properties`；**keystore 与口令不入仓库、不进日志**。
-- 构建脚本末尾必须打印：APK 体积、内核 gzip 体积、`versionName` / `versionCode`、`git sha`。三者与发布记录一致才算构建成功。
+- 签名信息走环境变量（`ANDROID_KEYSTORE_PATH`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`）或未入库的 `android/keystore.properties`；**keystore 与口令不入仓库、不进日志**。没有签名材料时 `assembleRelease` 仍可产出未签名包。
+- 构建脚本末尾必须打印：APK 体积与 SHA-256、`versionName` / `versionCode`、`git sha`；内核 gzip 体积由 `pnpm check:budget` 一并给出。
 
 ### 2.4 最低 Android 8 适配
 
@@ -638,3 +637,4 @@ M3 交付物清单（对应 ROADMAP 6.2 / 6.3）：
 |---|---|
 | 2026-12-15 | 创建；确定 Capacitor 为 Android 默认方案、鸿蒙 ArkTS `Web` 壳、安装与更新边界、旧机监测项与 M3 性能验收表，登记 10 项开放问题与 6 处文档差异 |
 | 2026-12-15 | 十项开放问题按推荐拍板，转为决策 D056–D065；APK 门禁统一 12 MB、72 h 内存归属写清、ARCH / TESTING 去掉 iOS 行、ARCH 拟议决策编号改为 A01–A09，6 处差异全部关闭 |
+| 2026-12-15 | 落地 Android 壳：`applicationId` 改为用户确认的 `com.chadbi.thirdscreen`；2.2 工程结构与 2.3 构建命令按实际实现更新（`scripts/build-android.mjs`、`scripts/check-android-packaging.mjs`）；CI 增 android job（JDK 21 / Node 22，理由见该 job 注释）；Capacitor 锁 8.7.1（compileSdk 36），因为 9.x 的 androidx 依赖要求 compileSdk 37 而 SDK 仓库最高只有 36 |

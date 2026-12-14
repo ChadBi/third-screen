@@ -15,7 +15,7 @@
 |---|---|---|---|
 | M1 | 平台底座与首批组件 | `feature/m1-*` | 已完成（#4 / #6 / #8 / #11 / #14；未完成项见 M1「未完成 / 顺延」） |
 | M2 | 组件扩充与编辑器 | `feature/m2-*` | 已完成（#9 / #12；未完成项见「编辑器」「模板与内容」） |
-| M3 | Android App 与鸿蒙 | `feat/m3-android` | 进行中（Android 打包 PR #13 未合并；鸿蒙与真机验收未开始） |
+| M3 | Android App 与鸿蒙 | `feat/m3-android` | 进行中（Android 打包已合并 PR #13；鸿蒙与真机验收未开始） |
 | M4 | 性能与稳定性验收 | `release/m4-hardening` | 未开始 |
 
 ---
@@ -168,9 +168,9 @@
 
 **目标**：让旧手机开机即当屏；Android 8+ 与鸿蒙优先。
 
-**当前状态（2026-12-15）**：Android 打包进行中（`feat/m3-android` / PR #13 未合并）；鸿蒙壳与真机验收未开始。
+**当前状态（2026-12-15）**：Android 打包已合并（PR #13，Capacitor 8.7.1 + JDK 21 + compileSdk 36）；鸿蒙壳与真机验收未开始。
 
-### Android 打包（进行中）
+### Android 打包（已合并，真机待验）
 
 - [x] 技术验证：TWA / Capacitor / 原生 WebView 壳（三选一）→ **Capacitor**（D056，PR #10）
 - [x] 决策记录写入 `docs/DECISIONS.md`，关闭 Q006 / Q007（D056–D065）
@@ -179,9 +179,9 @@
 - [x] 原生能力桥 `ScreenShell`：常亮、沉浸式全屏、屏幕固定、开机自启、返回键不退出（PR #13，真机未验证）
 - [x] 打包脚本与契约校验：`pnpm build:android` / `build:android:debug` / `check:android`（PR #13）
 - [x] CI `android` job：构建 debug APK 并上传 artifact（PR #13）
-- [ ] PR #13 合并回 `develop`
+- [x] PR #13 合并回 `develop`
 - [ ] release 签名流程跑通（侧载为主，D063）
-- [ ] 按 ABI 分包与单包 ≤ 12 MB 实测（D060）
+- [ ] release 签名包按 ABI 实测 ≤ 12 MB（debug 已实测 4.17 MB / ABI，D060）
 - [ ] 应用内升级、升级不丢数据
 - [ ] 崩溃与渲染进程回收后自动恢复
 - [ ] 断网离线包与最后一帧在 App 内验证

@@ -8,6 +8,7 @@ import type { WidgetRuntime } from '../renderer/runtime'
 import { useWakeLock } from '../platform/wake-lock'
 import { useDeviceStore } from '../stores/deviceStore'
 import { useDocStore } from '../stores/docStore'
+import { useShellStore } from '../stores/shellStore'
 import { useSpaceStore } from '../stores/spaceStore'
 import { DisplaySettings } from './DisplaySettings'
 
@@ -30,6 +31,14 @@ export function DisplayPage() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [wakeHintDismissed, setWakeHintDismissed] = useState(false)
   const wakeState = useWakeLock(true)
+
+  // App 内常亮由原生壳负责，Web Wake Lock 只作二次兜底
+  const initShell = useShellStore((state) => state.init)
+  const nativeKeepAwake = useShellStore((state) => state.state?.keepAwake ?? false)
+
+  useEffect(() => {
+    void initShell()
+  }, [initShell])
 
   useEffect(() => {
     init()
@@ -87,6 +96,7 @@ export function DisplayPage() {
   const hasPresentMember = space.members.some((member) => member.presence === 'here')
 
   const showWakeHint =
+    !nativeKeepAwake &&
     !wakeHintDismissed &&
     !settingsOpen &&
     (wakeState === 'unsupported' || wakeState === 'denied')
