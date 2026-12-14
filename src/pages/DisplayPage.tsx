@@ -1,16 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { CSSProperties } from 'react'
-import { SlotLayout } from '../renderer/SlotLayout'
+import { DisplayShell } from '../renderer/DisplayShell'
 import { deriveTickerSpec, getQuietState } from '../core/scheduler'
+import { migrateScreenSpec } from '../core/spec/migrate'
 import { useWakeLock } from '../platform/wake-lock'
 import { useDeviceStore } from '../stores/deviceStore'
 import { useSpaceStore } from '../stores/spaceStore'
 import { DisplaySettings } from './DisplaySettings'
-
-type ThemeVars = CSSProperties & {
-  '--font-scale'?: string
-  '--accent'?: string
-}
 
 const QUIET_REFRESH_MS = 15_000
 
@@ -55,19 +50,22 @@ export function DisplayPage() {
     [space, spec, events, now, tickerIndex],
   )
 
+  // 快层仍由 scheduler 推导，但渲染统一走 v2 文档与布局引擎。
+  const doc = useMemo(
+    () => (liveSpec ? migrateScreenSpec(liveSpec, { id: 'scr_display', now: 0 }) : null),
+    [liveSpec],
+  )
+
   const quiet = useMemo(
     () => (space ? getQuietState(space, events, now) : null),
     [space, events, now],
   )
 
-  if (!space || !liveSpec) {
+  if (!space || !liveSpec || !doc) {
     return <div className="h-[100dvh] w-full bg-[var(--bg)]" />
   }
 
-  const style: ThemeVars = {
-    '--font-scale': String(liveSpec.theme.fontScale),
-    '--accent': liveSpec.theme.accent ?? 'var(--accent)',
-  }
+  const hasPresentMember = space.members.some((member) => member.presence === 'here')
 
   const showWakeHint =
     !wakeHintDismissed &&
@@ -75,18 +73,17 @@ export function DisplayPage() {
     (wakeState === 'unsupported' || wakeState === 'denied')
 
   return (
-    <main
-      data-theme={liveSpec.theme.mode}
-      data-low-power={lowPower ? 'true' : 'false'}
-      data-wake-lock={wakeState}
-      style={style}
-      className="display-root relative h-[100dvh] w-full select-none overflow-hidden bg-[var(--bg)] text-[var(--text)]"
+    <DisplayShell
+      doc={doc}
+      perfTier={lowPower ? 'low' : 'high'}
+      showPresent={hasPresentMember}
+      className="h-[100dvh]"
     >
       {quiet?.active ? (
-        <QuietView quiet={quiet} />
-      ) : (
-        <SlotLayout spec={liveSpec} space={space} />
-      )}
+        <div className="absolute inset-0 z-[5] bg-[var(--bg)]">
+          <QuietView quiet={quiet} />
+        </div>
+      ) : null}
 
       {cloud && status !== 'online' ? (
         <div className="pointer-events-none absolute right-4 top-4 z-10 rounded-full bg-[var(--surface)] px-3 py-1 text-[11px] text-[var(--muted)]">
@@ -124,7 +121,7 @@ export function DisplayPage() {
       {settingsOpen ? (
         <DisplaySettings wakeState={wakeState} onClose={() => setSettingsOpen(false)} />
       ) : null}
-    </main>
+    </DisplayShell>
   )
 }
 

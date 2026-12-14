@@ -1,17 +1,12 @@
-import { WIDGET_TYPES } from '../core/model'
-import type { Slot, ThemeTokens, Visibility, WidgetPropValue, WidgetType } from '../core/model'
+import type { Slot, ThemeTokens, Visibility, WidgetPropValue } from '../core/model'
 
-/** v0.5 起 8 个组件全部落地，AI 白名单与手动 Schema 保持一致。 */
-export const AI_WIDGET_TYPES = WIDGET_TYPES
-export type AiWidgetType = WidgetType
-
-/** 白名单变更时必须递增，缓存键会带上这个版本。 */
-export const AI_WHITELIST_VERSION = 'ai-v2'
+/** 白名单来自 manifest 注册表，不再维护第二份组件字面量。 */
+export const AI_WHITELIST_VERSION = 'ai-v3'
 
 export type Intent = 'build' | 'action' | 'modify'
 
 export interface AiWidgetDraft {
-  type: AiWidgetType
+  type: string
   props: Record<string, WidgetPropValue>
   visibility: Visibility
 }
