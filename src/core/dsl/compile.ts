@@ -30,6 +30,8 @@ export interface CompileOptions {
   now?: number
   id?: string
   origin?: 'ai' | 'manual'
+  /** 来源只影响 meta.source；策略校验仍由 origin 决定。 */
+  source?: ScreenDoc['meta']['source']
 }
 
 const ROLE_ORDER: LayoutRole[] = ['header', 'main', 'aside', 'ticker', 'footer']
@@ -229,7 +231,11 @@ export function compileDsl(input: unknown, options: CompileOptions = {}): Compil
     fontScale,
     layout,
     blocks: clamped,
-    meta: { source: origin === 'ai' ? 'ai' : 'manual', createdAt: now, updatedAt: now },
+    meta: {
+      source: options.source ?? (origin === 'ai' ? 'ai' : 'manual'),
+      createdAt: now,
+      updatedAt: now,
+    },
   }
 
   const validated = validateDoc(doc, { origin })

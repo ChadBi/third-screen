@@ -43,6 +43,15 @@
 - 打包脚本与契约校验：`pnpm build:android`、`pnpm build:android:debug`、`pnpm check:android`；版本号从 `package.json` 换算成 `versionCode`，release 按 ABI 拆 `arm64-v8a` 主包 + `armeabi-v7a` 兜底包并统计单包 ≤ 12 MB，签名材料只从环境变量或未入库的 `android/keystore.properties` 读取。
 - CI 新增 `android` job（ubuntu + JDK 21 + Android SDK 36 + Node 22）：构建 debug APK 并上传 artifact；web 侧 lint / typecheck / test / build / budget 不变。
 
+**M1 一句话造屏 DSL v2（`feat/ai-dsl-v2`）**
+
+- 在线 AI 链路只输出 DSL v2：build 生成 `ScreenDoc` 草稿，modify 只接受受限 patch；Worker 用 `compileDsl` / `applyPatch` 完成六层校验，缓存与 `/ai/complete` 只接收合法 `ScreenDoc`（D067）。
+- AI prompt / catalog / mock 改为 DSL v2：组件说明由 manifest 注册表生成，候选固定包含 M1 六类组件；patch 只允许改标题、主题、密度、字号与既有块的 props / 尺寸 / 可见性。
+- 新增 6 个 M1 场景模板：时钟站、相框墙、家庭信息板、待办清单、月历、记事本；模板走同一校验与编译路径，不预置照片、待办、日历事件或记事本正文（D068）。
+- 控制端 AI 交互改为「生成预览 → 确认应用」；失败展示字段级原因和 6 个可一键套用的模板，不阻塞手动编辑（D069）。
+- 校验错误文案改为「层级 · 字段路径：原因」，控制端可直接定位；房间 `doc` op 与 `/ai/complete` 双重校验，非法文档不进入空间快照。
+- prompt 回归扩到 26 条中文一句话（M1 六类组件 + 3 条 modify），AI mock 下 26/26 通过；新增 `tests/unit/dsl-prompt-regression.test.ts`，E2E 覆盖预览、确认、patch 与非法输出回退。
+
 ### Changed
 
 - 构建预算按“首屏 vs 懒加载”分开统计：首屏 JS（index.html 直接引用）≤ 170 KB，组件 renderer 与编辑器单 chunk ≤ 30 KB；M2 第二批后首屏 gzip 145.68 KB、首次加载 152.44 KB，编辑器懒加载 12.39 KB（#12）。

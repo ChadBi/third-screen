@@ -12,16 +12,57 @@ function sleep(ms) {
   return new Promise((item) => setTimeout(item, ms))
 }
 
-function summarize(spec) {
-  if (!spec || typeof spec !== 'object') return null
+function summarize(doc) {
+  if (!doc || typeof doc !== 'object') return null
 
   const counts = {}
-  for (const widgets of Object.values(spec.slots ?? {})) {
-    for (const widget of widgets) {
-      counts[widget.type] = (counts[widget.type] ?? 0) + 1
-    }
+  for (const block of doc.blocks ?? []) {
+    counts[block.widget] = (counts[block.widget] ?? 0) + 1
   }
-  return { title: spec.meta?.title ?? null, tone: spec.meta?.tone ?? null, theme: spec.theme?.mode ?? null, counts }
+  return { title: doc.title ?? null, theme: doc.theme?.id ?? null, density: doc.density ?? null, counts }
+}
+
+/** modify 用例需要一份合法基线文档；与 dsl.test 的 classic 预设保持一致。 */
+const CURRENT_DOC = {
+  version: '2.0',
+  id: 'scr_prompt_base',
+  title: '回归基线',
+  theme: { id: 'dorm-night' },
+  density: 'comfortable',
+  fontScale: 1,
+  layout: {
+    type: 'region',
+    role: 'main',
+    children: [
+      {
+        type: 'stack',
+        direction: 'column',
+        gap: 'md',
+        padding: 'lg',
+        children: [
+          { type: 'block', ref: 'b1_clock' },
+          { type: 'block', ref: 'b2_note' },
+        ],
+      },
+    ],
+  },
+  blocks: [
+    {
+      id: 'b1_clock',
+      widget: 'clock',
+      widgetVersion: 2,
+      props: { format: 'auto' },
+      visibility: 'space',
+    },
+    {
+      id: 'b2_note',
+      widget: 'note',
+      widgetVersion: 2,
+      props: { text: '今晚谁最后一个走？记得关窗' },
+      visibility: 'space',
+    },
+  ],
+  meta: { source: 'preset', createdAt: 0, updatedAt: 0 },
 }
 
 async function main() {
@@ -48,7 +89,11 @@ async function main() {
           'content-type': 'application/json',
           Authorization: `Bearer ${space.token}`,
         },
-        body: JSON.stringify({ spaceId: space.spaceId, prompt: item.prompt }),
+        body: JSON.stringify({
+          spaceId: space.spaceId,
+          prompt: item.prompt,
+          ...(item.intent === 'modify' ? { currentDoc: CURRENT_DOC } : {}),
+        }),
       })
       status = response.status
       payload = await response.json()
@@ -57,14 +102,14 @@ async function main() {
     }
 
     const latency = Math.round(performance.now() - started)
-    const pass = status === 200 && (payload?.intent === 'action' || Boolean(payload?.spec))
+    const pass = status === 200 && (payload?.intent === 'action' || Boolean(payload?.doc))
     results.push({
       ...item,
       status,
       intent: payload?.intent ?? null,
       pass,
       latency,
-      spec: summarize(payload?.spec),
+      spec: summarize(payload?.doc),
       error: failure ?? payload?.message ?? payload?.error ?? null,
       verdict: '待人工判定',
     })

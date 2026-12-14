@@ -32,8 +32,20 @@ export function buildCatalog(manifests: WidgetManifest[] = aiWidgetManifests()):
     }))
 }
 
-/** 基础组件始终进入候选，保证简单需求不会“检索不到”。 */
-const BASE_IDS = ['clock', 'note', 'list', 'image', 'metric', 'vote']
+/** 基础与 M1 场景组件始终进入候选，保证简单需求不会“检索不到”。 */
+const BASE_IDS = [
+  'clock',
+  'board',
+  'todo',
+  'calendar',
+  'album',
+  'notebook',
+  'note',
+  'list',
+  'image',
+  'metric',
+  'vote',
+]
 
 function tokens(prompt: string): string[] {
   const normalized = prompt.toLowerCase()
@@ -66,7 +78,9 @@ export function renderCatalog(catalog: CatalogEntry[]): string {
   return catalog
     .map(
       (entry) =>
-        `- { "type": "${entry.id}" }：${entry.title}；${entry.when}；props：${entry.props}；示例：${entry.examples
+        `- { "widget": "${entry.id}" }：${entry.title}；${entry.when}；可用位置：${entry.roles.join(
+          '/',
+        )}；尺寸：${entry.sizes.join('/')}；props：${entry.props}；示例：${entry.examples
           .map((example) => `「${example}」`)
           .join('')}`,
     )

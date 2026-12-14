@@ -178,7 +178,22 @@ export function validateDoc(input: unknown, options: ValidateOptions = {}): DocV
   return { ok: true, doc }
 }
 
+const LAYER_LABEL: Record<ValidationLayer, string> = {
+  json: 'JSON',
+  structure: '结构',
+  props: '组件参数',
+  layout: '布局',
+  data: '数据源',
+  theme: '主题',
+  policy: 'AI 策略',
+}
+
+/** 控制端可读：层级 + 具体字段路径 + 原因。 */
 export function formatIssue(issue: ValidationIssue): string {
   const path = issue.path.length > 0 ? issue.path.join('.') : '(root)'
-  return `[${issue.layer}] ${path}: ${issue.message}`
+  return `${LAYER_LABEL[issue.layer]} · ${path}: ${issue.message}`
+}
+
+export function formatIssues(issues: ValidationIssue[], limit = 6): string {
+  return issues.slice(0, limit).map(formatIssue).join('；')
 }

@@ -1,4 +1,3 @@
-import { mockCompileRaw } from '../src/ai/mock'
 import type { ChatMessage } from '../src/ai/types'
 import type { Env } from './env'
 
@@ -17,16 +16,17 @@ export function isMockEnabled(env: Env): boolean {
 }
 
 /**
- * 只负责一次模型调用：超时 5 秒，错误映射成有限枚举。
+ * 只负责一次模型调用：超时 45 秒，错误映射成有限枚举。
  * 上游响应正文不回传给客户端，避免泄露服务端信息与密钥。
+ * mock 原始输出由调用方按 build / patch 传入，避免 mock 猜意图。
  */
 export async function requestCompletion(
   env: Env,
   messages: ChatMessage[],
-  prompt: string,
+  mockRaw: string,
 ): Promise<AiCallResult> {
   if (isMockEnabled(env)) {
-    return { ok: true, raw: mockCompileRaw(prompt) }
+    return { ok: true, raw: mockRaw }
   }
 
   const baseUrl = env.AI_BASE_URL?.trim().replace(/\/+$/, '')

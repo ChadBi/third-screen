@@ -17,7 +17,7 @@
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | v1.1 技术选型、目录结构、传输抽象、部署 |
 | [docs/ARCHITECTURE-V2.md](docs/ARCHITECTURE-V2.md) | 平台化 V2 技术审计、组件注册表、布局引擎、DSL、打包与性能方案（Proposed） |
 | [docs/DESIGN.md](docs/DESIGN.md) | 视觉系统、四槽布局、组件与无障碍规范 |
-| [docs/TESTING.md](docs/TESTING.md) | 测试分层、设备矩阵、20 条 prompt 回归集 |
+| [docs/TESTING.md](docs/TESTING.md) | 测试分层、设备矩阵、26 条 AI mock DSL v2 prompt 回归集 |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | 关键决策与理由 |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | 版本变更记录 |
 | [docs/RELEASE.md](docs/RELEASE.md) | v1.0 交付快照、部署、回滚与已知问题 |
@@ -38,7 +38,7 @@ pnpm dev          # 终端 2：控制端 http://localhost:5173/
 
 pnpm test         # 单元测试
 pnpm test:e2e     # Playwright；会自动启动 Vite 与 wrangler dev
-pnpm test:prompts # 20 条 prompt 回归；需先启动 pnpm dev:api
+pnpm test:prompts # AI mock DSL v2 prompt 回归；需先启动 pnpm dev:api
 pnpm smoke        # 部署后冒烟：/health 版本、控制端、屏端、Service Worker
 pnpm lint
 pnpm typecheck
