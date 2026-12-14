@@ -1,6 +1,6 @@
 # 第三块屏 · 测试策略
 
-> 状态：v1.0 · 2026-12-07（2026-12-15 加注：本文描述 v1.1 的测试基线；v2 的组件用例、40 条 prompt 回归集与性能门禁按 `docs/ROADMAP.md` 在 M1 起同步）
+> 状态：v1.0 · 2026-12-07（2026-12-15 加注：v2 的 M1 组件用例、26 条 AI mock DSL v2 回归与性能门禁已回填；真实模型 40 条回归按 `docs/ROADMAP.md` 在 M4 补齐）
 > 目标：让"一句话造屏"和"多端同步"变成可回归的工程能力，而不是运气。
 
 ---
@@ -45,7 +45,26 @@
 
 ---
 
-## 3. 20 条 prompt 回归集
+## 3. prompt 回归集
+
+### 3.1 M1 DSL v2 mock 回归（26 条）
+
+> 判定口径：技术通过 = 返回 200 且 `doc` 通过六层校验；同时检查主组件命中、六类组件覆盖、modify 不丢内容。
+>
+> 运行：先 `pnpm dev:api`（`AI_MOCK=1`），再 `pnpm test:prompts`；CI 级的离线回归在 `tests/unit/dsl-prompt-regression.test.ts`。
+
+| 类别 | 条数 | 覆盖 |
+|---|---|---|
+| 时钟 / 相册 / 信息板 | 3 + 3 + 3 | `clock` / `album` / `board` |
+| 待办 / 月历 / 记事本 | 3 + 3 + 3 | `todo` / `calendar` / `notebook` |
+| 回归组件 | 5 | `vote` / `countdown` / `timer` / `list` / `weather` |
+| modify | 3 | 字号、主题、密度 patch，保留原有块与文案 |
+
+结果：26/26 通过（100%），P95 35 ms；原始数据见 `tests/prompts/results.json`，人工判定见 `tests/prompts/RESULTS.md`。
+
+### 3.2 v0.4 真实模型历史记录（20 条）
+
+> 以下是 v0.4 的真实模型回归，保留作对照；M1 DSL v2 的真实模型 40 条回归顺延 M4。
 
 > 每次改动 AI 链路或 Schema 都必须全量跑。判定：✅ 可直接用 / ⚠️ 需微调 / ⛔ 应拒绝。
 >
@@ -157,7 +176,7 @@
 | 同步 | 3 端连续 100 条事件 | 无丢失、无重复，P95 ≤ 500ms |
 | 长稳 | 显示端连续 2 小时 | 无崩溃、无内存持续增长、不熄屏 |
 | 降级 | 连续 3 次心跳失败 | 5 秒内进入降级态 |
-| AI | 20 条 prompt × 3 轮 | 通过率与可接受率达标 |
+| AI | 26 条 mock DSL v2 prompt（六类组件 + modify）；真实模型 40 条顺延 M4 | 通过率与可接受率达标 |
 
 > v0.7 实测：应用壳 gzip 125.47 KB（预算 ≤ 200 KB）；单测 72 条、E2E 20 条全绿；生产 `pnpm smoke` 6 项通过（`/health` 1.0.1 / 控制端 / 屏端 / Service Worker / Manifest / robots.txt）。
 >

@@ -1,27 +1,57 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { migrateScreenSpec } from '../core/spec/migrate'
+import { useEffect, useRef, useState } from 'react'
+import { SCENE_TEMPLATES } from '../core/dsl/scenes'
 import { DisplayShell } from '../renderer/DisplayShell'
 import { useSpaceStore } from '../stores/spaceStore'
 
 const EXAMPLES = [
-  '把屏做成深夜模式，只留时间和一句晚安',
-  '现在谁在宿舍',
-  '换个暖一点的配色',
+  '做一个大时钟，显示日期和星期',
+  '玄关放一块家庭信息板，写一句欢迎回家',
+  '把今天要做的事放上去，做成待办清单',
+  '显示这个月的日历，今天高亮',
 ]
 
-const sourceLabel = { preset: '初始', ai: 'AI', manual: '手动' } as const
+interface TemplateButtonsProps {
+  onApply: (id: string) => void
+  compact?: boolean
+}
+
+function TemplateButtons({ onApply, compact = false }: TemplateButtonsProps) {
+  return (
+    <div className={compact ? 'mt-2 flex flex-wrap gap-2' : 'mt-3 grid grid-cols-2 gap-2'}>
+      {SCENE_TEMPLATES.map((template) => (
+        <button
+          key={template.id}
+          type="button"
+          onClick={() => onApply(template.id)}
+          className={
+            compact
+              ? 'min-h-9 rounded-full bg-[var(--bg)] px-3 text-[11px] text-[var(--text)]'
+              : 'min-h-14 rounded-2xl bg-[var(--bg)] px-3 py-2 text-left'
+          }
+        >
+          <span className="block text-xs font-medium text-[var(--text)]">{template.name}</span>
+          {!compact ? (
+            <span className="mt-1 block text-[11px] leading-relaxed text-[var(--muted)]">
+              {template.description}
+            </span>
+          ) : null}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 export function AiPanel() {
   const space = useSpaceStore((state) => state.space)
-  const mode = useSpaceStore((state) => state.mode)
   const cloud = useSpaceStore((state) => state.cloud)
   const busy = useSpaceStore((state) => state.aiBusy)
   const error = useSpaceStore((state) => state.aiError)
+  const issues = useSpaceStore((state) => state.aiIssues)
   const notice = useSpaceStore((state) => state.aiNotice)
   const candidate = useSpaceStore((state) => state.aiCandidate)
   const compilePrompt = useSpaceStore((state) => state.compilePrompt)
   const applyAiCandidate = useSpaceStore((state) => state.applyAiCandidate)
-  const undoMode = useSpaceStore((state) => state.undoMode)
+  const applySceneTemplate = useSpaceStore((state) => state.applySceneTemplate)
 
   const [draft, setDraft] = useState('')
   const [slow, setSlow] = useState(false)
@@ -55,14 +85,6 @@ export function AiPanel() {
     }
   }, [candidate])
 
-  const previewDoc = useMemo(
-    () =>
-      candidate?.spec
-        ? migrateScreenSpec(candidate.spec, { id: 'scr_preview', now: 0 })
-        : null,
-    [candidate],
-  )
-
   if (!space) return null
 
   const submit = () => {
@@ -70,18 +92,17 @@ export function AiPanel() {
     void compilePrompt(draft)
   }
 
+  const previewDoc = candidate?.doc ?? null
+
   return (
     <section className="rounded-3xl bg-[var(--surface)] p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs tracking-[0.18em] text-[var(--muted)]">AI 造屏</p>
           <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-            一句话，生成主题与四槽排布。模型只写慢层，留言仍由实时数据决定。
+            一句话生成 DSL v2 屏：先预览，确认后才上屏；失败保留上一版。
           </p>
         </div>
-        <span className="shrink-0 text-[11px] text-[var(--muted)]">
-          v{mode?.version ?? 1}
-        </span>
       </div>
 
       <textarea
@@ -90,7 +111,7 @@ export function AiPanel() {
         onChange={(event) => setDraft(event.target.value)}
         maxLength={120}
         rows={3}
-        placeholder="例：把屏做成深夜模式，只留时间和一句晚安"
+        placeholder="例：做一个大时钟，显示日期和星期"
         className="mt-4 w-full resize-none rounded-2xl border border-[var(--bg)] bg-[var(--bg)] p-4 text-base leading-relaxed text-[var(--text)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--accent)]"
       />
 
@@ -109,7 +130,7 @@ export function AiPanel() {
 
       {!cloud ? (
         <p className="mt-3 text-[11px] text-[var(--warn)]">
-          先创建云端空间，才能调用服务端 AI。
+          先创建云端空间，才能调用服务端 AI；离线仍可直接套用模板。
         </p>
       ) : null}
 
@@ -125,13 +146,30 @@ export function AiPanel() {
         </button>
       </div>
 
-      {error ? <p className="mt-3 text-xs text-[var(--danger)]">{error}</p> : null}
+      {error ? (
+        <div className="mt-3 rounded-2xl bg-[var(--bg)] p-3">
+          <p className="text-xs leading-relaxed text-[var(--danger)]">{error}</p>
+          {issues.length > 0 ? (
+            <ul className="mt-2 space-y-1">
+              {issues.slice(0, 5).map((issue) => (
+                <li key={issue} className="text-[11px] leading-relaxed text-[var(--muted)]">
+                  {issue}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <p className="mt-3 text-[11px] text-[var(--muted)]">
+            可以直接套用模板继续，也可以不依赖 AI 手动编辑。
+          </p>
+          <TemplateButtons compact onApply={applySceneTemplate} />
+        </div>
+      ) : null}
       {notice ? <p className="mt-3 text-xs text-[var(--muted)]">{notice}</p> : null}
 
       {previewDoc && candidate ? (
         <div className="mt-5">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="text-xs tracking-[0.18em] text-[var(--muted)]">预览</p>
+            <p className="text-xs tracking-[0.18em] text-[var(--muted)]">预览（尚未应用）</p>
             <p className="truncate text-[11px] text-[var(--muted)]">{candidate.title}</p>
           </div>
 
@@ -171,21 +209,13 @@ export function AiPanel() {
         </div>
       ) : null}
 
-      {mode ? (
-        <div className="mt-5 flex items-center justify-between gap-3 border-t border-[var(--bg)] pt-4">
-          <p className="text-[11px] leading-relaxed text-[var(--muted)]">
-            当前 v{mode.version} · {sourceLabel[mode.source]} · 历史 {mode.history.length} 版
-          </p>
-          <button
-            type="button"
-            onClick={undoMode}
-            disabled={mode.history.length === 0}
-            className="min-h-9 shrink-0 rounded-full border border-[var(--bg)] px-4 text-xs text-[var(--text)] disabled:opacity-40"
-          >
-            撤销
-          </button>
-        </div>
-      ) : null}
+      <div className="mt-5 border-t border-[var(--bg)] pt-4">
+        <p className="text-xs tracking-[0.18em] text-[var(--muted)]">场景模板</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted)]">
+          一键套用后再改；模板与 AI 走同一套校验和编译，不会预置照片、待办或正文。
+        </p>
+        <TemplateButtons onApply={applySceneTemplate} />
+      </div>
     </section>
   )
 }

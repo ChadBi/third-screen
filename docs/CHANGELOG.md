@@ -45,10 +45,19 @@
 
 **Android 壳补齐（`feat/android-polish`）**
 
-- 录音授权：Manifest 声明 `RECORD_AUDIO`（运行时申请）与 `MODIFY_AUDIO_SETTINGS`（WebView 音频校验所需的普通权限）；新增 `ScreenShell.ensureAudioPermission`，语音便签在**首次点击录音时**才弹系统对话框，拒绝后显示可读提示与「去设置」入口（打开系统应用页），永久拒绝与可再次申请分开提示；浏览器内不经过原生步骤，`getUserMedia` 行为与提示保持原样（D067）。
-- 图标与启动图：`scripts/generate-icons.mjs` 改为单一来源，生成深色底 + 单一强调色的几何「屏」标识（圆角描边 + 两块内容 + 底座，纯扁平无渐变），覆盖 PWA 192 / 512 / maskable、favicon.svg、Android adaptive foreground 与 `mdpi`–`xxxhdpi` 的 `ic_launcher` / `round` / `foreground`、竖横屏全部 splash；Capacitor 模板的网格底与机器人前景已删除（D069）。
-- 渲染进程恢复：`MainActivity` 监听 `onRenderProcessGone`，返回 `true` 阻止系统杀进程，摘除并销毁失效 WebView 后重建 Activity，内核按本机快照回到当前空间，不白屏、不闪退；重建前把次数 / 时间 / 是否崩溃写入 SharedPreferences，连续回收（60 秒内 ≥ 3 次）延迟 2 秒再重建，避免忙循环；Web 侧在启动后补一条本机「最近记录」，屏端设置显示累计恢复次数（D068）。
+- 录音授权：Manifest 声明 `RECORD_AUDIO`（运行时申请）与 `MODIFY_AUDIO_SETTINGS`（WebView 音频校验所需的普通权限）；新增 `ScreenShell.ensureAudioPermission`，语音便签在**首次点击录音时**才弹系统对话框，拒绝后显示可读提示与「去设置」入口（打开系统应用页），永久拒绝与可再次申请分开提示；浏览器内不经过原生步骤，`getUserMedia` 行为与提示保持原样（D070）。
+- 图标与启动图：`scripts/generate-icons.mjs` 改为单一来源，生成深色底 + 单一强调色的几何「屏」标识（圆角描边 + 两块内容 + 底座，纯扁平无渐变），覆盖 PWA 192 / 512 / maskable、favicon.svg、Android adaptive foreground 与 `mdpi`–`xxxhdpi` 的 `ic_launcher` / `round` / `foreground`、竖横屏全部 splash；Capacitor 模板的网格底与机器人前景已删除（D072）。
+- 渲染进程恢复：`MainActivity` 监听 `onRenderProcessGone`，返回 `true` 阻止系统杀进程，摘除并销毁失效 WebView 后重建 Activity，内核按本机快照回到当前空间，不白屏、不闪退；重建前把次数 / 时间 / 是否崩溃写入 SharedPreferences，连续回收（60 秒内 ≥ 3 次）延迟 2 秒再重建，避免忙循环；Web 侧在启动后补一条本机「最近记录」，屏端设置显示累计恢复次数（D071）。
 - 打包契约同步：`check:android` 与单测改为「必需权限白名单 + 禁止权限」双向校验，并检查图标背景色、adaptive foreground 引用与各密度资源是否齐全。
+
+**M1 一句话造屏 DSL v2（`feat/ai-dsl-v2`）**
+
+- 在线 AI 链路只输出 DSL v2：build 生成 `ScreenDoc` 草稿，modify 只接受受限 patch；Worker 用 `compileDsl` / `applyPatch` 完成六层校验，缓存与 `/ai/complete` 只接收合法 `ScreenDoc`（D067）。
+- AI prompt / catalog / mock 改为 DSL v2：组件说明由 manifest 注册表生成，候选固定包含 M1 六类组件；patch 只允许改标题、主题、密度、字号与既有块的 props / 尺寸 / 可见性。
+- 新增 6 个 M1 场景模板：时钟站、相框墙、家庭信息板、待办清单、月历、记事本；模板走同一校验与编译路径，不预置照片、待办、日历事件或记事本正文（D068）。
+- 控制端 AI 交互改为「生成预览 → 确认应用」；失败展示字段级原因和 6 个可一键套用的模板，不阻塞手动编辑（D069）。
+- 校验错误文案改为「层级 · 字段路径：原因」，控制端可直接定位；房间 `doc` op 与 `/ai/complete` 双重校验，非法文档不进入空间快照。
+- prompt 回归扩到 26 条中文一句话（M1 六类组件 + 3 条 modify），AI mock 下 26/26 通过；新增 `tests/unit/dsl-prompt-regression.test.ts`，E2E 覆盖预览、确认、patch 与非法输出回退。
 
 ### Changed
 
@@ -74,10 +83,10 @@
 
 ### 测试数据
 
-- 单测 **396 条**通过（39 个文件，`pnpm test`）；E2E **51 条**通过（`pnpm test:e2e`，0 条 `test.fail` 残留）；lint 0 error（28 条既有 warning）、typecheck 通过（#14 回归；`feat/android-polish` 后重跑）。
+- 单测 **404 条**通过（40 个文件，`pnpm test`）；E2E **51 条**通过（`pnpm test:e2e`，0 条 `test.fail` 残留）；lint 0 error（28 条既有 warning）、typecheck 通过（#14 回归；`feat/android-polish` 后重跑）。
 - 性能 **4 项**（`pnpm test:perf`，生产构建 + `vite preview`，CPU 4× 降速，720×1280）：首屏可交互 **752 ms**（门槛 ≤ 3000 ms）、首屏最长任务 **194 ms**（门槛无 > 200 ms）、静止帧率 **62.3 fps**（门槛 ≥ 30 fps）、JS 堆 **5.6 MB**（门槛 ≤ 150 MB）。
-- 包体：首屏 JS 148.29 KB gzip（≤ 170 KB）、首次加载 155.18 KB（≤ 280 KB）。
-- Android：debug APK 单 ABI **4.07 MB**（arm64-v8a / armeabi-v7a 各一，目前无 native lib），`versionCode 10100` / `versionName 1.1.0`、minSdk 26 / targetSdk 36，权限为 `INTERNET` + `RECEIVE_BOOT_COMPLETED` + `RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS`，无摄像头与定位（#13 / `feat/android-polish` 本地实测；release 签名包待测）。
+- 包体：首屏 JS 150.46 KB gzip（≤ 170 KB）、首次加载 157.35 KB（≤ 280 KB）。
+- Android：debug APK 单 ABI **4.24 MB**（arm64-v8a / armeabi-v7a 各一，目前无 native lib），`versionCode 10100` / `versionName 1.1.0`、minSdk 26 / targetSdk 36，权限为 `INTERNET` + `RECEIVE_BOOT_COMPLETED` + `RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS`，无摄像头与定位（#13 / `feat/android-polish` 本地实测；release 签名包待测）。
 - 口径与局限：性能为 headless Chromium + 桌面 CPU 4×，只作回归趋势，不等同 Android 8 实体机；真机 8 小时长稳、双机同步、Lighthouse 安装性、40 条 prompt 回归仍未测，见 `docs/reports/M1-widgets-test-report.md`。
 
 ### Docs

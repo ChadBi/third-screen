@@ -3,6 +3,7 @@ import { createPresetMode, isShareableEvent, normalizeMode, reduceRoom } from '.
 import type { SpaceEvent } from '../src/core/model'
 import { parseClientFrame } from '../src/core/protocol'
 import { safeValidateScreenSpec, spaceEventSchema } from '../src/core/schema'
+import { formatIssues, validateDoc } from '../src/core/spec/validate'
 import {
   applySyncOps,
   emptySyncState,
@@ -220,6 +221,28 @@ export class Room {
       return
     }
 
+    // 文档域只收合法 ScreenDoc：非法文档不得进入空间快照（红线 1）。
+    for (const op of ops) {
+      if (op.domain !== 'doc') continue
+      const json = op.fields.json?.v
+      if (typeof json !== 'string') {
+        this.sendError(socket, '屏幕文档不合法：缺少 JSON')
+        return
+      }
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(json)
+      } catch {
+        this.sendError(socket, '屏幕文档不合法：JSON 无法解析')
+        return
+      }
+      const checked = validateDoc(parsed, { origin: 'manual' })
+      if (!checked.ok) {
+        this.sendError(socket, `屏幕文档不合法：${formatIssues(checked.issues)}`)
+        return
+      }
+    }
+
     const snapshot = this.loadSnapshot()
     if (!snapshot) return
 
@@ -390,20 +413,27 @@ export class Room {
   }
 
   private handleAiComplete = async (request: Request): Promise<Response> => {
-    const payload = await readJson<{ key?: string; spec?: unknown }>(request)
+    const payload = await readJson<{ key?: string; doc?: unknown }>(request)
     const key = payload?.key?.trim() ?? ''
-    if (!key || key.length > 200) return json({ error: 'invalid_key' }, 400)
+    if (!key || key.length > 300) return json({ error: 'invalid_key' }, 400)
 
-    const validated = safeParseAiSpec(payload?.spec)
+    const validated = validateDoc(payload?.doc, { origin: 'ai' })
     if (!validated.ok) {
-      return json({ error: 'invalid_spec', message: validated.error }, 422)
+      return json(
+        {
+          error: 'invalid_doc',
+          message: `模型返回的屏不合法：${formatIssues(validated.issues)}`,
+          issues: validated.issues,
+        },
+        422,
+      )
     }
 
     const expiresAt = Date.now() + CACHE_TTL_MS
     this.ctx.storage.sql.exec(
       'INSERT INTO ai_cache (key, payload, expires_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET payload = excluded.payload, expires_at = excluded.expires_at',
       key,
-      JSON.stringify(validated.spec),
+      JSON.stringify(validated.doc),
       expiresAt,
     )
 
