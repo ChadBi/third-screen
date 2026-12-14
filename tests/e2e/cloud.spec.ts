@@ -29,7 +29,7 @@ test('云端双端同步、断线补发与错误令牌拒绝', async ({ context,
   const display = await context.newPage()
   await display.clock.install({ time: nextDaytime() })
   await display.goto(`/display${query}`)
-  await expect(display.locator('[data-slot="main"]')).toBeVisible()
+  await expect(display.locator('[data-role="main"]')).toBeVisible()
 
   const control = await context.newPage()
   await control.goto(`/${query}`)

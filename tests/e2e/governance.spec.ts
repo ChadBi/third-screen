@@ -135,7 +135,15 @@ test('23:30 进入静默：屏幕变暗、紧急留言排队，叫醒可突破',
 
   await expect(display.getByText('安静时段')).toBeVisible()
   await expect(display.getByText('1 人在睡')).toBeVisible()
-  await expect(display.locator('[data-slot="main"]')).toHaveCount(0)
+  // M1 起静默改为覆盖层遮挡（四槽节点不再被移除），这里验证主区不可被点到。
+  const quietCoversMain = await display.evaluate(() => {
+    const region = document.querySelector('[data-role="main"]')
+    if (!region) return false
+    const box = region.getBoundingClientRect()
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+    return Boolean(hit) && !region.contains(hit)
+  })
+  expect(quietCoversMain).toBe(true)
 
   const control = await context.newPage()
   await control.clock.install({ time: new Date(2026, 11, 7, 23, 30) })

@@ -17,7 +17,7 @@ test('AI 造屏：预览、应用、撤销与非法输出回退', async ({ conte
   const display = await context.newPage()
   await display.clock.install({ time: nextDaytime() })
   await display.goto(`/display${query}`)
-  await expect(display.locator('[data-slot="main"]')).toBeVisible()
+  await expect(display.locator('[data-role="main"]')).toBeVisible()
 
   const control = await context.newPage()
   await control.goto(`/${query}`)

@@ -6,6 +6,9 @@ export default defineConfig({
   timeout: 30_000,
   use: {
     baseURL: 'http://localhost:5173',
+    // 统一走 Chromium 全量包：CI 的 `playwright install chromium` 会同时装
+    // chrome-headless-shell，但离线/受限环境下只有全量包，用 channel 固定可复现。
+    channel: 'chromium',
   },
   webServer: [
     {
