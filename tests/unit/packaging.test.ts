@@ -49,6 +49,8 @@ describe('Android 打包契约', () => {
     expect(versionCode('1.1.0')).toBe(10100)
     // 2.0.0 -> 20000（v2.0.0 发布口径）
     expect(versionCode('2.0.0')).toBe(20000)
+    // 2.1.0 -> 20100（v2.1.0 发布口径）
+    expect(versionCode('2.1.0')).toBe(20100)
   })
 
   it('arm64-v8a 主包与 armeabi-v7a 兜底包都参与分包', () => {
