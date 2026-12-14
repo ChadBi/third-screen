@@ -60,7 +60,8 @@ run('pnpm', ['exec', 'cap', 'sync', 'android'])
 
 run(
   process.platform === 'win32' ? 'gradlew.bat' : './gradlew',
-  [gradleTask, '--no-daemon', ...extraGradleArgs],
+  // Gradle 的选项必须放在任务名之前，否则会被当成任务参数
+  ['--no-daemon', ...extraGradleArgs, gradleTask],
   { cwd: join(root, 'android') },
 )
 
