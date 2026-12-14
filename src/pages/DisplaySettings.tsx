@@ -13,6 +13,7 @@ import { useNightStore } from '../stores/nightStore'
 import { useShellStore } from '../stores/shellStore'
 import { useSpaceStore } from '../stores/spaceStore'
 import type { NativeShellState } from '../platform/native'
+import { ServerAddressPanel } from './ServerAddressPanel'
 
 const preferences: Array<{ value: PerfPreference; label: string; hint: string }> = [
   { value: 'auto', label: '自动', hint: '按设备能力判断' },
@@ -232,6 +233,8 @@ export function DisplaySettings({
             </button>
           </>
         )}
+
+        <ServerAddressPanel />
 
         <p className="mt-4 text-xs tracking-[0.18em] text-[var(--muted)]">性能档位</p>
         <div className="mt-2 grid grid-cols-2 gap-2">

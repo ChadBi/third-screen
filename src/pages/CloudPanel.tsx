@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useSpaceStore } from '../stores/spaceStore'
+import { ServerAddressPanel } from './ServerAddressPanel'
 
 const statusLabel = {
   online: '已连接',
@@ -152,6 +153,8 @@ export function CloudPanel() {
           </div>
         </div>
       )}
+
+      <ServerAddressPanel />
 
       {error ? <p className="mt-3 text-xs text-[var(--danger)]">{error}</p> : null}
     </section>
