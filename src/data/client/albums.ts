@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   idbDelete,
   idbGet,
+  idbGetAll,
   idbGetByKeys,
   idbPut,
   isMemoryMode,
@@ -23,6 +24,10 @@ export interface AlbumAssetRecord {
   height: number
   bytes: number
   createdAt: number
+  /** local = 本机导入；shared = 控制端「发送到屏幕」经局域网上屏（D084）。 */
+  source?: 'local' | 'shared'
+  /** 接收端用内容哈希去重，避免同一张照片重复占空间。 */
+  sha256?: string
 }
 
 export interface AlbumRecord {
@@ -121,6 +126,7 @@ export async function importAlbumPhotos(albumId: string, files: File[]): Promise
         height: prepared.height,
         bytes: prepared.blob.size,
         createdAt: Date.now(),
+        source: 'local',
       }
       await idbPut('assets', record)
       album.assetIds.push(record.id)
@@ -135,6 +141,33 @@ export async function importAlbumPhotos(albumId: string, files: File[]): Promise
   await pruneAlbum(album)
   notifyStore('assets')
   return { imported, failed }
+}
+
+/** 把一张照片追加进相册并写盘；导入与接收共用同一条写入路径。 */
+export async function appendAlbumAsset(record: AlbumAssetRecord): Promise<void> {
+  const album = await loadAlbumRecord(record.albumId)
+  await idbPut('assets', record)
+  if (!album.assetIds.includes(record.id)) album.assetIds.push(record.id)
+  album.updatedAt = Date.now()
+  await idbPut('albums', album)
+  await pruneAlbum(album)
+  notifyStore('assets')
+}
+
+/** 接收端只补缩略图：主图已经是控制端压好的 1600px JPEG。 */
+export async function makeThumbBlob(blob: Blob): Promise<Blob | null> {
+  if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return null
+  try {
+    const bitmap = await createImageBitmap(blob)
+    try {
+      const thumb = await drawToBlob(bitmap, THUMB_EDGE)
+      return thumb.blob
+    } finally {
+      bitmap.close()
+    }
+  } catch {
+    return null
+  }
 }
 
 /** 超 20 MB 时按最旧优先淘汰；当前照片没有单独保护，M1 先保证不写满。 */
@@ -163,7 +196,13 @@ export async function removeAlbumAsset(albumId: string, assetId: string): Promis
   album.updatedAt = Date.now()
   await idbPut('albums', album)
   await idbDelete('assets', assetId)
+  // 空间共享照片带内容哈希回执；照片删掉后回执也要清，否则重发会被当成"已存在"。
+  const receipts = await idbGetAll<{ id: string; assetId?: string }>('photoReceipts')
+  for (const receipt of receipts) {
+    if (receipt.assetId === assetId) await idbDelete('photoReceipts', receipt.id)
+  }
   notifyStore('assets')
+  notifyStore('photoReceipts')
 }
 
 export interface AlbumAssetsState {

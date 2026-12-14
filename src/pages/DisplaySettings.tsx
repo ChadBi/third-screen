@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { describeOrientation, describePerfTier } from '../core/device'
 import { describeNightWindow, NIGHT_DIM_MAX, NIGHT_WAKE_MS } from '../core/night'
 import type { NightMode } from '../core/night'
+import { formatBytes } from '../core/photoTransfer'
+import { useSharedPhotos } from '../data/client/sharedPhotos'
 import { clearLogs, readLogs } from '../platform/logger'
 import type { WakeLockState } from '../platform/wake-lock'
 import { useDeviceStore } from '../stores/deviceStore'
@@ -125,6 +127,7 @@ export function DisplaySettings({
   const night = useNightStore((state) => state.settings)
   const updateNight = useNightStore((state) => state.update)
   const [logs, setLogs] = useState(() => readLogs())
+  const { photos: sharedPhotos, remove: removeSharedPhoto } = useSharedPhotos()
 
   const timeFormatter = new Intl.DateTimeFormat('zh-CN', {
     hour: '2-digit',
@@ -464,6 +467,41 @@ export function DisplaySettings({
             这台设备无法保持常亮。建议安装 Fully Kiosk Browser，开启全屏、常亮与开机自启。
           </p>
         ) : null}
+
+        <p className="mt-4 text-xs tracking-[0.18em] text-[var(--muted)]">
+          空间共享照片 · {sharedPhotos.length}
+        </p>
+        {sharedPhotos.length === 0 ? (
+          <p className="mt-2 text-[11px] leading-relaxed text-[var(--muted)]">
+            还没有收到照片。控制端在相册或照片墙里点「发送照片到屏幕」后，会存到这台设备。
+          </p>
+        ) : (
+          <ul className="mt-2 space-y-1">
+            {sharedPhotos.map((photo) => (
+              <li
+                key={photo.id}
+                className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg)] px-3 py-2 text-[11px]"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{photo.name}</span>
+                  <span className="text-[var(--muted)]">
+                    {formatBytes(photo.bytes)} · {timeFormatter.format(photo.receivedAt)} · 空间共享
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void removeSharedPhoto(photo)}
+                  className="shrink-0 text-[10px] text-[var(--danger)]"
+                >
+                  删除
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-1 text-[10px] leading-relaxed text-[var(--muted)]">
+          照片只存在这台设备；删除会同时从相册与照片墙移除。
+        </p>
 
         <div className="mt-4 flex items-center justify-between">
           <p className="text-xs tracking-[0.18em] text-[var(--muted)]">最近记录 · {logs.length}</p>

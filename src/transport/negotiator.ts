@@ -1,7 +1,7 @@
 import type { SpaceEvent } from '../core/model'
 import type { RoomSnapshot } from '../core/room'
 import type { SyncOp } from '../core/sync'
-import type { Transport, TransportStatus, TransportKind, Unsubscribe } from './types'
+import type { PhotoLink, Transport, TransportStatus, TransportKind, Unsubscribe } from './types'
 import { CloudTransport } from './cloud'
 import { P2PTransport } from './p2p'
 import type { PresenceFrame, SignalingAdapter } from './p2p'
@@ -42,6 +42,7 @@ export class NegotiatedTransport implements Transport {
   private opsHandlers = new Set<OpsHandler>()
   private snapshotHandlers = new Set<SnapshotHandler>()
   private statusHandlers = new Set<StatusHandler>()
+  private photoHandlers = new Set<(frame: string | ArrayBuffer) => void>()
   private currentStatus: TransportStatus = 'offline'
 
   constructor(options: NegotiatedTransportOptions) {
@@ -108,6 +109,26 @@ export class NegotiatedTransport implements Transport {
     return this.currentStatus
   }
 
+  /** 照片只在 P2P 已就绪且被选为活动通道时可用，否则明确返回 none。 */
+  photoLink(): PhotoLink {
+    if (this.active === 'p2p' && this.p2p && this.p2p.status() === 'online') {
+      return this.p2p.photoLink()
+    }
+    return 'none'
+  }
+
+  sendPhoto(frame: string | ArrayBuffer): number {
+    if (this.active === 'p2p' && this.p2p) return this.p2p.sendPhoto(frame)
+    return -1
+  }
+
+  subscribePhoto(handler: (frame: string | ArrayBuffer) => void): Unsubscribe {
+    this.photoHandlers.add(handler)
+    return () => {
+      this.photoHandlers.delete(handler)
+    }
+  }
+
   retry(): void {
     this.cloud?.retry()
   }
@@ -134,6 +155,7 @@ export class NegotiatedTransport implements Transport {
     transport.subscribe((event) => this.dispatchEvent(event))
     transport.subscribeOps((ops) => this.dispatchOps(ops))
     transport.subscribeSnapshot((snapshot) => this.dispatchSnapshot(snapshot))
+    transport.subscribePhoto((frame) => this.dispatchPhoto(frame))
     transport.subscribeStatus(onStatus ?? (() => this.recomputeStatus()))
   }
 
@@ -213,6 +235,10 @@ export class NegotiatedTransport implements Transport {
 
   private dispatchSnapshot(snapshot: RoomSnapshot): void {
     for (const handler of this.snapshotHandlers) handler(snapshot)
+  }
+
+  private dispatchPhoto(frame: string | ArrayBuffer): void {
+    for (const handler of this.photoHandlers) handler(frame)
   }
 
   private recomputeStatus(): void {

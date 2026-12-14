@@ -21,9 +21,12 @@ vi.mock('../../src/transport/cloud', () => ({
     subscribeOps = vi.fn(() => () => {})
     subscribeSnapshot = vi.fn(() => () => {})
     subscribeStatus = vi.fn(() => () => {})
+    subscribePhoto = vi.fn(() => () => {})
     send = vi.fn()
     sendOps = vi.fn()
     sendSignal = vi.fn()
+    sendPhoto = vi.fn(() => -1)
+    photoLink = vi.fn(() => 'none')
     status = vi.fn(() => 'online')
     close = vi.fn()
   },
@@ -41,8 +44,11 @@ vi.mock('../../src/transport/p2p', () => ({
     subscribeOps = vi.fn(() => () => {})
     subscribeSnapshot = vi.fn(() => () => {})
     subscribeStatus = vi.fn(() => () => {})
+    subscribePhoto = vi.fn(() => () => {})
     send = vi.fn()
     sendOps = vi.fn()
+    sendPhoto = vi.fn(() => 0)
+    photoLink = vi.fn(() => 'p2p')
     status = vi.fn(() => 'online')
     close = vi.fn()
   },
@@ -154,5 +160,29 @@ describe('NegotiatedTransport', () => {
     const p2pCb = p2p().subscribe.mock.calls[0][0] as (e: SpaceEvent) => void
     p2pCb(e2)
     expect(received).toContainEqual(e2)
+  })
+
+  it('照片只在 P2P 就绪后可用，不落到云端', async () => {
+    const t = new NegotiatedTransport({ token: 't', webRTCSupported: true })
+    await t.connect('r1')
+
+    // 只有 Cloud 时明确没有照片通道，也不会把帧发给 Cloud。
+    expect(t.photoLink()).toBe('none')
+    expect(t.sendPhoto(new ArrayBuffer(8))).toBe(-1)
+    expect(cloud().sendPhoto).not.toHaveBeenCalled()
+
+    cloud().onHello('peer-1')
+    await flush()
+    p2p().opts.onReady()
+
+    expect(t.photoLink()).toBe('p2p')
+    expect(t.sendPhoto(new ArrayBuffer(8))).toBe(0)
+    expect(p2p().sendPhoto).toHaveBeenCalled()
+    expect(cloud().sendPhoto).not.toHaveBeenCalled()
+
+    // P2P 断开回退 Cloud 后，照片通道随之关闭。
+    const statusCb = p2p().subscribeStatus.mock.calls[0][0] as (s: string) => void
+    statusCb('offline')
+    expect(t.photoLink()).toBe('none')
   })
 })

@@ -10,12 +10,16 @@ class MockDataChannel {
   onmessage: ((e: { data: unknown }) => void) | null = null
   onclose: (() => void) | null = null
   sent: string[] = []
+  binary: ArrayBuffer[] = []
+  bufferedAmount = 0
+  binaryType = 'blob'
   label: string
   constructor(label: string) {
     this.label = label
   }
-  send(data: string): void {
-    this.sent.push(data)
+  send(data: string | ArrayBuffer): void {
+    if (typeof data === 'string') this.sent.push(data)
+    else this.binary.push(data)
   }
   close(): void {
     this.readyState = 'closed'
@@ -221,6 +225,41 @@ describe('P2PTransport 状态与广播', () => {
     dc.triggerMessage(JSON.stringify(sharedEvent))
     await flush()
     expect(received).toEqual([expect.objectContaining({ id: 'e1' })])
+  })
+})
+
+describe('P2PTransport 照片直连', () => {
+  it('channel open 前没有照片通道，open 后二进制与照片控制帧走照片订阅者', async () => {
+    const { transport, signaling } = makeTransport('aaa')
+    await transport.connect('r1')
+    signaling.onPresence?.({ kind: 'peers', peers: ['bbb'] })
+    await flush()
+    const dc = MockPeerConnection.instances[0].dataChannels[0]
+
+    expect(transport.photoLink()).toBe('none')
+    expect(transport.sendPhoto(new ArrayBuffer(4))).toBe(-1)
+
+    dc.triggerOpen()
+    expect(transport.photoLink()).toBe('p2p')
+    // 二进制通道，避免默认 blob 多一次转换。
+    expect(dc.binaryType).toBe('arraybuffer')
+
+    const photos: Array<string | ArrayBuffer> = []
+    const events: SpaceEvent[] = []
+    transport.subscribePhoto((frame) => photos.push(frame))
+    transport.subscribe((event) => events.push(event))
+
+    const packet = new ArrayBuffer(8)
+    expect(transport.sendPhoto(packet)).toBe(0)
+    expect(dc.binary).toContain(packet)
+
+    dc.triggerMessage(packet)
+    dc.triggerMessage(JSON.stringify({ kind: 'photo-ack', id: 'photo_1' }))
+    dc.triggerMessage(JSON.stringify(sharedEvent))
+    await flush()
+
+    expect(photos).toHaveLength(2)
+    expect(events).toEqual([expect.objectContaining({ id: 'e1' })])
   })
 })
 
