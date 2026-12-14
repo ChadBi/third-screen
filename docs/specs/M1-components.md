@@ -24,7 +24,7 @@
 - 组件清单、用途以 `PRODUCT.md` 6.2 与 `ROADMAP.md` 4.1 为准；本文不改范围。
 - manifest 字段、布局节点、数据源契约以 `ARCHITECTURE-V2.md` 第 4、5、8 节为准；本文只做**逐组件细化**。
 - 视觉令牌、字号下限、反 AI 味规则以 `DESIGN.md` 为准；本文不新增视觉规范。
-- 本文与上述文档冲突时：**范围以 PRODUCT 为准，技术契约以 ARCHITECTURE-V2 为准**，并在本文「12. 待确认」登记。
+- 本文与上述文档冲突时：**范围以 PRODUCT 为准，技术契约以 ARCHITECTURE-V2 为准**，并在本文第 12 节登记。
 
 ### 0.3 变更规则
 
@@ -134,7 +134,7 @@
 | `calendar` | calendar | IndexedDB `calendarEvents` | 是 | 仅日期 + 短标题（文本元数据，符合 D043） |
 | `notebook` | notebook | IndexedDB `privateStore` | **否** | 纯本地，`private` 永不进 Transport / AI / 导出 |
 
-> 同步实现说明：`todo` / `calendar` 的条目变更不是屏幕结构变更，建议以独立 `data-op` 承载（字段级 LWW），不复用 `patchBlock`。该帧格式由 ARCHITECTURE-V2 Phase 3 定稿，本文只定义语义（见 12. 待确认 Q-S1）。
+> 同步实现说明：`todo` / `calendar` 的条目变更不是屏幕结构变更，沿用现有 Transport 协议承载，按组件定义 payload schema 与字段级 LWW；具体帧格式由开发实现时定稿并记入 `DECISIONS.md`（D046）。
 
 ---
 
@@ -243,7 +243,7 @@
 |---|---|---|---|---|
 | `albumId` | `z.string().regex(/^[a-z0-9_-]{1,32}$/)` | `'default'` | 本机相册集合 id | 只存 id，不存照片二进制 |
 | `mode` | `z.enum(['single','carousel'])` | `'single'` | — | `single` 固定首张；`carousel` 轮播 |
-| `intervalSec` | `z.number().int().min(5).max(120)` | `10` | 5–120 秒 | 仅 `carousel` 生效 |
+| `intervalSec` | `z.number().int().min(5).max(3600)` | `10` | 5–3600 秒；`perfTier=low` 时下限 10 秒 | 仅 `carousel` 生效（Q-S5 已确认） |
 | `order` | `z.enum(['sequential','shuffle'])` | `'sequential'` | — | `shuffle` 每轮重新洗牌，保证不连续重复 |
 | `fit` | `z.enum(['cover','contain'])` | `'cover'` | — | `contain` 时留白用 `--surface`，不拉伸 |
 | `showCaption` | `z.boolean()` | `false` | — | 显示文件名或用户备注，≤ 20 字 |
@@ -352,7 +352,7 @@
 | `text` | `z.string().max(60)` | `''` | 0–60 字 | `source=static` 时必填（空则走空态） |
 | `title` | `z.string().max(12)` | `''` | 0–12 字 | 小标题，如「今日通知」 |
 | `maxItems` | `z.number().int().min(1).max(5)` | `1` | 1–5 | `feed` 一次最多显示条数 |
-| `rotateSec` | `z.number().int().min(10).max(120)` | `20` | 10–120 秒 | `feed` 轮播间隔；与 PRODUCT ticker 20s 对齐 |
+| `rotateSec` | `z.number().int().min(5).max(3600)` | `20` | 5–3600 秒；`perfTier=low` 时下限 10 秒 | `feed` 轮播间隔；默认与 PRODUCT ticker 20s 对齐（Q-S5 已确认） |
 | `order` | `z.enum(['score','latest'])` | `'score'` | — | `score` 沿用 v1 评分（D019/D020） |
 | `showMeta` | `z.boolean()` | `false` | — | 显示作者缩写与相对时间，≤ 10 字 |
 | `emptyText` | `z.string().max(24)` | `'还没有新消息'` | 0–24 字 | 空态文案 |
@@ -848,19 +848,24 @@
 
 ---
 
-## 12. 待确认与后续版本
+## 12. 已确认、待确认与后续版本
 
 | ID | 问题 | 影响 | 建议 |
 |---|---|---|---|
-| Q-S1 | `todo` / `calendar` 数据变更的同步帧格式（`data-op` 还是并入 `op`） | 影响同步实现与 Worker 校验 | Phase 3 前定稿；本文只约定字段级 LWW 语义 |
 | Q-S2 | 是否需要 `private` 待办清单 | 影响数据模型与同步过滤 | M1 不做；M2 与 private 内容策略一起评估 |
 | Q-S3 | 日历是否支持 `private` 日程 | 同上 | M1 全部 `space`；M2 评估 |
 | Q-S4 | 相册跨设备查看（缩略图同步）是否进入 M2 | 影响相册使用场景 | 关联 Q008；M1 明确「照片只在原设备」 |
-| Q-S5 | `perf.timers` 是否扩展支持自定义间隔（相册轮播、信息板轮播） | manifest 契约需要小改 | 建议扩展为 `none \| minute \| second \| custom`，间隔放 props |
 | Q-S6 | 记事本是否需要「把某页贴到屏上」（转为公开文本） | 影响隐私边界与组件组合 | M2 评估；M1 不做，避免无意泄露 |
 | Q-S7 | `board` 的 feed 是否保留 v1 评分公平性，还是单人场景简化 | 影响 AI 与规则复杂度 | M1 保留 v1 评分，单人空间不显示人际规则 |
 
-### 12.1 待补充信息
+### 12.1 已确认（2026-12-15）
+
+| ID | 结论 | 记录位置 |
+|---|---|---|
+| Q-S1 | `todo` / `calendar` 数据同步沿用现有 Transport 协议；按组件定义 payload schema，按字段做 LWW；具体帧格式由开发实现时确定并记入 `DECISIONS.md` | 本文 6.4 / 7.4 与 D046 |
+| Q-S5 | 轮播支持自定义间隔 5–3600 秒；`perfTier=low` 下限 10 秒；manifest `perf.timers` 增加 `custom` | 本文 4.2 / 5.2 与 D047 |
+
+### 12.2 待补充信息
 
 - 6 个场景模板的具体 DSL 与示例数据：随 M1 模板开发补，不在本文展开。
 - 相册导入的具体格式与压缩参数（JPEG/WebP 取舍）：需真机验证 Android 8 解码表现后定稿。
@@ -873,3 +878,4 @@
 | 日期 | 变更 |
 |---|---|
 | 2026-12-15 | 创建；定义 M1 六个组件的用途、配置 schema、状态、数据与存储、性能预算、验收与不做范围 |
+| 2026-12-15 | 确认 Q-S1（沿用现有同步协议 + 字段级 LWW，帧格式实现时记入 DECISIONS）与 Q-S5（轮播 5–3600 秒，低端下限 10 秒）；同步更新 D046 / D047 |
