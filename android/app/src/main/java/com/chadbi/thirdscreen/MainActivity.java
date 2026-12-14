@@ -38,7 +38,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onResume() {
+    public void onResume() {
         super.onResume();
         // 系统栏可能被系统重置，回前台时补一次
         ShellSettings settings = new ShellSettings(this);
