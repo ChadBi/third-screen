@@ -42,3 +42,8 @@ test-results/
 
 # 工具产物
 .screenshots/
+
+# Android 签名材料（绝不入库）
+*.jks
+*.keystore
+android/keystore.properties

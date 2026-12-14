@@ -86,6 +86,26 @@ pnpm deploy:web
 
 部署后检查 `https://third-screen.<subdomain>.workers.dev/health` 返回版本与时间。
 
+### Android 显示端（可选）
+
+显示端可以打包成 APK 装到旧手机/旧平板上长期挂墙；控制端仍走浏览器 PWA，不打包。
+
+```bash
+# 前置：Node 24（Capacitor CLI）、JDK 21、Android SDK（compileSdk 37）
+pnpm install
+pnpm check:android          # appId / 版本换算 / ABI / 权限 / 备份校验
+pnpm build:android:debug    # debug APK → android/app/build/outputs/apk/debug/
+pnpm build:android          # release APK → arm64-v8a 主包 + armeabi-v7a 兜底包
+```
+
+- 启动直接进显示端，没有地址栏；常亮、沉浸全屏、屏幕固定、开机自启在屏端设置（右下角 `···`）里开关，默认按"长期挂墙"全部打开。
+- 屏幕固定在没有 device owner 时走系统"屏幕固定"，被系统拦下会在设置里如实提示；开机自启在 Android 8/9 可保证，10+ 受后台启动限制，可从设置跳到系统应用页加自启动白名单。
+- 返回键不会退出 App，退出屏幕固定只能从设置里显式关闭。
+- 断网可用：`dist` 已打进安装包，首屏不依赖网络；云端同步与 P2P 失败只影响同步，不阻塞本地渲染。
+- 云端同步 / P2P 需要构建时注入 Worker 地址：`VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm build:android`；不注入时 App 以单机模式运行（本地快照 + 本地数据），渲染不受影响。
+- 签名材料只放环境变量（`ANDROID_KEYSTORE_PATH` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD`）或本地 `android/keystore.properties`，**一律不入库**。没有签名材料时产出未签名包。
+- APK 门禁 ≤ 12 MB（单 ABI、签名后）；CI 的 `android` job 构建 debug APK 并上传 artifact。
+
 ---
 
 ## 分支与提交
@@ -125,4 +145,4 @@ fix(transport): 修复断网后重复重连
 - 不做 iOS：显示端与控制端都不承诺；Android 8+ 与鸿蒙优先。
 - 不采集摄像头画面，不做人脸识别，不做常驻语音监听。
 - 照片、记事本、语音等私人内容默认只存本地；数据最小化上云，可一键清空。
-- 屏幕端以旧手机为性能基准；M3 起提供 Android App 与鸿蒙适配。
+- 屏幕端以旧手机为性能基准；M3 起提供 Android APK（Capacitor 壳，见上文「Android 显示端」）与鸿蒙适配。

@@ -1030,6 +1030,12 @@ export interface Transport {
 - 资源更新：Web 资源内置 + 启动时比对远端声明的最低支持版本，只提示更新、不下载可执行代码（D061）。
 - 体积：**APK ≤ 12 MB**（按单 ABI 分包统计，D056 / D060）；Web 资源 gzip 后 ≤ 1 MB。
 
+M3 落地实现（2026-12-15）：
+- 壳工程在 `android/`，`applicationId` = Capacitor `appId` = `com.chadbi.thirdscreen`；`webDir` 指向 `dist`，`cap copy` 把内核同步到 `android/app/src/main/assets/public`（不入库）。
+- 原生能力收敛到一个插件 `ScreenShell`（`ScreenShellPlugin.java` + `ShellController.java` + `ShellSettings.java`）：常亮（`FLAG_KEEP_SCREEN_ON`）、沉浸式全屏（`WindowInsetsControllerCompat`）、屏幕固定（`startLockTask`，非 device owner 如实返回未生效）、开机自启（`BootReceiver`）、返回键拦截（`OnBackPressedCallback`）。Web 侧只经 `src/platform/native.ts` 调用，桥缺失时全部走 Web 降级。
+- 显示端入口不跳 `/display`：App 内 `src/platform/route.ts` 直接把壳标记判定为显示端，避免 WebView 离线重载请求不存在的静态路径；`IS_DISPLAY` 与路由共用同一判定，保证 `private` 内容不进屏端。
+- 构建：`pnpm build:android`（release，签名材料走环境变量或未入库的 `android/keystore.properties`）、`pnpm build:android:debug`、`pnpm check:android`（appId / 版本换算 / ABI / 权限 / 备份契约）。CI 的 android job 在 `ubuntu-latest` 上构建 debug APK 并上传 artifact；因 Capacitor 9 的 Android 库以 Java 21 源级编译、CLI 要求 Node ≥ 24，该 job 用 JDK 21 + Node 24，web 三个 job 仍为 Node 20。
+
 ### 9.4 鸿蒙路径
 
 | 方案 | 适用 | 取舍 |

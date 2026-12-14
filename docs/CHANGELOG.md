@@ -5,6 +5,10 @@
 ## [Unreleased]
 
 ### Added
+- Android 显示端壳（Capacitor 9，D056）：`android/` 工程入库，appId `com.chadbi.thirdscreen`、应用名「第三块屏」、`webDir` 指向 `dist`；`dist` 打进安装包，断网首装即可启动，云端同步与 P2P 失败不阻塞本地渲染。只做显示端，控制端仍走浏览器 PWA。
+- 原生能力桥 `ScreenShell`（`src/platform/native.ts` + `ScreenShellPlugin`）：常亮（`FLAG_KEEP_SCREEN_ON`）、沉浸式全屏、屏幕固定（`startLockTask`，非 device owner 时如实返回未生效）、开机自启（`BootReceiver`）、返回键不退出；屏端设置新增四个开关，默认按"旧手机长期挂墙"全部打开，Android 10+ 的自启限制在设置里说明并提供系统应用页入口。
+- 打包脚本与契约校验：`pnpm build:android`、`pnpm build:android:debug`、`pnpm check:android`；版本号从 `package.json` 换算成 `versionCode`，release 按 ABI 拆 `arm64-v8a` 主包 + `armeabi-v7a` 兜底包并统计单包 ≤ 12 MB，签名材料只从环境变量或未入库的 `android/keystore.properties` 读取。
+- CI 新增 `android` job（ubuntu + JDK 21 + Android SDK 37）：构建 debug APK 并上传 artifact；web 侧 lint / typecheck / test / build / budget 不变。
 - M2 第二批 4 个组件：`chat-wall` / `drawing` / `voice-note` / `photo-wall`；均提供 manifest、空/加载/错误/静默/低配状态与单元测试，renderer 懒加载并接入 `LayoutRenderer`。
 - `chat-wall` 与 `board` 共用 `feed`（D054）：按时间正序、只保留最近 N 条，支持只看今天、按日分组、自动滚底；private 留言在进入 feed 前已被过滤。
 - `drawing` 画板（D053）：0–1 归一化笔迹 JSON，单幅 ≤ 500 笔 / 8,000 点 / 24 KB，整幅字段 LWW；控制端与屏端均可画，低配只回放最近 200 笔并按帧合批绘制。
@@ -29,6 +33,8 @@
 - PWA 安装物料：192 / 512 PNG 与 maskable 512 图标（`scripts/generate-icons.mjs` 生成），manifest 补 `id` / `categories` / `display_override`；Service Worker 预缓存图标并保留离线导航回退。
 
 ### Changed
+- 显示端判定统一走 `src/platform/route.ts`：App 内不再依赖 `/display` 路径（WebView 里没有该静态文件，离线重载会 404），`spaceStore` 的 `IS_DISPLAY` 复用同一判定，`private` 内容仍不进屏端。
+- 新增开发依赖 `@capacitor/core` / `@capacitor/cli` / `@capacitor/android`（9.2.0），只用于壳与打包；Web 包不引入 Capacitor，客户端通过壳注入的 `window.Capacitor` 调原生方法，首屏 JS gzip 147.25 KB。
 - 构建预算按“首屏 vs 懒加载”分开统计：首屏 JS（index.html 直接引用）≤ 170 KB，组件 renderer 与编辑器单 chunk ≤ 30 KB；M2 第二批后首屏 gzip 145.68 KB、首次加载 152.44 KB，编辑器懒加载 12.39 KB。
 - 编辑器改为独立懒加载面板；控制端首屏不再包含属性表单与数据编辑器，首屏体积较首批下降。
 - manifest `perf.timers` 增加 `custom`；数据源新增 `feed` / `calendar` / `notebook`，`asset` 隐私改为 `local`（D043）。

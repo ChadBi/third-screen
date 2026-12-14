@@ -15,7 +15,7 @@
 |---|---|---|---|
 | M1 | 平台底座与首批组件 | `feature/m1-platform` | 进行中 |
 | M2 | 组件扩充与编辑器 | `feature/m2-editor` | 未开始 |
-| M3 | Android App 与鸿蒙 | `feature/m3-app` | 未开始 |
+| M3 | Android App 与鸿蒙 | `feat/m3-android` | 进行中（Android 壳已落地，鸿蒙未开始） |
 | M4 | 性能与稳定性验收 | `release/m4-hardening` | 未开始 |
 
 ---
@@ -160,18 +160,20 @@
 
 - [x] 技术验证：TWA / Capacitor / 原生 WebView 壳（三选一）→ **Capacitor**（D056）
 - [x] 决策记录写入 `docs/DECISIONS.md`，关闭 Q006 / Q007（D056–D065）
-- [ ] 签名、构建、升级流程脚本化或文档化（侧载为主，D063）
+- [x] 构建与签名脚本化：`pnpm build:android` / `build:android:debug` / `check:android`，ABI 分包，签名只走环境变量或未入库的 `keystore.properties`（D060 / D063）
+- [ ] 升级与回滚步骤文档化（覆盖安装、`versionCode` 单调递增、签名不可更换）
 - [ ] 规格评审：`docs/specs/M3-packaging.md` 逐节确认
 
 ### App 能力
 
-- [ ] 全屏 + 常亮（原生优先，Wake Lock 兜底）
-- [ ] 开机自启（Android 8/9 与 device-owner 为硬门禁，10+ 尽力而为，D059）
-- [ ] 屏幕固定 / 锁任务（不强制 device owner，D058）
-- [ ] 断网离线包与最后一帧
-- [ ] 应用内升级、升级不丢数据；按 ABI 分包（D060）
+- [x] 全屏 + 常亮（原生优先，Wake Lock 兜底）— 代码接入，真机待测
+- [x] 开机自启（Android 8/9 与 device-owner 为硬门禁，10+ 尽力而为，D059）— 代码接入，真机待测
+- [x] 屏幕固定 / 锁任务（不强制 device owner，D058）— 代码接入，真机待测
+- [x] 断网离线包与最后一帧 — 内核已打进 APK，真机待测
+- [x] 按 ABI 分包：arm64-v8a 主包 + armeabi-v7a 兜底（D060）
+- [ ] 应用内升级、升级不丢数据
 - [ ] 崩溃与渲染进程回收后自动恢复
-- [ ] 权限最小化：默认无摄像头、无常驻麦克风
+- [x] 权限最小化：默认无摄像头、无常驻麦克风
 
 ### 鸿蒙
 
@@ -182,6 +184,7 @@
 
 ### 测试与文档
 
+- [x] 打包契约单测（appId / 版本换算 / ABI / 权限 / 备份）与 CI `android` job（debug APK artifact）
 - [ ] Android 8 / 10 / 14 真机记录
 - [ ] 鸿蒙真机记录
 - [ ] 24 小时长稳 / 设备
