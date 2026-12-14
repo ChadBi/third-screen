@@ -1,14 +1,19 @@
 import { z } from 'zod'
 import type { ScreenSpec, Slot, ThemeMode, Widget, WidgetPropValue } from '../core/model'
-import { SLOTS, THEME_MODES } from '../core/model'
+import { SLOTS } from '../core/model'
 import { safeValidateScreenSpec, SLOT_LIMITS } from '../core/schema'
-import { AI_WIDGET_TYPES } from './types'
+import { hasTheme } from '../core/theme/themes'
+import { isAiWidget } from '../core/widgets/manifests'
 
 const propValue = z.union([z.string(), z.number(), z.boolean()])
 
 const draftWidgetSchema = z
   .object({
-    type: z.enum(AI_WIDGET_TYPES),
+    type: z
+      .string()
+      .min(1)
+      .max(40)
+      .refine((id) => isAiWidget(id), 'AI 白名单不允许该组件'),
     props: z.record(z.string(), propValue).default({}),
     visibility: z.literal('space').default('space'),
   })
@@ -16,7 +21,11 @@ const draftWidgetSchema = z
 
 const draftThemeSchema = z
   .object({
-    mode: z.enum(THEME_MODES),
+    mode: z
+      .string()
+      .min(1)
+      .max(40)
+      .refine((id) => hasTheme(id), '未知主题'),
     accent: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'accent 必须是 6 位十六进制颜色').optional(),
     fontScale: z.number().min(0.8).max(2),
     density: z.enum(['low', 'normal']),
@@ -98,7 +107,7 @@ function fromDraft(input: unknown): AiSpecResult {
 function findForbiddenWidget(spec: ScreenSpec): string | null {
   for (const slot of SLOTS) {
     for (const widget of spec.slots[slot]) {
-      if (!(AI_WIDGET_TYPES as readonly string[]).includes(widget.type)) {
+      if (!isAiWidget(widget.type)) {
         return `AI 白名单不允许 ${widget.type} 组件`
       }
       if (widget.visibility !== 'space') {
@@ -110,8 +119,8 @@ function findForbiddenWidget(spec: ScreenSpec): string | null {
 }
 
 /**
- * AI 专用校验：既接受模型输出的草稿，也接受 mode 事件里的完整 ScreenSpec。
- * 通过后仍会执行通用 Schema 与对比度校验。
+ * v1 AI 专用校验：既接受模型输出的草稿，也接受 mode 事件里的完整 ScreenSpec。
+ * 白名单与 props 都来自 manifest 注册表；通过后仍执行通用 Schema 与对比度校验。
  */
 export function safeParseAiSpec(input: unknown): AiSpecResult {
   const normalized = isFullSpec(input) ? { ok: true as const, spec: input } : fromDraft(input)

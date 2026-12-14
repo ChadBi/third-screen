@@ -1,13 +1,16 @@
 /**
- * 领域模型：与 docs/PRODUCT.md 第 6 节一一对应。
- * 这里只放纯类型与常量，不依赖 React 或浏览器 API。
+ * v1 领域模型：保留给旧快照读取与迁移（双读单写）。
+ * 新代码不要再依赖这里的四槽与组件类型，改用 `core/spec` 与组件注册表。
  */
+
+import { THEME_IDS } from './theme/themes'
 
 export const SPACE_TYPES = ['dorm', 'home', 'desk', 'shop', 'class'] as const
 export type SpaceType = (typeof SPACE_TYPES)[number]
 
-export const THEME_MODES = ['dorm-night', 'home-warm', 'desk-cool'] as const
-export type ThemeMode = (typeof THEME_MODES)[number]
+/** 主题不再是字面量联合，id 来自 `core/theme/themes` 注册表。 */
+export const THEME_MODES: string[] = [...THEME_IDS]
+export type ThemeMode = string
 
 export interface ThemeTokens {
   mode: ThemeMode
@@ -19,17 +22,8 @@ export interface ThemeTokens {
 export const SLOTS = ['header', 'main', 'ticker', 'footer'] as const
 export type Slot = (typeof SLOTS)[number]
 
-export const WIDGET_TYPES = [
-  'clock',
-  'countdown',
-  'presence',
-  'note',
-  'list',
-  'image',
-  'metric',
-  'vote',
-] as const
-export type WidgetType = (typeof WIDGET_TYPES)[number]
+/** 组件 id 由 manifest 注册表决定，这里不再是字面量联合。 */
+export type WidgetType = string
 
 export type Visibility = 'space' | 'present' | 'private'
 export type WidgetPropValue = string | number | boolean

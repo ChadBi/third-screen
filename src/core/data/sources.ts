@@ -1,0 +1,40 @@
+import { z } from 'zod'
+
+/**
+ * 数据源注册表（V2.0 只登记契约，读取实现留给 Phase 3）。
+ * manifest 的 `data` 与文档 `binding` 都必须命中这里，
+ * 组件本身不允许 fetch，也不允许编造数据。
+ */
+export interface DataSourceMeta {
+  id: string
+  title: string
+  privacy: 'public' | 'local'
+  requires: Array<'network' | 'storage' | 'members'>
+}
+
+export const DATA_SOURCES: DataSourceMeta[] = [
+  { id: 'clock', title: '设备时间', privacy: 'public', requires: [] },
+  { id: 'static', title: '文档静态内容', privacy: 'public', requires: [] },
+  { id: 'members', title: '空间成员与在场', privacy: 'public', requires: ['members'] },
+  { id: 'metric', title: '单值指标', privacy: 'public', requires: [] },
+  { id: 'todo', title: '本地待办', privacy: 'public', requires: ['storage'] },
+  { id: 'poll', title: '投票汇总', privacy: 'public', requires: ['members'] },
+  { id: 'asset', title: '图片与文件', privacy: 'public', requires: ['storage'] },
+]
+
+export const DATA_SOURCE_IDS = DATA_SOURCES.map((source) => source.id)
+
+export function dataSourceById(id: string): DataSourceMeta | null {
+  return DATA_SOURCES.find((source) => source.id === id) ?? null
+}
+
+export function hasDataSource(id: string): boolean {
+  return dataSourceById(id) !== null
+}
+
+export const dataBindingSchema = z
+  .object({
+    source: z.string().min(1).max(40),
+    params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+  })
+  .strict()

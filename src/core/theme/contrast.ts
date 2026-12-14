@@ -11,6 +11,10 @@ export function hexToRgb(hex: string): [number, number, number] | null {
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255]
 }
 
+export function isHexColor(value: string): boolean {
+  return /^#[0-9a-f]{6}$/i.test(value.trim())
+}
+
 export function relativeLuminance(hex: string): number {
   const rgb = hexToRgb(hex)
   if (!rgb) return 0
