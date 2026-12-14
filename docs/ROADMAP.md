@@ -123,7 +123,7 @@
 
 ### 5.1 交付范围
 
-1. **8 个新组件**：`agenda`、`weather`、`timer`、`chat`、`sketch`、`voice`、`photoWall`、`quote`。
+1. **8 个新组件**：`agenda`、`weather`、`timer`、`chat-wall`、`drawing`、`voice-note`、`photo-wall`、`daily-quote`。
 2. **可视化编辑器**：组件库、换组件、换数据源、调布局（分区与网格跨度）、调主题与密度、排序、预览后应用。
 3. **撤销与历史**：≥ 20 步撤销，屏幕版本历史可回滚。
 4. **并发编辑**：两端同时编辑按 LWW 合并，冲突有提示，不丢内容。

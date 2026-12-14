@@ -1,8 +1,10 @@
+import { agendaManifest } from '../../widgets/agenda/manifest'
 import { albumManifest } from '../../widgets/album/manifest'
 import { boardManifest } from '../../widgets/board/manifest'
 import { calendarManifest } from '../../widgets/calendar/manifest'
 import { clockManifest } from '../../widgets/clock/manifest'
 import { countdownManifest } from '../../widgets/countdown/manifest'
+import { dailyQuoteManifest } from '../../widgets/daily-quote/manifest'
 import { imageManifest } from '../../widgets/image/manifest'
 import { listManifest } from '../../widgets/list/manifest'
 import { metricManifest } from '../../widgets/metric/manifest'
@@ -10,8 +12,10 @@ import { noteManifest } from '../../widgets/note/manifest'
 import { notebookManifest } from '../../widgets/notebook/manifest'
 import { presenceManifest } from '../../widgets/presence/manifest'
 import { qrManifest } from '../../widgets/qr/manifest'
+import { timerManifest } from '../../widgets/timer/manifest'
 import { todoManifest } from '../../widgets/todo/manifest'
 import { voteManifest } from '../../widgets/vote/manifest'
+import { weatherManifest } from '../../widgets/weather/manifest'
 import type { WidgetManifest } from './manifest'
 
 /**
@@ -34,6 +38,10 @@ export const WIDGET_MANIFESTS: WidgetManifest[] = [
   metricManifest,
   voteManifest,
   qrManifest,
+  agendaManifest,
+  weatherManifest,
+  timerManifest,
+  dailyQuoteManifest,
 ]
 
 const byId = new Map(WIDGET_MANIFESTS.map((manifest) => [manifest.id, manifest]))

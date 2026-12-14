@@ -1,18 +1,30 @@
 import { addDays, dateKey, daysInMonth, isoWeekNumber, weekdayOf } from './dates'
 
-/** M1 日历事件：全天、仅日期 + 短标题（D043 文本元数据）。 */
-export interface CalendarEvent {
+/**
+ * M2 日历事件（CalendarEventV2）：日期 + 短标题，可选时间段。
+ * 缺省 startMin / endMin 即“全天”，M1 数据不需要重写；agenda 与 calendar
+ * 共用这一份事件，不新建第二套日程库。
+ */
+export interface CalendarEventV2 {
   id: string
   /** YYYY-MM-DD */
   date: string
   title: string
-  allDay: true
+  /** 0–1439；缺省表示全天。 */
+  startMin?: number
+  /** 1–1440；必须大于 startMin。 */
+  endMin?: number
+  /** 由 startMin 是否缺省推导，保留字段兼容 M1 数据与同步。 */
+  allDay: boolean
   visibility: 'space'
   createdAt: number
   updatedAt: number
   deletedAt?: number
   actorId: string
 }
+
+/** M1 名称保留，结构已升级为 V2。 */
+export type CalendarEvent = CalendarEventV2
 
 export interface CalendarCell {
   key: string
@@ -37,7 +49,8 @@ export interface MonthGridOptions {
 
 export const CALENDAR_GRID_ROWS = 6
 export const CALENDAR_GRID_COLS = 7
-export const CALENDAR_TITLE_MAX = 12
+/** M2 从 12 放宽到 20，旧数据自然满足。 */
+export const CALENDAR_TITLE_MAX = 20
 
 export function weekdayLabels(firstDayOfWeek: 0 | 1): string[] {
   const labels = ['日', '一', '二', '三', '四', '五', '六']
@@ -105,4 +118,17 @@ export function daysOfMonth(year: number, month: number): number {
 
 export function calendarEventTitle(value: string): string {
   return value.trim().slice(0, CALENDAR_TITLE_MAX)
+}
+
+/** 时间段缺一即按全天处理，避免半截数据把日程挤出时间轴。 */
+export function isAllDayEvent(event: CalendarEvent): boolean {
+  return event.startMin === undefined || event.endMin === undefined
+}
+
+/** 时间段合法性：0–1439 / 1–1440 且结束必须晚于开始。 */
+export function isValidTimeRange(startMin?: number, endMin?: number): boolean {
+  if (startMin === undefined && endMin === undefined) return true
+  if (startMin === undefined || endMin === undefined) return false
+  if (!Number.isInteger(startMin) || !Number.isInteger(endMin)) return false
+  return startMin >= 0 && startMin <= 1439 && endMin >= 1 && endMin <= 1440 && endMin > startMin
 }

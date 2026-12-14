@@ -104,6 +104,7 @@ export function DisplayShell({
             feed: [],
             silent: false,
             urgentCount: 0,
+            screenId: doc.id,
           }
         }
       >

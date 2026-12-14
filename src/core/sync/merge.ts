@@ -1,3 +1,4 @@
+import { isAllDayEvent } from '../calendar'
 import type { CalendarEvent } from '../calendar'
 import type { TodoItem } from '../todo'
 import {
@@ -190,10 +191,14 @@ export function todoSyncFields(item: TodoItem): FieldValues {
 }
 
 export function calendarSyncFields(event: CalendarEvent): FieldValues {
+  const allDay = isAllDayEvent(event)
   return {
     date: event.date,
     title: event.title,
-    allDay: event.allDay,
+    ...(!allDay && event.startMin !== undefined && event.endMin !== undefined
+      ? { startMin: event.startMin, endMin: event.endMin }
+      : {}),
+    allDay,
     visibility: event.visibility,
     createdAt: event.createdAt,
     deleted: event.deletedAt !== undefined,
@@ -358,12 +363,20 @@ export function projectCalendarEvent(entity: SyncEntity): CalendarEvent | null {
   const createdAt = numberField(entity.fields, 'createdAt') ?? 0
   const latest = latestStamp(entity.fields)
   const deleted = booleanField(entity.fields, 'deleted') === true
+  const startMin = numberField(entity.fields, 'startMin')
+  const endMin = numberField(entity.fields, 'endMin')
+  // allDay 是“清除时间段”的唯一信号；缺省时由 startMin 是否存在推导。
+  const allDay = booleanField(entity.fields, 'allDay') ?? startMin === undefined
+  // 字段级合并可能拼出不合法区间，此时退回全天，避免把日程渲染成负时长。
+  const timed =
+    !allDay && startMin !== undefined && endMin !== undefined && endMin > startMin
 
   return {
     id: entity.id,
     date,
     title,
-    allDay: true,
+    ...(timed ? { startMin, endMin } : {}),
+    allDay: !timed,
     visibility: 'space',
     createdAt,
     updatedAt: latest?.t ?? createdAt,

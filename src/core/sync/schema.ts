@@ -44,6 +44,18 @@ function fieldIssue(domain: SyncDomain, key: string, value: unknown): string | n
     return Number.isInteger(value) && (value as number) >= 0 ? null : `${key} 需要非负整数`
   }
 
+  // M2 日程时间段：startMin 0–1439、endMin 1–1440；跨字段先后由写入端保证。
+  if (key === 'startMin') {
+    return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 1439
+      ? null
+      : 'startMin 需要 0–1439 的整数'
+  }
+  if (key === 'endMin') {
+    return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 1440
+      ? null
+      : 'endMin 需要 1–1440 的整数'
+  }
+
   if (key === 'visibility') {
     // todo / calendar 都只允许空间可见；private 内容永不上云（D043 / D046）。
     return value === 'space' ? null : 'visibility 只允许 space'

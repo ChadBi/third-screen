@@ -9,7 +9,7 @@ export interface DataSourceMeta {
   id: string
   title: string
   privacy: 'public' | 'local'
-  requires: Array<'network' | 'storage' | 'members'>
+  requires: Array<'network' | 'storage' | 'members' | 'microphone'>
 }
 
 export const DATA_SOURCES: DataSourceMeta[] = [
@@ -24,6 +24,12 @@ export const DATA_SOURCES: DataSourceMeta[] = [
   { id: 'poll', title: '投票汇总', privacy: 'public', requires: ['members'] },
   // D043：照片副本只存本机 IndexedDB，不进 Transport / AI / 导出。
   { id: 'asset', title: '图片与文件', privacy: 'local', requires: ['storage'] },
+  // D051：只传内置城市 id，经 Worker 代理 Open-Meteo；不传 GPS。
+  { id: 'weather', title: '天气', privacy: 'public', requires: ['network'] },
+  // D052：计时状态是本机事实，不跨设备。
+  { id: 'timer', title: '计时状态', privacy: 'local', requires: ['storage'] },
+  // 内置句库随应用打包，自定义句只存本机。
+  { id: 'quote', title: '句子库', privacy: 'local', requires: ['storage'] },
 ]
 
 export const DATA_SOURCE_IDS = DATA_SOURCES.map((source) => source.id)

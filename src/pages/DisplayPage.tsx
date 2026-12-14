@@ -76,8 +76,9 @@ export function DisplayPage() {
       feed: boardFeedItems(events, members, { order: 'score', now, limit: 200 }),
       silent: quiet?.active ?? false,
       urgentCount: quiet?.queuedUrgent ?? 0,
+      screenId: doc?.id,
     }
-  }, [events, lowPower, now, quiet, space])
+  }, [doc, events, lowPower, now, quiet, space])
 
   if (!space || !liveSpec || !doc) {
     return <div className="h-[100dvh] w-full bg-[var(--bg)]" />

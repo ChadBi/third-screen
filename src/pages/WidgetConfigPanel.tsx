@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BlockInstance, SizeClass, WidgetProps } from '../core/spec/types'
 import { localDateKey } from '../core/dates'
+import { formatMinute } from '../core/agenda'
 import { notebookIndicator, paginateText, NOTEBOOK_AUTOSAVE_MS } from '../core/notebook'
+import { CITIES } from '../core/weather'
 import { manifestById } from '../core/widgets/manifests'
 import { isMemoryMode } from '../data/client/idb'
 import {
@@ -15,7 +17,18 @@ import { useNotebook } from '../data/client/notebooks'
 import { useTodos } from '../data/client/todos'
 import { useDocStore } from '../stores/docStore'
 
-const WIDGET_ORDER = ['clock', 'album', 'board', 'todo', 'calendar', 'notebook'] as const
+const WIDGET_ORDER = [
+  'clock',
+  'album',
+  'board',
+  'todo',
+  'calendar',
+  'notebook',
+  'agenda',
+  'weather',
+  'timer',
+  'daily-quote',
+] as const
 
 type FieldKind = 'text' | 'number' | 'toggle' | 'select' | 'textarea'
 
@@ -221,6 +234,106 @@ const FIELDS: Record<string, FieldDef[]> = {
     { key: 'showPageIndicator', label: '显示页码', kind: 'toggle' },
     { key: 'showTitle', label: '显示标题', kind: 'toggle' },
     { key: 'title', label: '标题', kind: 'text', maxLength: 20 },
+    { key: 'emptyText', label: '空态文案', kind: 'text', maxLength: 24 },
+  ],
+  agenda: [
+    {
+      key: 'view',
+      label: '视图',
+      kind: 'select',
+      options: [
+        { value: 'day', label: '日视图' },
+        { value: 'week', label: '周视图' },
+      ],
+    },
+    { key: 'date', label: '固定日期（留空跟随今天）', kind: 'text', maxLength: 10 },
+    { key: 'days', label: '周视图天数', kind: 'number', min: 1, max: 7 },
+    {
+      key: 'range',
+      label: '时间范围',
+      kind: 'select',
+      options: [
+        { value: 'auto', label: '按日程自动' },
+        { value: 'workday', label: '07:00–22:00' },
+        { value: 'full', label: '全天' },
+      ],
+    },
+    { key: 'showAllDay', label: '显示全天事件', kind: 'toggle' },
+    { key: 'showNowLine', label: '显示当前时间线', kind: 'toggle' },
+    { key: 'maxItems', label: '最多条数', kind: 'number', min: 3, max: 20 },
+    { key: 'hour12', label: '12 小时制', kind: 'toggle' },
+    { key: 'showTimeRange', label: '显示时间段', kind: 'toggle' },
+    { key: 'title', label: '小标题', kind: 'text', maxLength: 12 },
+    { key: 'allowPaging', label: '屏端可切日/周', kind: 'toggle' },
+    { key: 'emptyText', label: '空态文案', kind: 'text', maxLength: 24 },
+  ],
+  weather: [
+    {
+      key: 'cityId',
+      label: '城市（内置表，不使用定位）',
+      kind: 'select',
+      options: [{ value: '', label: '未选择' }, ...CITIES.map((city) => ({ value: city.id, label: city.name }))],
+    },
+    {
+      key: 'days',
+      label: '预报天数',
+      kind: 'select',
+      options: [
+        { value: '3', label: '当前 + 未来 2 天' },
+        { value: '1', label: '只看当前' },
+      ],
+    },
+    { key: 'showForecast', label: '显示预报', kind: 'toggle' },
+    { key: 'showHumidity', label: '显示湿度', kind: 'toggle' },
+    { key: 'showWind', label: '显示风速', kind: 'toggle' },
+    { key: 'showUpdated', label: '显示更新时间', kind: 'toggle' },
+    { key: 'refreshSec', label: '刷新间隔（秒）', kind: 'number', min: 300, max: 3600 },
+    { key: 'emptyText', label: '空态文案', kind: 'text', maxLength: 24 },
+  ],
+  timer: [
+    {
+      key: 'mode',
+      label: '模式',
+      kind: 'select',
+      options: [
+        { value: 'countdown', label: '单次倒计时' },
+        { value: 'pomodoro', label: '番茄钟' },
+      ],
+    },
+    { key: 'durationSec', label: '倒计时时长（秒）', kind: 'number', min: 60, max: 86400 },
+    { key: 'focusSec', label: '专注时长（秒）', kind: 'number', min: 60, max: 7200 },
+    { key: 'breakSec', label: '短休息（秒）', kind: 'number', min: 60, max: 1800 },
+    { key: 'longBreakSec', label: '长休息（秒）', kind: 'number', min: 60, max: 3600 },
+    { key: 'rounds', label: '几轮后长休息', kind: 'number', min: 1, max: 12 },
+    { key: 'autoNext', label: '自动进入下一阶段', kind: 'toggle' },
+    { key: 'showProgress', label: '显示进度条', kind: 'toggle' },
+    { key: 'label', label: '阶段标签', kind: 'text', maxLength: 12 },
+    { key: 'idleText', label: '未开始提示', kind: 'text', maxLength: 16 },
+  ],
+  'daily-quote': [
+    {
+      key: 'libraryId',
+      label: '句库',
+      kind: 'select',
+      options: [
+        { value: 'default', label: '日常' },
+        { value: 'calm', label: '安静' },
+        { value: 'work', label: '工作' },
+        { value: 'custom', label: '自定义' },
+      ],
+    },
+    {
+      key: 'mode',
+      label: '模式',
+      kind: 'select',
+      options: [
+        { value: 'daily', label: '每日轮换' },
+        { value: 'fixed', label: '固定一句' },
+      ],
+    },
+    { key: 'text', label: '自定义句子（固定模式优先）', kind: 'textarea', maxLength: 60 },
+    { key: 'showAuthor', label: '显示出处', kind: 'toggle' },
+    { key: 'showDate', label: '显示日期', kind: 'toggle' },
     { key: 'emptyText', label: '空态文案', kind: 'text', maxLength: 24 },
   ],
 }
@@ -484,9 +597,6 @@ function DataEditor({ block }: { block: BlockInstance }) {
   if (block.widget === 'todo') {
     return <TodoDataEditor listId={String(block.props.listId ?? 'default')} />
   }
-  if (block.widget === 'calendar') {
-    return <CalendarDataEditor />
-  }
   if (block.widget === 'notebook') {
     return (
       <NotebookDataEditor
@@ -494,6 +604,30 @@ function DataEditor({ block }: { block: BlockInstance }) {
         title={String(block.props.title ?? '')}
         pageSize={Number(block.props.pageSize ?? 600)}
       />
+    )
+  }
+  if (block.widget === 'calendar' || block.widget === 'agenda') {
+    return <CalendarDataEditor />
+  }
+  if (block.widget === 'timer') {
+    return (
+      <div className="mt-3 border-t border-[var(--surface)] pt-3 text-[11px] leading-relaxed text-[var(--muted)]">
+        计时需在屏端点击开始/暂停；控制端只改配置，不远程启动。
+      </div>
+    )
+  }
+  if (block.widget === 'weather') {
+    return (
+      <div className="mt-3 border-t border-[var(--surface)] pt-3 text-[11px] leading-relaxed text-[var(--muted)]">
+        只使用内置城市表，不读取定位；网络不可用时显示缓存或空态。
+      </div>
+    )
+  }
+  if (block.widget === 'daily-quote') {
+    return (
+      <div className="mt-3 border-t border-[var(--surface)] pt-3 text-[11px] leading-relaxed text-[var(--muted)]">
+        句子来自本机内置句库，不联网、不调用模型。
+      </div>
     )
   }
   return null
@@ -618,10 +752,33 @@ function TodoDataEditor({ listId }: { listId: string }) {
   )
 }
 
+function timeToMinutes(value: string): number | null {
+  const match = /^(\d{2}):(\d{2})$/.exec(value)
+  if (!match) return null
+  const hour = Number(match[1])
+  const minute = Number(match[2])
+  if (hour > 23 || minute > 59) return null
+  return hour * 60 + minute
+}
+
 function CalendarDataEditor() {
   const { events, status, add, remove } = useCalendarEvents()
   const [date, setDate] = useState(() => localDateKey(Date.now()))
   const [title, setTitle] = useState('')
+  const [start, setStart] = useState('')
+  const [end, setEnd] = useState('')
+
+  const startMin = start ? (timeToMinutes(start) ?? undefined) : undefined
+  const endMin = end ? (timeToMinutes(end) ?? undefined) : undefined
+  const oneSided = (start === '') !== (end === '')
+  const invalidRange =
+    startMin !== undefined && endMin !== undefined && endMin <= startMin
+  const timeError = oneSided
+    ? '开始与结束时间需要同时填写'
+    : invalidRange
+      ? '结束时间需要晚于开始时间'
+      : ''
+  const canAdd = title.trim().length > 0 && !timeError
 
   return (
     <div className="mt-3 border-t border-[var(--surface)] pt-3">
@@ -634,16 +791,34 @@ function CalendarDataEditor() {
         />
         <input
           value={title}
-          maxLength={12}
+          maxLength={20}
           onChange={(event) => setTitle(event.target.value)}
           placeholder="事件标题"
           className="min-h-9 min-w-0 flex-1 rounded-lg border border-[var(--surface)] bg-[var(--bg)] px-2 text-sm text-[var(--text)] outline-none focus:border-[var(--accent)]"
         />
+        <input
+          type="time"
+          value={start}
+          onChange={(event) => setStart(event.target.value)}
+          aria-label="开始时间（留空为全天）"
+          className="min-h-9 rounded-lg border border-[var(--surface)] bg-[var(--bg)] px-2 text-xs text-[var(--text)]"
+        />
+        <input
+          type="time"
+          value={end}
+          onChange={(event) => setEnd(event.target.value)}
+          aria-label="结束时间（留空为全天）"
+          className="min-h-9 rounded-lg border border-[var(--surface)] bg-[var(--bg)] px-2 text-xs text-[var(--text)]"
+        />
         <button
           type="button"
-          disabled={!title.trim()}
+          disabled={!canAdd}
           onClick={async () => {
-            await add(date, title)
+            if (startMin === undefined || endMin === undefined) {
+              await add(date, title)
+            } else {
+              await add(date, title, startMin, endMin)
+            }
             setTitle('')
           }}
           className="min-h-9 rounded-full bg-[var(--accent)] px-3 text-[11px] font-medium text-[var(--bg)] disabled:opacity-40"
@@ -652,6 +827,11 @@ function CalendarDataEditor() {
         </button>
       </div>
 
+      {timeError ? <p className="mt-1 text-[10px] text-[var(--danger)]">{timeError}</p> : null}
+      <p className="mt-1 text-[10px] text-[var(--muted)]">
+        日历与日程共用同一份事件；留空时间即为全天。
+      </p>
+
       {status === 'error' ? (
         <p className="mt-2 text-[10px] text-[var(--danger)]">读取日历失败。</p>
       ) : null}
@@ -659,13 +839,19 @@ function CalendarDataEditor() {
       <ul className="mt-2 space-y-1">
         {events.slice(0, 8).map((event) => (
           <li key={event.id} className="flex items-center justify-between gap-2 text-xs">
-            <span>
-              {event.date} · {event.title}
+            <span className="min-w-0 truncate">
+              {event.date} ·{' '}
+              {event.startMin === undefined
+                ? '全天'
+                : `${formatMinute(event.startMin, false)}${
+                    event.endMin === undefined ? '' : `–${formatMinute(event.endMin, false)}`
+                  }`}{' '}
+              · {event.title}
             </span>
             <button
               type="button"
               onClick={() => void remove(event.id)}
-              className="text-[10px] text-[var(--danger)]"
+              className="shrink-0 text-[10px] text-[var(--danger)]"
             >
               删除
             </button>
