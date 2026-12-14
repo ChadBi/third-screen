@@ -2,9 +2,9 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
-## [Unreleased]
+## [2.0.0] - 2026-12-15
 
-> 目标版本 `2.0.0`（M1 + M2 + M3 Android 打包）。M3 的 Android 壳见下方 M3 段（PR #13），鸿蒙与真机验收仍未计入。
+> 平台化重构首个大版本：M1 平台底座 + M2 组件与编辑器 + M3 Android 壳 + M4 性能收尾。发布说明见 `docs/releases/v2.0.0.md`。
 
 ### Added
 
@@ -92,11 +92,11 @@
 
 ### 测试数据
 
-- 单测 **404 条**通过（40 个文件，`pnpm test`）；E2E **51 条**通过（`pnpm test:e2e`，0 条 `test.fail` 残留）；lint 0 error（28 条既有 warning）、typecheck 通过（#14 回归；`feat/android-polish` 后重跑）。
-- 性能 **4 项**（`pnpm test:perf`，生产构建 + `vite preview`，CPU 4× 降速，720×1280）：首屏可交互 **752 ms**（门槛 ≤ 3000 ms）、首屏最长任务 **194 ms**（门槛无 > 200 ms）、静止帧率 **62.3 fps**（门槛 ≥ 30 fps）、JS 堆 **5.6 MB**（门槛 ≤ 150 MB）。
-- 包体：首屏 JS 150.46 KB gzip（≤ 170 KB）、首次加载 157.35 KB（≤ 280 KB）。
-- Android：debug APK 单 ABI **4.24 MB**（arm64-v8a / armeabi-v7a 各一，目前无 native lib），`versionCode 10100` / `versionName 1.1.0`、minSdk 26 / targetSdk 36，权限为 `INTERNET` + `RECEIVE_BOOT_COMPLETED` + `RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS`，无摄像头与定位（#13 / `feat/android-polish` 本地实测；release 签名包待测）。
-- 口径与局限：性能为 headless Chromium + 桌面 CPU 4×，只作回归趋势，不等同 Android 8 实体机；真机 8 小时长稳、双机同步、Lighthouse 安装性、40 条 prompt 回归仍未测，见 `docs/reports/M1-widgets-test-report.md`。
+- 单测 **419 条**通过（42 个文件，`pnpm test`，2026-12-15 发布前复跑）；E2E **51 条**（`pnpm test:e2e`，发布环境无 Playwright 浏览器，未在本机复跑）；lint 0 error（30 条既有 warning）、typecheck 通过。
+- 性能 **4 项**（`pnpm test:perf`，生产构建 + `vite preview`，CPU 4× 降速，720×1280）：首屏可交互 **858 ms**（门槛 ≤ 1000 ms）、首屏最长任务 **93 ms**（门槛 ≤ 150 ms）、静止帧率 **62.5 fps**（门槛 ≥ 30 fps）、JS 堆 **5.7 MB**（门槛 ≤ 150 MB）（M4 收尾实测，见 `docs/reports/M4-perf.md`）。
+- 包体：入口 JS **69.26 KB** gzip（≤ 170 KB）、首次加载 **76.19 KB**（≤ 280 KB）、共享按需 chunk 合计 107.74 KB（≤ 140 KB）、CSS 6.42 KB（≤ 24 KB）。
+- Android：debug APK 单 ABI **4.24 MB**（arm64-v8a / armeabi-v7a 各一，目前无 native lib），`versionCode 20000` / `versionName 2.0.0`、minSdk 26 / targetSdk 36，权限为 `INTERNET` + `RECEIVE_BOOT_COMPLETED` + `RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS`，无摄像头与定位（#13 / `feat/android-polish` 本地实测；release 签名包待测）。
+- 口径与局限：性能为 headless Chromium + 桌面 CPU 4×，只作回归趋势，不等同 Android 8 实体机；真机长稳、双机同步、Lighthouse 安装性、真实模型回归仍未测，见 `docs/reports/M4-perf.md` 与 `docs/releases/v2.0.0.md` 第 5 节。
 
 ### Docs
 
@@ -110,12 +110,13 @@
 - 新增 `docs/ARCHITECTURE-V2.md`：平台化 V2 技术审计、组件注册表、布局引擎、一句话造屏 DSL、Android/鸿蒙打包与性能预算；`ARCHITECTURE.md` 增加 V2 方案入口，`README.md` 文档导航同步。
 - 新增组件与打包规格：`docs/specs/M1-components.md`（#5）、`docs/specs/M2-components.md`（#7）、`docs/specs/M3-packaging.md`（#10）。
 - 新增 `docs/reports/M1-widgets-test-report.md`（#11）：M1 六组件 E2E、隐私与低配用例、性能实测、缺陷与修复记录。
-- 新增 `docs/releases/v2.0.0.md` 发布说明草稿（定位、亮点、升级注意、已知限制）。
+- 新增 `docs/releases/v2.0.0.md` 发布说明（定位、14 组件、编辑器、DSL v2、同步、PWA、Android 壳、性能数据、已知限制、升级与安装）。
+- 新增 `.github/workflows/release.yml`：推送 `v*` 标签时构建 web 与双 ABI debug APK，附带 `web-dist.zip` 与 `SHA256SUMS.txt` 自动创建 GitHub Release。
 
 ### Notes
 
-- 场景模板 6 个 / 10 个、编辑器换组件与换数据源、10 版版本历史、跨端同时编辑、40 条 prompt 回归、真机长稳仍未完成；状态见 `docs/ROADMAP.md` 4.5 / 5.5 与 `TODO.md`。
-- 在线 AI 仍输出 v1 `ScreenSpec` slots，DSL v2 只完成本地编译与 patch（Phase 5 接入）。
+- 场景模板 6 个 / 10 个、编辑器换组件与换数据源、10 版版本历史、跨端同时编辑、真实模型回归、真机长稳仍未完成；状态见 `docs/ROADMAP.md` 4.5 / 5.5 与 `TODO.md`。
+- 在线 AI 已切到 DSL v2（build 走 `compileDsl`、modify 走 `applyPatch`），但回归只在 `AI_MOCK=1` 下跑 mock 输出，真实模型质量与拒绝率待补测。
 
 ## [1.1.0] - 2026-12-09
 
