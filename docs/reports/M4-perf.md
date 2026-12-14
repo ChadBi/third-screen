@@ -1,6 +1,6 @@
 # M4 性能与稳定性报告
 
-> 日期：2026-12-15 · 分支：`feat/m4-hardening`（base `develop@a47a13d`）
+> 日期：2026-12-15 · 分支：`feat/m4-hardening`（base `develop@9485dfb`）
 > 口径：生产构建 + `vite preview`，Chromium（Playwright 包），720×1280，CPU 4× 降速；首屏额外叠加 4G（RTT 100ms / 下行 10Mbps / 上行 3Mbps）。
 > 本机为 5 核容器，`hardwareConcurrency = 5`，自动判定落在 **mid** 档；因此性能与窗口化数据均按中端行为记录，不能替代 Android 8 真机。
 > 原则：只写实测；未测项明确标注"待测"。
@@ -22,11 +22,11 @@
 | 待办挂载行数 | 22（high） | 21（mid） | ≤ 24 | 通过 |
 | 连续切换组件 50 次堆增长 | — | +1.28 MB（4.29 → 5.57） | ≤ 12 MB | 通过 |
 | 连续重载 50 次最坏堆 | — | 4.12 MB | ≤ 150 MB | 通过，无白屏 |
-| 入口 JS gzip | 146.37 KB（单块） | 69.08 KB | ≤ 170 KB | 通过 |
-| 共享按需 chunk 合计 gzip | — | 107.54 KB | ≤ 140 KB | 通过 |
+| 入口 JS gzip | 146.37 KB（单块） | 69.26 KB | ≤ 170 KB | 通过 |
+| 共享按需 chunk 合计 gzip | — | 107.74 KB | ≤ 140 KB | 通过 |
 | 单组件 renderer chunk | ≤ 30 KB | ≤ 3.00 KB | ≤ 30 KB | 通过 |
 | CSS gzip | 6.24 KB | 6.42 KB | ≤ 24 KB | 通过 |
-| 首次加载合计（入口 + CSS + HTML） | 153.13 KB | 76.02 KB | ≤ 280 KB | 通过 |
+| 首次加载合计（入口 + CSS + HTML） | 153.13 KB | 76.19 KB | ≤ 280 KB | 通过 |
 
 **核心结论**：最长任务从 217 ms 降到 93 ms，主要来自路由级拆包（屏端不再加载控制端的 AI / 编辑器 / 场景模板）与延迟 v1 迁移计算；首屏可交互仍稳定在 1 s 内。
 
@@ -41,11 +41,11 @@
 1. **路由级拆包**：`src/app/App.tsx` 用 `React.lazy` 分别加载 `DisplayPage` / `ControlPage`；屏端首屏不再解析控制端的 AI、编辑器、场景模板与 DSL。
 2. **延后非关键计算**：`DisplayPage` 已有可编辑 `ScreenDoc` 时不再每分鐘推导 v1 ticker、也不再跑 `migrateScreenSpec`。
 3. **引导延后**：首次使用引导在首帧后 900 ms 才渲染，避免把弹层算进首屏长任务。
-4. **首屏门禁收紧**：`tests/perf/m1-perf.spec.ts` 的 `ttiMs` 3000 → 1000、`longTaskMs` 200 → 150（D072）。
+4. **首屏门禁收紧**：`tests/perf/m1-perf.spec.ts` 的 `ttiMs` 3000 → 1000、`longTaskMs` 200 → 150（D078）。
 
 ### 2.2 三档性能
 
-自动判定见 `src/core/device.ts`（D070）：
+自动判定见 `src/core/device.ts`（D076）：
 
 | 命中条件 | 档位 |
 |---|---|
@@ -76,7 +76,7 @@
 - 入口级 chunk 失败自动整页刷新一次，`sessionStorage` 守卫防循环（`installChunkRecovery`）。
 - 断网保留最后一帧（localStorage 快照），恢复联网后继续接收新内容，无需刷新（E2E 覆盖）。
 - 全局错误边界 + 分槽/分块错误边界保持；屏端不会因单块异常白屏。
-- 显示端首次打开 900 ms 后三步引导：全屏、保持充电、添加到主屏/安装 App；可跳过，本地记录后不再重复；自动化用 `?noOnboarding=1` 隔离（D074）。
+- 显示端首次打开 900 ms 后三步引导：全屏、保持充电、添加到主屏/安装 App；可跳过，本地记录后不再重复；自动化用 `?noOnboarding=1` 隔离（D080）。
 
 ---
 

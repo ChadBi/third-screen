@@ -7,6 +7,7 @@ import {
   useVoiceRecorder,
   useVoiceUrl,
 } from '../data/client/voiceNotes'
+import { isNativeShell, openAppSettings } from '../platform/native'
 import { voiceNoteManifest } from './voice-note/manifest'
 import type { VoiceNoteProps } from './voice-note/manifest'
 
@@ -46,6 +47,10 @@ function VoiceNoteContent({
   const view = voiceNoteView(record, value.showWaveform, perfTier)
   const canPlay = Boolean(record && url) && (mode === 'control' || value.allowDisplayPlay)
   const recording = recorder.status === 'recording'
+  // App 内才有系统设置页可跳；浏览器里权限由站点设置管理
+  const native = isNativeShell()
+  const micBlocked = recorder.status === 'blocked'
+  const micDenied = recorder.status === 'denied'
 
   const togglePlay = () => {
     const audio = audioRef.current
@@ -196,10 +201,25 @@ function VoiceNoteContent({
             </button>
           ) : null}
 
-          {recorder.status === 'denied' ? (
+          {micDenied ? (
             <span className="text-[var(--warn)]" style={{ fontSize: 'calc(1.8 * var(--fsu))' }}>
-              需要麦克风权限
+              需要麦克风权限，再点一次录音可以重新申请
             </span>
+          ) : null}
+          {micBlocked ? (
+            <span className="text-[var(--warn)]" style={{ fontSize: 'calc(1.8 * var(--fsu))' }}>
+              麦克风权限已被拒绝，请到系统设置里打开
+            </span>
+          ) : null}
+          {native && (micDenied || micBlocked) ? (
+            <button
+              type="button"
+              onClick={() => void openAppSettings()}
+              className="min-h-9 rounded-full px-3 text-[var(--muted)] underline"
+              style={{ fontSize: 'calc(1.8 * var(--fsu))' }}
+            >
+              去设置
+            </button>
           ) : null}
           {recorder.status === 'unsupported' ? (
             <span className="text-[var(--warn)]" style={{ fontSize: 'calc(1.8 * var(--fsu))' }}>
