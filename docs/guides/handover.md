@@ -58,7 +58,7 @@
 ### 2.1 装哪个 APK
 
 1. 打开 [v2.1.1 Release](https://github.com/ChadBi/third-screen/releases/tag/v2.1.1)，下载 `third-screen-2.1.1-arm64-v8a-debug.apk`。2016 年后的设备基本都是 64 位，先装这个。
-2. 装不上（提示「解析包错误 / 应用未安装」）再换 `third-screen-2.1.1-armeabi-v7a-debug.apk`。两个包内容一致、只差打包 ABI 标记，v2.1.0 时两个文件字节完全相同（SHA-256 一致），最可能的原因是当前壳里没有 ABI 相关原生库；这一点没有在分 ABI 的真机上验证过，等引入原生库后需要复核。
+2. 装不上（提示「解析包错误 / 应用未安装」）再换 `third-screen-2.1.1-armeabi-v7a-debug.apk`。两个包字节完全相同（SHA-256 一致），最可能的原因是当前壳里没有 ABI 相关原生库；这一点没有在分 ABI 的真机上验证过，等引入原生库后需要复核。
 3. 校验完整性（建议）：
 
 ```bash
