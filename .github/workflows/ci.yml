@@ -125,8 +125,11 @@ jobs:
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           yes | sdkmanager --licenses > /dev/null || true
-          # 装 SDK 仓库里实际可用的最新 platform（只认纯数字版本，忽略 38.0-beta1 这类预览包）
-          PLATFORM="$(sdkmanager --list | grep -oE 'platforms;android-[0-9]+' | sort -u -V | tail -1)"
+          # 装 SDK 仓库里实际可用的最新 platform（只认纯数字包名，忽略 38.0-beta1 这类预览包）
+          CANDIDATES="$(sdkmanager --list | awk '{print $1}' | grep -xE 'platforms;android-[0-9]+' | sort -u -V)"
+          echo "可用 platform："
+          echo "$CANDIDATES"
+          PLATFORM="$(echo "$CANDIDATES" | tail -1)"
           if [ -z "$PLATFORM" ]; then
             echo "没有找到可用的 Android platform" >&2
             exit 1
