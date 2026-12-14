@@ -4,7 +4,7 @@
 
 闲置的旧手机 / 旧平板，说一句话就能变成此刻需要的屏：相册、时钟、信息板、待办、日历、记事本、聊天墙、语音便签、画板……用途不预设，场景不限定。核心是 **一句话造屏** 与 **可组合的组件平台**，而不是某一类固定看板。
 
-**当前状态**：v1.1.0 是旧定位（宿舍 / 合租共享屏）的封版基线，成果保留。v2 定位重构（旧手机万金油平台）已在 `docs/platform-v2` 分支启动，M1 平台底座尚未开工；里程碑、验收标准与性能预算见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+**当前状态**：v1.1.0 是旧定位（宿舍 / 合租共享屏）的封版基线，成果保留。v2 定位重构（旧手机万金油平台）已在 `docs/platform-v2` 完成文档重构，平台化技术方案见 [docs/ARCHITECTURE-V2.md](docs/ARCHITECTURE-V2.md)；M1 平台底座尚未开工，里程碑、验收标准与性能预算见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ---
 
@@ -14,13 +14,14 @@
 |---|---|
 | [docs/PRODUCT.md](docs/PRODUCT.md) | 产品定位、场景、能力目录与体验原则 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 里程碑 M1–M4、验收标准与性能预算 |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 技术选型、目录结构、传输抽象、部署 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | v1.1 技术选型、目录结构、传输抽象、部署 |
+| [docs/ARCHITECTURE-V2.md](docs/ARCHITECTURE-V2.md) | 平台化 V2 技术审计、组件注册表、布局引擎、DSL、打包与性能方案（Proposed） |
 | [docs/DESIGN.md](docs/DESIGN.md) | 视觉系统、四槽布局、组件与无障碍规范 |
 | [docs/TESTING.md](docs/TESTING.md) | 测试分层、设备矩阵、20 条 prompt 回归集 |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | 关键决策与理由 |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | 版本变更记录 |
 | [docs/RELEASE.md](docs/RELEASE.md) | v1.0 交付快照、部署、回滚与已知问题 |
-| [TODO.md](TODO.md) | 按版本拆分的执行清单与验收标准 |
+| [TODO.md](TODO.md) | 里程碑执行清单与验收标准 |
 | [AGENTS.md](AGENTS.md) | Git 工作流、代码红线、协作约束 |
 | [第三块屏-项目简报.md](第三块屏-项目简报.md) | 调研过程与背景资料（历史文档） |
 

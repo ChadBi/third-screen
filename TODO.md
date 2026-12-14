@@ -233,6 +233,25 @@ iOS、平板专属布局、商店强制上架、账号体系。
 
 ---
 
+## V2 方案执行映射（ARCHITECTURE-V2）
+
+> 本文 M1–M4 是产品里程碑；`docs/ARCHITECTURE-V2.md` 的 Phase 0–7 是技术实施顺序。M1 开工前确认 Q011–Q013。
+
+| 技术阶段 | 对应里程碑 | 主要交付 |
+|---|---|---|
+| Phase 0 基线与护栏 | M1 | 性能预算脚本、最小 CI |
+| Phase 1 契约与注册表 | M1 | ScreenDoc v2、manifest、布局/主题校验 |
+| Phase 2 布局引擎与组件迁移 | M1 | LayoutRenderer、BlockHost、首批组件 |
+| Phase 3 状态、数据与持久化 | M1–M2 | 拆 store、DataSourceRegistry、IndexedDB、op log |
+| Phase 4 控制端与编辑器 | M2 | 应用库、编辑器、路由 |
+| Phase 5 DSL 与 AI 编译 | M2 | catalog、编译器、patch |
+| Phase 6 Android 与鸿蒙 | M3 | Capacitor、ArkTS 壳、PWA 物料 |
+| Phase 7 清理与收口 | M4 | 删除 v1 死代码、文档对齐 |
+
+验收口径以 `docs/ROADMAP.md` 与 `docs/ARCHITECTURE-V2.md` 第 10–11 节为准；两处冲突时先改 ROADMAP / PRODUCT，再改本文。
+
+---
+
 ## 历史（旧定位，已封存）
 
 > v0.1–v1.1 为「宿舍 / 合租共享屏」定位下的版本线，成果保留，不再延续编号。详见 `docs/CHANGELOG.md`。
