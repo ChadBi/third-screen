@@ -44,7 +44,12 @@
         </provider>
     </application>
 
-    <!-- 权限：只保留同步与开机自启；不申请摄像头、定位、通讯录、常驻麦克风 -->
+    <!-- 权限：同步、开机自启；麦克风只在语音便签录制时于运行时申请（D044），
+         不申请摄像头、定位、通讯录；不后台录音。 -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- WebView 的 getUserMedia 校验会连带检查该普通权限（无弹窗、不涉及隐私数据），
+         不声明会导致已授权的录音仍被 WebView 拒绝。 -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 </manifest>

@@ -6,6 +6,7 @@ import {
   shouldStopRecording,
 } from '../../core/voiceNote'
 import type { VoiceNoteRecord } from '../../core/voiceNote'
+import { ensureMicPermission } from '../../platform/native'
 import { idbDelete, idbGet, idbPut, isMemoryMode, notifyStore, subscribeStore } from './idb'
 import type { DataStatus } from './idb'
 
@@ -96,7 +97,7 @@ export function useVoiceUrl(record: VoiceNoteRecord | null): string {
   return url
 }
 
-export type RecorderStatus = 'idle' | 'recording' | 'denied' | 'unsupported' | 'error'
+export type RecorderStatus = 'idle' | 'recording' | 'denied' | 'blocked' | 'unsupported' | 'error'
 
 export interface VoiceRecorder {
   status: RecorderStatus
@@ -152,6 +153,13 @@ export function useVoiceRecorder(noteId: string, maxDurationSec: number): VoiceR
     }
 
     try {
+      // App 内先过 Android 运行时权限；浏览器直接返回 granted，行为不变
+      const permission = await ensureMicPermission()
+      if (permission !== 'granted') {
+        setStatus(permission)
+        return
+      }
+
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       streamRef.current = stream
       const mime = pickVoiceMime(

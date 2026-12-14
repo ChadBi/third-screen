@@ -7,6 +7,8 @@
 export type NativePlatform = 'none' | 'capacitor'
 export type KioskState = 'none' | 'pinned' | 'locked'
 export type NativeOptionKey = 'keepAwake' | 'immersive' | 'kiosk' | 'autoStart'
+/** granted 可直接录制；denied 可再弹一次系统对话框；blocked 只能去系统设置里改。 */
+export type MicPermission = 'granted' | 'denied' | 'blocked'
 
 export interface NativeShellState {
   platform: 'capacitor'
@@ -17,6 +19,10 @@ export interface NativeShellState {
   kiosk: KioskState
   autoStart: boolean
   deviceOwner: boolean
+  /** 渲染进程被系统回收并自动重建的累计次数（本机计数）。 */
+  renderRecoveries: number
+  lastRenderRecoveryAt: number
+  lastRenderRecoveryCrashed: boolean
 }
 
 interface CapacitorGlobal {
@@ -74,6 +80,10 @@ function toState(raw: unknown): NativeShellState | null {
     kiosk: toKioskState(value.kiosk),
     autoStart: value.autoStart === true,
     deviceOwner: value.deviceOwner === true,
+    renderRecoveries: typeof value.renderRecoveries === 'number' ? value.renderRecoveries : 0,
+    lastRenderRecoveryAt:
+      typeof value.lastRenderRecoveryAt === 'number' ? value.lastRenderRecoveryAt : 0,
+    lastRenderRecoveryCrashed: value.lastRenderRecoveryCrashed === true,
   }
 }
 
@@ -108,4 +118,31 @@ export async function setNativeOption(
 export async function openAutoStartSettings(): Promise<boolean> {
   if (!isNativeShell()) return false
   return (await call('openAutoStartSettings')) !== null
+}
+
+/** 原生返回的权限状态归一化；未知值一律按"还能再问一次"处理。 */
+export function parseMicPermission(raw: unknown): MicPermission {
+  const state = raw && typeof raw === 'object' ? (raw as Record<string, unknown>).state : null
+  if (state === 'granted') return 'granted'
+  if (state === 'blocked') return 'blocked'
+  return 'denied'
+}
+
+/**
+ * 录制前申请录音权限。
+ * App 内先过 Android 运行时权限；浏览器返回 granted，交回 getUserMedia 自己弹授权，
+ * 这样 Web 端行为与权限失败提示保持不变。
+ */
+export async function ensureMicPermission(): Promise<MicPermission> {
+  if (!isNativeShell()) return 'granted'
+  const result = await call('ensureAudioPermission')
+  // 旧壳没有这个方法：不阻断，交回 getUserMedia 走系统默认申请
+  if (result === null) return 'granted'
+  return parseMicPermission(result)
+}
+
+/** 打开系统「应用详情」页：录音权限被永久拒绝后，引导用户手动打开。 */
+export async function openAppSettings(): Promise<boolean> {
+  if (!isNativeShell()) return false
+  return (await call('openAppSettings')) !== null
 }
