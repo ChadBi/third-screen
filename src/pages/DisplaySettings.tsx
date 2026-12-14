@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { describeOrientation, describePerfTier } from '../core/device'
+import { describeNightWindow, NIGHT_DIM_MAX, NIGHT_WAKE_MS } from '../core/night'
+import type { NightMode } from '../core/night'
 import { formatBytes } from '../core/photoTransfer'
 import { useSharedPhotos } from '../data/client/sharedPhotos'
 import { clearLogs, readLogs } from '../platform/logger'
@@ -7,6 +9,7 @@ import type { WakeLockState } from '../platform/wake-lock'
 import { useDeviceStore } from '../stores/deviceStore'
 import type { PerfPreference } from '../stores/deviceStore'
 import { useDisplayStore } from '../stores/displayStore'
+import { useNightStore } from '../stores/nightStore'
 import { useShellStore } from '../stores/shellStore'
 import { useSpaceStore } from '../stores/spaceStore'
 import type { NativeShellState } from '../platform/native'
@@ -16,6 +19,11 @@ const preferences: Array<{ value: PerfPreference; label: string; hint: string }>
   { value: 'high', label: '高端', hint: '完整动效与轮播' },
   { value: 'mid', label: '中端', hint: '轮播降频、减动效' },
   { value: 'low', label: '强制低配', hint: '关动效、停轮播' },
+]
+
+const nightModes: Array<{ value: NightMode; label: string; hint: string }> = [
+  { value: 'dim', label: '仅压暗', hint: '原画面变暗' },
+  { value: 'dim-clock', label: '压暗并显示时钟', hint: '中间留一个极简时间' },
 ]
 
 const wakeLockLabel: Record<WakeLockState, string> = {
@@ -45,17 +53,17 @@ function kioskHint(shell: NativeShellState): string {
     : '普通应用需系统确认；长期挂机建议用专用设备模式'
 }
 
-function ShellToggle({
+function SettingToggle({
   label,
   hint,
   checked,
-  disabled,
+  disabled = false,
   onChange,
 }: {
   label: string
   hint: string
   checked: boolean
-  disabled: boolean
+  disabled?: boolean
   onChange: (on: boolean) => void
 }) {
   return (
@@ -116,6 +124,8 @@ export function DisplaySettings({
   const notice = useShellStore((state) => state.notice)
   const toggle = useShellStore((state) => state.toggle)
   const openBootSettings = useShellStore((state) => state.openBootSettings)
+  const night = useNightStore((state) => state.settings)
+  const updateNight = useNightStore((state) => state.update)
   const [logs, setLogs] = useState(() => readLogs())
   const { photos: sharedPhotos, remove: removeSharedPhoto } = useSharedPhotos()
 
@@ -250,32 +260,127 @@ export function DisplaySettings({
           {`当前：${describePerfTier(tier)}模式${reasons.length > 0 ? ` · ${reasons.join('、')}` : ''}`}
         </p>
 
+        <p className="mt-4 text-xs tracking-[0.18em] text-[var(--muted)]">夜间守护</p>
+        <div className="mt-2 space-y-2">
+          <SettingToggle
+            label="夜间守护"
+            hint={`到点自动压暗，触摸回到正常亮度，${NIGHT_WAKE_MS / 1000} 秒无操作再压暗`}
+            checked={night.enabled}
+            onChange={(on) => updateNight({ enabled: on })}
+          />
+
+          <div className="rounded-2xl bg-[var(--bg)] px-3 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm">生效时段</span>
+              <span className="flex items-center gap-1">
+                <input
+                  type="time"
+                  aria-label="夜间开始时间"
+                  value={night.start}
+                  onChange={(event) => updateNight({ start: event.target.value })}
+                  className="min-h-8 rounded-xl bg-[var(--surface-2)] px-2 text-sm"
+                />
+                <span className="text-[var(--muted)]">–</span>
+                <input
+                  type="time"
+                  aria-label="夜间结束时间"
+                  value={night.end}
+                  onChange={(event) => updateNight({ end: event.target.value })}
+                  className="min-h-8 rounded-xl bg-[var(--surface-2)] px-2 text-sm"
+                />
+              </span>
+            </div>
+            <p className="mt-1 text-[10px] leading-relaxed text-[var(--muted)]">
+              {`${describeNightWindow(night)} · 支持跨零点`}
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-[var(--bg)] px-3 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="night-dim" className="text-sm">
+                暗度
+              </label>
+              <span className="text-sm text-[var(--muted)]">{`${night.dim}%`}</span>
+            </div>
+            <input
+              id="night-dim"
+              type="range"
+              min={0}
+              max={NIGHT_DIM_MAX}
+              step={5}
+              value={night.dim}
+              onChange={(event) => updateNight({ dim: Number(event.target.value) })}
+              className="mt-2 w-full accent-[var(--accent)]"
+            />
+          </div>
+
+          <div className="rounded-2xl bg-[var(--bg)] px-3 py-2">
+            <p className="text-sm">模式</p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {nightModes.map((option) => {
+                const selected = night.mode === option.value
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => updateNight({ mode: option.value })}
+                    className={`flex min-h-12 flex-col items-center justify-center rounded-xl px-2 text-xs ${
+                      selected
+                        ? 'bg-[var(--accent)] text-[var(--bg)]'
+                        : 'bg-[var(--surface-2)] text-[var(--text)]'
+                    }`}
+                  >
+                    <span className="font-medium">{option.label}</span>
+                    <span className="mt-0.5 text-[10px] opacity-70">{option.hint}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <SettingToggle
+            label="防烧屏位移"
+            hint={
+              tier === 'low'
+                ? '低端档不启用；压暗期间整数像素轻微轮换'
+                : '压暗期间整数像素轻微轮换，降低固定画面烧屏'
+            }
+            checked={night.pixelShift}
+            onChange={(on) => updateNight({ pixelShift: on })}
+          />
+
+          <p className="text-[10px] leading-relaxed text-[var(--muted)]">
+            只在本机保存，不同步；屏的内容与布局不变，只在显示层压暗。
+          </p>
+        </div>
+
         <p className="mt-4 text-xs tracking-[0.18em] text-[var(--muted)]">壳能力</p>
         {native && shell ? (
           <>
             <div className="mt-2 space-y-2">
-              <ShellToggle
+              <SettingToggle
                 label="常亮"
                 hint="挂墙时屏幕不熄（FLAG_KEEP_SCREEN_ON）"
                 checked={shell.keepAwake}
                 disabled={busy}
                 onChange={(on) => void toggle('keepAwake', on)}
               />
-              <ShellToggle
+              <SettingToggle
                 label="沉浸全屏"
                 hint="隐藏状态栏与导航栏，边缘滑动临时唤出"
                 checked={shell.immersive}
                 disabled={busy}
                 onChange={(on) => void toggle('immersive', on)}
               />
-              <ShellToggle
+              <SettingToggle
                 label="屏幕固定"
                 hint={kioskHint(shell)}
                 checked={shell.kiosk !== 'none'}
                 disabled={busy}
                 onChange={(on) => void toggle('kiosk', on)}
               />
-              <ShellToggle
+              <SettingToggle
                 label="开机自启"
                 hint={
                   shell.deviceOwner

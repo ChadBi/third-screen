@@ -24,7 +24,7 @@ export interface AlbumAssetRecord {
   height: number
   bytes: number
   createdAt: number
-  /** local = 本机导入；shared = 控制端「发送到屏幕」经局域网上屏（D083）。 */
+  /** local = 本机导入；shared = 控制端「发送到屏幕」经局域网上屏（D084）。 */
   source?: 'local' | 'shared'
   /** 接收端用内容哈希去重，避免同一张照片重复占空间。 */
   sha256?: string

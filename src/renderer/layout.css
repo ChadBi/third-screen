@@ -26,6 +26,14 @@
   min-height: 0;
 }
 
+/*
+ * 夜间守护的防烧屏位移（D064）：只在压暗期间给整数像素的令牌偏移，
+ * 不改布局方向、不做自由坐标，也不给未启用时白建合成层。
+ */
+.display-root[data-night-shift='true'] .lr-root {
+  transform: translate3d(var(--night-shift-x, 0), var(--night-shift-y, 0), 0);
+}
+
 .lr-stack {
   display: flex;
   flex: 1 1 auto;

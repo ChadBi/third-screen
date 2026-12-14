@@ -6,7 +6,7 @@ import { idbDelete, idbGet, idbGetAll, idbPut, isMemoryMode, newId, notifyStore,
 import type { DataStatus } from './idb'
 
 /**
- * 显示端「空间共享照片」落库（D083 / 沿用 D043 只存本机）。
+ * 显示端「空间共享照片」落库（D084 / 沿用 D043 只存本机）。
  * 收到并校验通过后才写 IndexedDB，用内容哈希去重；清理入口能单张删除。
  */
 export interface SharedPhotoReceipt {

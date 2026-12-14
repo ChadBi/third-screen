@@ -8,7 +8,7 @@ export type TransportStatus = 'connecting' | 'online' | 'degraded' | 'offline'
 export type TransportKind = 'local' | 'cloud' | 'p2p'
 
 /**
- * 照片这类大载荷只允许走局域网直连（D083）：没有直连时业务层必须提示，
+ * 照片这类大载荷只允许走局域网直连（D084）：没有直连时业务层必须提示，
  * 不允许悄悄退到云端，也不允许假装成功。
  */
 export type PhotoLink = 'p2p' | 'none'

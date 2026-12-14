@@ -6,7 +6,7 @@ import { buildDoc, block, idbCount, openBlockEditor } from './m1-fixtures'
 import { nextDaytime } from './time'
 
 /**
- * 「照片上屏」端到端（D083）：控制端选一张照片 → 点「发送到屏幕」→ 显示端
+ * 「照片上屏」端到端（D084）：控制端选一张照片 → 点「发送到屏幕」→ 显示端
  * 经 P2P DataChannel 收到、校验并落本机 IndexedDB。照片不经云端，也不重复存。
  */
 

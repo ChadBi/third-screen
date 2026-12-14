@@ -10,7 +10,7 @@ import type { PhotoSendHandle, PreparedPhoto } from '../data/client/photoShip'
 import { useSpaceStore } from '../stores/spaceStore'
 
 /**
- * 「发送照片到屏幕」：先选图、再显式点发送，两者分开（D083）。
+ * 「发送照片到屏幕」：先选图、再显式点发送，两者分开（D084）。
  * 没有局域网直连时给可读提示与重试，不静默失败，也不退回云端。
  */
 export function PhotoSendPanel({ albumId }: { albumId: string }) {

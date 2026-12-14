@@ -17,7 +17,7 @@ import type { PhotoLink } from '../../transport/types'
 import { newId } from './idb'
 
 /**
- * 控制端「照片上屏」的发送侧（D083）。
+ * 控制端「照片上屏」的发送侧（D084）。
  * 只有用户显式点「发送到屏幕」才会调到这里；不扫相册、不同步整个图库。
  * 传输只在 P2P 直连上发生，没有直连就明确失败并提示重试，不静默、不落云。
  */
@@ -69,7 +69,7 @@ function photoCaption(file: File): string {
 }
 
 /**
- * 控制端压缩口径：最长边 ≤1600px、JPEG 0.8、单张 ≤2 MB（D083）。
+ * 控制端压缩口径：最长边 ≤1600px、JPEG 0.8、单张 ≤2 MB（D084）。
  * 超过上限就明确拒绝，不在用户不知情时继续降质。
  */
 export async function preparePhotoForSend(file: File): Promise<PrepareResult> {

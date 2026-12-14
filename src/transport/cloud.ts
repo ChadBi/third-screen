@@ -173,7 +173,7 @@ export class CloudTransport implements Transport {
     return this.currentStatus
   }
 
-  /** 云端不承载照片：照片只走 P2P 直连（D083），这里不排队也不兜底。 */
+  /** 云端不承载照片：照片只走 P2P 直连（D084），这里不排队也不兜底。 */
   photoLink(): PhotoLink {
     return 'none'
   }

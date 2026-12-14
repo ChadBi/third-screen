@@ -11,7 +11,7 @@ import { sendPhotoFrame, subscribePhotoFrame } from './photoShip'
 import { storeSharedPhoto } from './sharedPhotos'
 
 /**
- * 显示端接收照片（D083）：按序号重组 → 校验长度与 SHA-256 → 本机落库。
+ * 显示端接收照片（D084）：按序号重组 → 校验长度与 SHA-256 → 本机落库。
  * 缺块按序号补发请求，最多 3 轮；任何异常都回 photo-error，不让发送端干等。
  */
 

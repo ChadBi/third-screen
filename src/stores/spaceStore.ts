@@ -368,7 +368,7 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
       },
     })
 
-    // 照片只走直连：bridge 不缓存、不排队，没有 P2P 时明确返回 none（D083）。
+    // 照片只走直连：bridge 不缓存、不排队，没有 P2P 时明确返回 none（D084）。
     setPhotoBridge({
       link: () => transport?.photoLink() ?? 'none',
       send: (frame) => transport?.sendPhoto(frame) ?? -1,
