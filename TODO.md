@@ -107,14 +107,14 @@
 
 ### 组件（8 个）
 
-- [ ] `agenda` 日程（今日 / 本周时间轴）
-- [ ] `weather` 天气（数据源方案先定，见 Q003）
-- [ ] `timer` 计时器 / 番茄钟
-- [ ] `chat` 聊天墙
-- [ ] `sketch` 画板（手绘，不接摄像头）
-- [ ] `voice` 语音便签（用户主动触发，无常驻录音）
-- [ ] `photoWall` 照片墙
-- [ ] `quote` 每日一句（本地句库）
+- [x] `agenda` 日程（今日 / 本周时间轴）
+- [x] `weather` 天气（Open-Meteo + Worker 代理 + 内置城市表）
+- [x] `timer` 计时器 / 番茄钟
+- [ ] `chat-wall` 聊天墙
+- [ ] `drawing` 画板（手绘，不接摄像头）
+- [ ] `voice-note` 语音便签（用户主动触发，无常驻录音）
+- [ ] `photo-wall` 照片墙
+- [x] `daily-quote` 每日一句（本地句库）
 
 ### 编辑器
 

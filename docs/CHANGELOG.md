@@ -5,6 +5,12 @@
 ## [Unreleased]
 
 ### Added
+- M2 第一批 4 个组件：`agenda` / `weather` / `timer` / `daily-quote`；均提供 manifest（props schema、默认值、数据源、性能成本、懒加载 renderer）、空/加载/错误/离线/低配状态与单元测试，并接入 `LayoutRenderer` 与控制端最小配置入口。
+- `agenda` 与 `calendar` 共用日历事件：新增 `CalendarEventV2` 的 `startMin` / `endMin` 与标题 20 字上限，旧数据保持“全天”（D051 / M2 spec 1.3.2）。
+- `weather` 走 Worker `/api/v2/weather` 代理 Open-Meteo，只传内置城市 id；30 分钟缓存、6 小时 stale 上限，失败只降级本块（D051）。
+- `timer` 本机状态机：单调时钟计时、刷新恢复、番茄阶段与长休息、低配关闭进度条；只在屏端点击开始/暂停/重置（D052）。
+- `daily-quote` 内置本地句库，按 `日期 + 库 id` 确定性轮换，支持固定句与自定义句，不联网、不调用模型。
+- 数据源新增 `weather` / `timer` / `quote`，`requires` 枚举扩展 `microphone`。
 - M1 首批 6 个组件：`clock` / `album` / `board` / `todo` / `calendar` / `notebook`；均提供 manifest（props schema、默认值、数据源、性能成本、懒加载 renderer）并接入 `LayoutRenderer`。
 - 组件运行时 `WidgetRuntime`：分钟时钟、性能档、公共留言 feed、静默与紧急计数由 `DisplayShell` 注入，组件不直接读 store（D048）。
 - 本机数据层：IndexedDB 保存相册照片/缩略图、待办、日历事件与记事本正文；同浏览器标签页通过 BroadcastChannel 刷新（D049）。
@@ -14,6 +20,7 @@
 - PWA 安装物料：192 / 512 PNG 与 maskable 512 图标（`scripts/generate-icons.mjs` 生成），manifest 补 `id` / `categories` / `display_override`；Service Worker 预缓存图标并保留离线导航回退。
 
 ### Changed
+- 构建预算按“首屏 vs 懒加载”分开统计：首屏 JS（index.html 直接引用）≤ 170 KB，组件 renderer 单 chunk ≤ 30 KB；M2 首批后首屏 gzip 152.19 KB、首次加载 158.48 KB。
 - manifest `perf.timers` 增加 `custom`；数据源新增 `feed` / `calendar` / `notebook`，`asset` 隐私改为 `local`（D043）。
 - 显示端优先渲染本地 `ScreenDoc`，缺省继续回退 v1 `ScreenSpec` 迁移结果。
 - 布局块改为同层均分高度，避免图片或长列表把整屏撑破。

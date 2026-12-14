@@ -147,6 +147,7 @@
 > v1.1 新增测试：单测 +30（protocol 11 / cloud-signaling 6 / p2p 7 / negotiator 6），E2E +1（p2p 双端建链与断网恢复）；合计 102 单测、21 E2E 全绿。P2P 在 localhost loopback 验证，实体双机长稳待测（见 RELEASE 已知问题）。`?noP2P=1` 为测试隔离开关，强制纯 Cloud 路径。
 >
 > M1 同步与 PWA：单测新增 `sync-merge` / `sync-reconnect` / `sync-schema` / `pwa` 四组，覆盖字段级合并、冲突、离线重连、重放去重、payload 白名单与安装物料；全套 241 单测全绿。构建预算：单 chunk 150.36 KB gzip（≤160）、JS 合计 160.98 KB（≤170）、首次加载 167.15 KB。双机跨端实测与 Lighthouse 安装性仍需在真实环境补测。
+> M2 首批 4 组件：新增 `widgets-agenda` / `widgets-weather` / `widgets-timer` / `widgets-quote` / `calendar-v2` 五组共 72 条单测（配置校验、状态机、边界、低端降级、旧事件迁移），全套 313 单测全绿。预算改为首屏 / 懒加载分开统计：首屏 JS 152.20 KB gzip（≤170）、首次加载 158.49 KB（≤280）、懒加载单 chunk ≤30 KB。三视口截图、旧机实测与天气真实网络回归待补。
 
 ---
 
