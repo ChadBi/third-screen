@@ -1,9 +1,15 @@
 import type { ScreenDoc } from '../core/spec/types'
 import { formatIssues, validateDoc } from '../core/spec/validate'
 import type { AiCompileResult, AiIssue, Intent } from '../ai/types'
+import { isNativeShell } from '../platform/native'
 
 const SESSION_KEY = 'third-screen:cloud:v1'
 const SPACE_ID_PATTERN = /^[a-z0-9]{8,32}$/
+/**
+ * App 的 WebView 同源是 https://localhost，没有 Worker；
+ * 未注入 VITE_API_BASE 时回落线上 Worker，否则安装包永远只能单机。
+ */
+const DEFAULT_NATIVE_API_BASE = 'https://third-screen.chadbi1978.workers.dev'
 
 export interface CloudSession {
   spaceId: string
@@ -15,9 +21,32 @@ export interface PairingInfo {
   expiresAt: number
 }
 
+export type SpaceApiFailure =
+  | 'offline'
+  | 'invalid_code'
+  | 'unauthorized'
+  | 'server'
+  | 'invalid_response'
+
+/** 加入空间的可分类失败，界面据此给出不同文案与重试方式。 */
+export class SpaceApiError extends Error {
+  reason: SpaceApiFailure
+
+  constructor(message: string, reason: SpaceApiFailure) {
+    super(message)
+    this.name = 'SpaceApiError'
+    this.reason = reason
+  }
+}
+
 export function getApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE
-  return typeof configured === 'string' ? configured.trim().replace(/\/+$/, '') : ''
+  if (typeof configured === 'string' && configured.trim()) {
+    return configured.trim().replace(/\/+$/, '')
+  }
+  // 开发环境走 Vite 代理；只有打包后的 App 才需要绝对地址
+  if (isNativeShell() && !import.meta.env.DEV) return DEFAULT_NATIVE_API_BASE
+  return ''
 }
 
 function apiUrl(path: string): string {
@@ -93,14 +122,18 @@ async function postJson(path: string, body: unknown, token?: string): Promise<Re
       body: JSON.stringify(body),
     })
   } catch {
-    throw new Error('无法连接云端，请检查网络')
+    throw new SpaceApiError('无法连接云端，请检查网络', 'offline')
   }
 }
 
-function failure(status: number): Error {
-  if (status === 401) return new Error('空间令牌无效')
-  if (status === 404) return new Error('配对码无效或已过期')
-  return new Error('云端服务暂不可用')
+function failure(status: number): SpaceApiError {
+  if (status === 401) return new SpaceApiError('空间令牌无效', 'unauthorized')
+  if (status === 404) return new SpaceApiError('配对码无效或已过期', 'invalid_code')
+  return new SpaceApiError('云端服务暂不可用', 'server')
+}
+
+function invalidPayload(): SpaceApiError {
+  return new SpaceApiError('云端返回的数据不合法', 'invalid_response')
 }
 
 export async function createSpaceRequest(name: string): Promise<CloudSession> {
@@ -109,7 +142,7 @@ export async function createSpaceRequest(name: string): Promise<CloudSession> {
 
   const payload: unknown = await response.json()
   const session = readSession(payload)
-  if (!session) throw new Error('云端返回的数据不合法')
+  if (!session) throw invalidPayload()
 
   return session
 }
@@ -120,9 +153,34 @@ export async function joinSpaceRequest(code: string): Promise<CloudSession> {
 
   const payload: unknown = await response.json()
   const session = readSession(payload)
-  if (!session) throw new Error('云端返回的数据不合法')
+  if (!session) throw invalidPayload()
 
   return session
+}
+
+export type LinkProbe = 'ok' | 'invalid' | 'missing' | 'offline' | 'server'
+
+/**
+ * 启动时核对持久化的空间令牌：WebSocket 拿不到 HTTP 状态码，
+ * 只能先用一次快照请求区分「令牌失效 / 空间不存在 / 网络问题」。
+ */
+export async function probeSpaceRequest(session: CloudSession): Promise<LinkProbe> {
+  let response: Response
+  try {
+    response = await fetch(
+      apiUrl(
+        `/api/rooms/${encodeURIComponent(session.spaceId)}/snapshot?token=${encodeURIComponent(session.token)}`,
+      ),
+      { cache: 'no-store' },
+    )
+  } catch {
+    return 'offline'
+  }
+
+  if (response.status === 401) return 'invalid'
+  if (response.status === 404) return 'missing'
+  if (!response.ok) return 'server'
+  return 'ok'
 }
 
 export class AiCompileError extends Error {

@@ -44,6 +44,7 @@
 - **M1 隐私**：board feed 排除 `private` 与无人在场的 `present`；album / notebook 数据源 privacy 为 `local`，正文与照片不进入 ScreenDoc。
 - **M1 同步合并**：字段级 LWW 全序（lamport → 时刻 → actor → 值）；两端改不同字段都保留；重复 op 幂等；先删后改不复活；离线重连双向回推收敛；payload schema 拒绝 album / notebook 与 `private` 日历。
 - **PWA 可安装性**：manifest 必需字段、192/512/maskable PNG 实际尺寸、Service Worker 预缓存应用壳与离线导航回退。
+- **显示端加入空间**：配对码只保留数字并截断 6 位；不足 6 位不提交；提交 / 成功 / 失败 / 重试的状态迁移；断网、码无效、码过期、令牌失效、空间不存在各有明确文案；启动入口判定（已有令牌 / 地址栏带码 / App 首开 / 令牌丢失 / Web 未加入保持单机）。
 
 ---
 
@@ -159,6 +160,8 @@
 > | `tests/e2e/m1-low-tier.spec.ts` | `perfTier=low`：待办 5 条 + 还有 N 项、clock 去秒、board / album 停止轮播、无过渡 |
 >
 > 共享夹具在 `tests/e2e/m1-fixtures.ts`（写 ScreenDoc、写 IndexedDB、假时钟、左滑手势）。
+>
+> v2.0.x（2026-12-15）新增 `tests/e2e/display-join.spec.ts`：模拟 Android 壳首次打开二选一；错误配对码给出提示与「重试」；用 mock registry（真实本地 Worker 建空间，只替换「码 → 空间」）以 6 位码加入；控制端编辑器添加组件并「应用」后，屏端文档投影出现新组件；退出空间回到单机。另含 Web `/display?code=` 直接加入的用例。单测见 `tests/unit/display-join.test.ts`。
 > 已知缺口一律用 `test.fail(...)` 标注并写明 BUG 编号：缺陷修复后该用例会转为失败，提醒移除标记而不是偷偷变绿。
 >
 > `feat/bugfix-m1`（2026-12-15）摘除了全部 4 条 `test.fail`，并补两条确定性回归：

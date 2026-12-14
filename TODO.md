@@ -168,7 +168,7 @@
 
 **目标**：让旧手机开机即当屏；Android 8+ 与鸿蒙优先。
 
-**当前状态（2026-12-15）**：Android 打包已合并（PR #13，Capacitor 8.7.1 + JDK 21 + compileSdk 36）；鸿蒙壳与真机验收未开始。
+**当前状态（2026-12-15）**：Android 打包已合并（PR #13，Capacitor 8.7.1 + JDK 21 + compileSdk 36）；App 加入空间已实现（D082），鸿蒙壳与真机验收未开始。
 
 ### Android 打包（已合并，真机待验）
 
@@ -182,6 +182,8 @@
 - [x] 录音权限：运行时申请 + 拒绝提示与「去设置」入口，不新增摄像头 / 定位（D070，`feat/android-polish`）
 - [x] 自有图标与启动图：几何「屏」标识，adaptive / mipmap / splash 与 PWA 图标同源生成（D072，`feat/android-polish`）
 - [x] PR #13 合并回 `develop`
+- [x] App 加入空间：首开选单机 / 加入、6 位配对码换取令牌、重启自动重连、设置里查看状态 / 切换 / 退出（D082，`feat/display-join-space`）
+- [ ] App 配对真机验证：弱网、配对码过期、切换空间、长时间重连
 - [ ] release 签名流程跑通（侧载为主，D063）
 - [ ] release 签名包按 ABI 实测 ≤ 12 MB（debug 已实测 4.17 MB / ABI，D060）
 - [ ] 应用内升级、升级不丢数据

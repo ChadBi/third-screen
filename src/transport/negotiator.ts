@@ -108,6 +108,10 @@ export class NegotiatedTransport implements Transport {
     return this.currentStatus
   }
 
+  retry(): void {
+    this.cloud?.retry()
+  }
+
   close(): void {
     this.clearNegotiationTimer()
     this.p2p?.close()

@@ -113,6 +113,8 @@ interface SpaceStore {
   joinCloudSpace: (code: string) => Promise<void>
   refreshPairingCode: () => Promise<void>
   leaveCloud: () => void
+  /** 屏端离线横幅上的「重试」：立即重连，不等指数退避。 */
+  reconnect: () => void
 }
 
 let transport: Transport | null = null
@@ -894,5 +896,9 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
     if (space) clearLocalSpace(space.id)
     clearCloudSession()
     window.location.assign('/')
+  },
+
+  reconnect: () => {
+    transport?.retry?.()
   },
 }))
