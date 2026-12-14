@@ -22,7 +22,7 @@
 
 ## 全局（跨里程碑）
 
-- [ ] CI：lint + typecheck + test + e2e（M1 建立）
+- [x] CI：lint + typecheck + test + e2e（2026-12-15 补 GitHub Actions 基线；E2E 走定时 + 手动，不进 PR 主流程）
 - [ ] 性能门禁脚本 `pnpm perf` 与门槛值入库（M1 建立，M4 固化）
 - [ ] 设备矩阵记录模板（型号 / 系统 / 浏览器或 App 版本 / 结果 / 待测项）
 - [ ] 每个里程碑封版后同步 `docs/CHANGELOG.md`、版本号与部署

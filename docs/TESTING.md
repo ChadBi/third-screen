@@ -14,6 +14,13 @@
 | E2E | 双标签页、两设备、断网、静默 | Playwright | 每个版本封版前 |
 | 人工 | 旧设备、真实空间、可读性 | 设备矩阵 | 每个版本封版前 |
 
+### CI 基线（2026-12-15）
+
+- `.github/workflows/ci.yml`：push 与 PR 触发；ubuntu-latest + Node 20 + pnpm 10，依次执行 `pnpm lint`、`pnpm typecheck`、`pnpm test`（Vitest）。不配置任何密钥，AI 相关测试走 `AI_MOCK=1`。
+- `.github/workflows/e2e.yml`：仅定时（UTC 18:00，即北京时间次日 02:00）与手动 `workflow_dispatch` 触发；Node 22（wrangler 4 要求 ≥ 22.12）、安装 Chromium 后执行 `pnpm test:e2e`（自动拉起 `vite` 与 `wrangler dev --var AI_MOCK:1`），失败上传 `playwright-report` / `test-results`。不进 PR 主流程，不阻塞合并。
+- 定时任务只在 workflow 已存在于默认分支后生效；分支上的改动可用 `workflow_dispatch` 手动验证。
+- 本地等价命令与 CI 一致：`pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm test`。
+
 ---
 
 ## 2. 必测单元
