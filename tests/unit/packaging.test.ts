@@ -145,3 +145,63 @@ describe('Android 打包契约', () => {
     expect(plugin).toContain('renderRecoveries')
   })
 })
+
+describe('鸿蒙壳契约', () => {
+  const app = text('harmony/AppScope/app.json5')
+  const module = text('harmony/entry/src/main/module.json5')
+  const assets = text('harmony/entry/src/main/ets/native/Assets.ets')
+  const index = text('harmony/entry/src/main/ets/pages/Index.ets')
+  const ability = text('harmony/entry/src/main/ets/entryability/EntryAbility.ets')
+
+  it('bundleName 与 Android 同包名，版本号由 package.json 换算', () => {
+    expect(app).toContain(`"bundleName": "${APP_ID}"`)
+    expect(app).toContain(`"versionName": "${pkg.version}"`)
+    expect(app).toContain(`"versionCode": ${versionCode(pkg.version)}`)
+  })
+
+  it('手机与平板都安装，横竖屏跟随传感器', () => {
+    expect(module).toContain('"phone"')
+    expect(module).toContain('"tablet"')
+    expect(module).toContain('"orientation": "auto_rotation"')
+  })
+
+  it('权限只含联网、网络状态与录音，不含摄像头与后台保活', () => {
+    expect(module).toContain('ohos.permission.INTERNET')
+    expect(module).toContain('ohos.permission.MICROPHONE')
+    for (const forbidden of ['CAMERA', 'LOCATION', 'READ_CONTACTS', 'KEEP_BACKGROUND_RUNNING']) {
+      expect(module).not.toContain(forbidden)
+    }
+  })
+
+  it('离线内核走固定虚拟源与 rawfile，不用 file:// 或远程地址', () => {
+    expect(assets).toContain("VIRTUAL_ORIGIN: string = 'https://appassets.local'")
+    expect(assets).toContain("ASSET_ROOT: string = 'web'")
+    // 无扩展名的 SPA 路由回 index.html，刷新不能 404
+    expect(assets).toContain('index.html')
+    expect(assets).not.toContain("'file://")
+    expect(index).toContain('${VIRTUAL_ORIGIN}/display')
+  })
+
+  it('窗口能力落在 EntryAbility：全屏、常亮、方向', () => {
+    expect(ability).toContain('setWindowLayoutFullScreen(true)')
+    expect(ability).toContain('setWindowSystemBarEnable([])')
+    expect(ability).toContain('setWindowKeepScreenOn(true)')
+    expect(ability).toContain('window.Orientation.AUTO_ROTATION')
+  })
+
+  it('返回键不退出，并保留单机控制端入口', () => {
+    expect(index).toContain('onBackPress')
+    expect(index).toContain('CONTROL_URL')
+    // 开机自启与锁任务是能力缺口，壳里不做也不假装
+    expect(ability).not.toContain('startLockTask')
+  })
+
+  it('签名材料不入库，并标注未在 DevEco 编译验证', () => {
+    expect(text('harmony/build-profile.json5')).toContain('"signingConfigs": []')
+    expect(text('harmony/README.md')).toContain('未在 DevEco 编译验证')
+    // .p12 / .cer / .p7b 在 .gitignore 里（证书与 Profile 只留本机）
+    expect(text('.gitignore')).toContain('*.p12')
+    expect(text('.gitignore')).toContain('*.cer')
+    expect(text('.gitignore')).toContain('*.p7b')
+  })
+})

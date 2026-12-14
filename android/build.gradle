@@ -5,6 +5,11 @@ buildscript {
     repositories {
         google()
         mavenCentral()
+        // 共享 runner 上 Maven Central / Google Maven 会 429 或断连：
+        // 官方源保持优先（能解析就不回退），两者都拿不到时才兜底走镜像。
+        // 只用公共只读镜像，不涉及任何账号凭据。
+        maven { url 'https://maven.aliyun.com/repository/public' }
+        maven { url 'https://maven.aliyun.com/repository/google' }
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:8.13.0'
@@ -21,6 +26,9 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // 与 buildscript 同序：官方优先，镜像只做兜底
+        maven { url 'https://maven.aliyun.com/repository/public' }
+        maven { url 'https://maven.aliyun.com/repository/google' }
     }
 }
 
