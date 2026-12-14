@@ -227,7 +227,7 @@ DOM + CSS 令牌
 ```ts
 type ClientFrame =
   | { kind: 'event'; event: SpaceEvent }
-  | { kind: 'ops'; ops: SyncOp[] }          // M1：todo / calendar 字段级同步（D046 / D055）
+  | { kind: 'ops'; ops: SyncOp[] }          // M1+：todo / calendar / drawing / doc 字段级同步（D046 / D055 / D066）
 type ServerFrame =
   | { kind: 'snapshot'; state: RoomSnapshot }
   | { kind: 'event'; event: SpaceEvent }
@@ -236,6 +236,8 @@ type ServerFrame =
 ```
 
 `CloudTransport` 在断线时把事件放进最多 50 条的有界队列，重连成功后按序补发；客户端与服务端都用事件 `id` 去重。`SyncOp` 只带变化字段与 `{ l, t, a }` 戳，服务端逐字段校验后合并进 `RoomSnapshot.sync` 并广播；删除用 `deleted` 墓碑字段表达，字段级 LWW 与 op id 去重保证先删后改不复活、重放不重复。
+
+屏幕文档（`ScreenDoc`）复用同一通道：`doc` 域只有 `json` 一个字段（≤ 24 KB，整份 LWW），编辑器点「应用」后按空间 id 推送，控制端与屏端各自投影到 IndexedDB `docs` 再校验渲染；内容未变不重发，收到的远端文档不再回推（D066）。房间快照到达时与本地事件按 id 幂等合并（并集 + 时间倒序），避免重连快照回退 P2P 直达的消息。
 
 ### 8.4 AI 代理
 

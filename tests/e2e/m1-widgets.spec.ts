@@ -106,9 +106,7 @@ test('album：轮播模式在间隔后切到下一张', async ({ page }) => {
 })
 
 test('album：只读屏端点击/滑动切到下一张', async ({ page }) => {
-  // BUG-03（P2）：spec 4.3 要求只读显示端可点击/滑动切图，
-  // AlbumWidget 只实现了定时轮播，没有 touch/click 处理。
-  test.fail(true, 'BUG-03：相册屏端未实现点击/滑动切图')
+  // spec 4.3：只读显示端可点击 / 左右滑动切图（BUG-03 修复后的回归）。
   await seedDoc(page, [
     { id: 'b-album', widget: 'album', size: 'hero', props: { mode: 'carousel', intervalSec: 3600 } },
   ])
@@ -218,7 +216,9 @@ test('todo：200 条只挂载可见行，DOM 不随数据线性增长', async ({
   await expect(todo).toContainText('0/200 完成')
 
   const rows = todo.locator('[data-todo-row]')
-  expect(await rows.count()).toBeLessThanOrEqual(20)
+  // 窗口行数 = 视口可容纳行数 + 1 缓冲：720×1280 的 hero 约 21 行，故上限 24。
+  // 关键是「不随数据量增长」，不是某个固定数字（BUG-02）。
+  expect(await rows.count()).toBeLessThanOrEqual(24)
   await expect(todo).not.toContainText('第 200 件事')
 
   // 窗口随滚动推进：首屏条目离开窗口，挂载行数始终有界。
@@ -231,14 +231,11 @@ test('todo：200 条只挂载可见行，DOM 不随数据线性增长', async ({
   }
 
   await expect(todo).not.toContainText('第 1 件事')
-  expect(await rows.count()).toBeLessThanOrEqual(20)
+  expect(await rows.count()).toBeLessThanOrEqual(24)
 })
 
 test('todo：200 条滚到底能看到最后一条', async ({ page }) => {
-  // BUG-02（P1）：hero 高度下容器可容纳约 21 行，但窗口只渲染 maxVisible+4=14 行；
-  // 滚到最大位置时 start 被算成 177，只渲染第 179–192 件事，最后 8 条永远不挂载。
-  // 证据：scrollTop == maxScroll 时 innerText 仍停在「第 192 件事」。
-  test.fail(true, 'BUG-02：hero 高度下 200 条待办最后 8 条不可达')
+  // BUG-02 回归：窗口行数由容器高度换算，滚到最大位置必须覆盖最后一条。
   await seedDoc(page, [
     { id: 'b-todo', widget: 'todo', size: 'hero', props: { maxVisible: 10, allowCheck: false } },
   ])
@@ -259,7 +256,7 @@ test('todo：200 条滚到底能看到最后一条', async ({ page }) => {
   }
 
   await expect(todo).toContainText('第 200 件事')
-  expect(await todo.locator('[data-todo-row]').count()).toBeLessThanOrEqual(20)
+  expect(await todo.locator('[data-todo-row]').count()).toBeLessThanOrEqual(24)
 })
 
 test('calendar：6×7 网格、今天高亮与事件点', async ({ page }) => {
@@ -348,9 +345,7 @@ test('notebook：空态、首页分页与翻页', async ({ page }) => {
 })
 
 test('notebook：flip 模式左右滑动翻页', async ({ page }) => {
-  // BUG-04（P2）：spec 8.3 允许 flip 模式左右滑动/点按两侧翻页，
-  // NotebookWidget 只有按钮，没有 touch 处理。
-  test.fail(true, 'BUG-04：记事本 flip 模式未实现左右滑动翻页')
+  // spec 8.3：flip 模式可左右滑动翻页（BUG-04 修复后的回归）。
   await seedDoc(page, [
     { id: 'b-note', widget: 'notebook', size: 'hero', props: { mode: 'flip', pageSize: 200 } },
   ])

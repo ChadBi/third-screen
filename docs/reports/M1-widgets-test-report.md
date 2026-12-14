@@ -11,12 +11,12 @@
 | 项 | 结果 |
 |---|---|
 | 新增组件 E2E | 30 条（`m1-widgets` 17 / `m1-data-sync` 6 / `m1-privacy` 3 / `m1-low-tier` 4） |
-| E2E 总量 | 51 条通过（含 4 条 `test.fail` 标注的已知缺陷） |
-| 单测 | 376 条通过（38 个文件，未改动） |
+| E2E 总量 | 51 条通过（原含 4 条 `test.fail` 已知缺陷，已在 `feat/bugfix-m1` 摘除） |
+| 单测 | 376 条通过（38 个文件，未改动）；修复分支 385 条 |
 | lint / typecheck | 0 error（28 条既有 warning）/ 通过 |
 | 性能冒烟 | 4 项全部落在 M1 预算内（首屏最长任务余量 2 ms） |
-| 确定性缺陷 | 4 个（P1 ×2、P2 ×2），均未改业务代码，用 `test.fail` 固化 |
-| 偶发竞态 | 1 个（P2P 重连后消息短暂消失，全量 6 次触发 2 次） |
+| 确定性缺陷 | 4 个（P1 ×2、P2 ×2），已修复并摘除 `test.fail`，见第 9 节 |
+| 偶发竞态 | 1 个（P2P 重连后消息短暂消失，全量 6 次触发 2 次），已改为快照幂等合并 |
 | 顺带修复 | M1 合并后失效的 11 条旧 E2E（断言仍指向已删除的四槽 `[data-slot]`） |
 
 **是否可以认为 M1 组件"验收通过"**：行为层面基本可用，但 BUG-01（控制端编辑不推屏）会让"改一句话就上屏"的核心闭环看起来没反应，建议 M1 封版前修掉；BUG-02 会让长清单丢尾巴，同属数据完整性问题。
@@ -102,11 +102,11 @@ pnpm check:budget                            # 构建产物 gzip 预算
 | JS 堆（首屏后） | 5.6 MB | ≤ 150 MB | 通过 |
 | 静止帧率 | 62.3 fps（avg 16.06 ms，p95 17 ms，最差 43 ms） | ≥ 30 fps | 通过 |
 | 轮播帧率（album 5s 间隔，12s 采样） | 62.5 fps（avg 16.00 ms，p95 17 ms，最差 20 ms） | ≥ 24 fps | 通过 |
-| 200 条待办滚动帧率 | 62.5 fps（avg 15.99 ms，p95 18 ms，最差 23 ms），挂载 14 行，长任务 0 | ≥ 30 fps，DOM ≤ 20 行 | 通过 |
+| 200 条待办滚动帧率 | 62.5 fps（avg 15.99 ms，p95 17 ms，最差 19 ms），挂载 22 行，长任务 0 | ≥ 30 fps，挂载 ≤ 24 行 | 通过 |
 | 首屏 JS（gzip） | 145.68 KB | ≤ 170 KB | 通过 |
 | 首次加载合计（gzip） | 152.44 KB（CSS 6.24） | ≤ 280 KB | 通过 |
 
-（包体由 `pnpm check:budget` 输出；性能在 `develop@b15dafe` 上测得，含 M1 同步与 M2 两批组件。合入 M2 前测得 732 ms / 194 ms，量级一致。）
+（包体由 `pnpm check:budget` 输出；性能在 `develop@b15dafe` 上测得，含 M1 同步与 M2 两批组件。合入 M2 前测得 732 ms / 194 ms，量级一致。修复 BUG-02 后在 `feat/bugfix-m1` 复测：752 ms / 194 ms / 静止 62.3 fps / 轮播 62.5 fps / 待办滚动 62.5 fps、挂载 22 行，`DOM ≤ 20 行` 门槛随之调整为「视口行数 + 1 缓冲」。）
 
 **结论**：M1 性能预算全部达标；相对风险的只有两项——
 
@@ -118,6 +118,8 @@ pnpm check:budget                            # 构建产物 gzip 预算
 ## 5. 缺陷清单
 
 > 规则：只记录，不改业务代码；每条都在 E2E 里用 `test.fail(...)` 固定，修复后用例自动转红提醒摘除标记。
+>
+> **2026-12-15 更新**：BUG-01–04 与 FLAKE-01 已在 `feat/bugfix-m1` 修复，`test.fail` 已摘除，根因与修法见第 9 节。
 
 ### BUG-01（P1）控制端编辑 ScreenDoc 不会推送到已打开的屏端
 
@@ -210,3 +212,52 @@ TODO.md                               M1「测试与文档」勾选同步
 3. BUG-03 / BUG-04 属"只读屏端手势"缺口，可与 `CalendarWidget` 已有的 `SWIPE_THRESHOLD = 48` 统一抽公共手势。
 4. 首屏长任务 194 ms 需要盯：任何新增首屏依赖都可能越线，建议把 `pnpm test:perf` 挂到夜间任务，并把 194 ms 记成基线。
 5. 实体机（Android 8 + 鸿蒙）帧率与 8 小时长稳必须补测，本报告的数据不能替代设备矩阵。
+
+---
+
+## 9. 缺陷修复记录（`feat/bugfix-m1`，2026-12-15）
+
+> 基线 `develop@3d03154`。四条确定性缺陷 + 一条偶发竞态均已修复，对应 `test.fail` 摘除；分支内 lint / typecheck / 单测 / build / budget / E2E 全绿。
+
+### BUG-01（P1）文档改动不推屏
+
+- 根因：`docStore.applyDoc` 只经 `commit` 写 `localStorage`，屏端 `initDoc` 只在 `space/spec` 变化时读一次；文档从未进入 `Transport`，所以 local 与 cloud 都没有通路。
+- 修复：新增 `doc` 同步域（`SyncOp.domain = 'doc'`，单字段 `json`，≤ 24 KB，整份 LWW），`applyDoc` 成功后调 `commitDoc` 走既有 `sendOps`；屏端收到 op 后投影到 IndexedDB `docs`，`docStore` 订阅该 store 并用 `validateDoc` 校验落地。local 走 BroadcastChannel、cloud / P2P 走同一条 ops 帧，内容未变不发送、收到不再回推，因此无回环（D066）。
+- 验证：`m1-data-sync.spec.ts › 文档 props 改动应立即同步到已打开的屏端`（摘 `test.fail`）+ `sync-schema` / `sync-reconnect` 新增 doc 域用例。
+
+### BUG-02（P1）hero 下最后 8 条不可达
+
+- 根因：`TodoWidget` 窗口行数写死 `visibleCount + 4 = 14`，而 hero 容器可容纳约 21 行；滚到 `maxScroll` 时起点只到 177，末尾条目永不挂载。
+- 修复：窗口行数改为 `todoWindowSize(容器高度, 实测行高, baseCount) = max(baseCount + 2, 视口行数 + 1)`，用 `useLayoutEffect` 首帧测量并在 resize 时重算；滚动起点由 `todoWindow` 夹到 `总行数 - 窗口`，到底必贴末尾。
+- 代价：hero 挂载行数由 14 升到 22（不再随数据增长），`docs/specs/M1-components.md` 6.5 / TDO-01 的 DOM 上限同步改为「视口行数 + 1 / ≤ 100 节点」。
+- 验证：`todo：200 条滚到底能看到最后一条`（摘 `test.fail`）+ `todoWindowSize` 单测。
+
+### BUG-03（P2）相册只读屏端不可切图
+
+- 根因：`AlbumWidget` 只有 `useCarousel` 定时轮播，没有 click / touch 处理。
+- 修复：新增手动偏移量 `manualStep`（与定时相位相加取模），屏端点按 / 左滑下一张、右滑上一张，阈值 48 px；低配 `paused` 时手动切换仍可用；滑动后的补发 click 在 400 ms 内忽略，避免连跳两张。
+- 验证：`album：只读屏端点击/滑动切到下一张`（摘 `test.fail`）。
+
+### BUG-04（P2）记事本 flip 不能滑动翻页
+
+- 根因：`NotebookWidget` 只有翻页按钮，没有 touch 处理。
+- 修复：root 节点补 `touchstart/touchend`，仅 `mode=flip` 且多页时生效，左滑下一页、右滑上一页，阈值与日历一致（48 px）。
+- 验证：`notebook：flip 模式左右滑动翻页`（摘 `test.fail`）。
+
+### FLAKE-01（P2）P2P 重连后消息短暂消失
+
+- 根因：`spaceStore` 的 `subscribeSnapshot` 用快照 `events` **整表替换**本地事件。P2P 直达消息先上屏、云端尚未落库时重连，快照把这条消息抹掉，直到下次补发才恢复——与并行 CPU 竞争下重连时机相关，故 6 次触发 2 次。
+- 修复：新增纯函数 `mergeRoomSnapshot`：事件按 id 取并集、按 `createdAt` 倒序（同刻用 id 稳定排序）、截断 `MAX_EVENTS`；慢层 `mode` 取版本更高的一侧（同版本以服务端为准），`spec` 跟随 `mode`。先快照后增量与先增量后快照因此等价，重复 id 幂等。
+- 验证：`tests/unit/room.test.ts › mergeRoomSnapshot（FLAKE-01 回归）` 四条（P2P 消息不被抹掉 / 往返顺序一致 / 排序稳定 / 本地新 mode 不回退）+ `p2p.spec.ts` 全绿。
+- 说明：该竞态本身依赖时序，用确定性单测锁住「合并语义」比重复跑 E2E 更可靠；`p2p.spec.ts` 保持原样作为端到端冒烟。
+
+### 修复后回归
+
+| 项 | 结果 |
+|---|---|
+| `pnpm lint` | 0 error（28 条既有 warning） |
+| `pnpm typecheck` | 通过 |
+| `pnpm test` | 38 文件 / 385 条通过（新增 9 条） |
+| `pnpm build` + `pnpm check:budget` | 通过；首屏 JS 146.37 KB gzip（≤170）、首次加载 153.13 KB（≤280） |
+| `pnpm test:e2e` | 51 条通过，0 条 `test.fail` 残留 |
+| `pnpm test:perf` | 见 `docs/TESTING.md` 最新一行 |

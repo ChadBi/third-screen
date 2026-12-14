@@ -126,6 +126,16 @@ export function todoWindow(total: number, start: number, size: number): TodoWind
   }
 }
 
+/**
+ * 窗口行数由容器可用高度决定：至少覆盖整屏，再多留一行缓冲。
+ * 固定 14 行会让 hero 这类高容器在滚到底时留下看不到的尾部条目（BUG-02）。
+ */
+export function todoWindowSize(viewHeight: number, rowHeight: number, baseCount: number): number {
+  const base = Math.max(3, Math.round(baseCount))
+  const viewRows = rowHeight > 0 ? Math.ceil(viewHeight / rowHeight) : 0
+  return Math.max(base + 2, viewRows + 1)
+}
+
 export function toggleTodo(item: TodoItem, done: boolean, now: number, actorId: string): TodoItem {
   return { ...item, done, updatedAt: now, actorId }
 }

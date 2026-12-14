@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MessageEvent, PresenceEvent, RuleSet, SpaceEvent } from '../../src/core/model'
-import { MAX_EVENTS, createPresetMode, reduceRoom } from '../../src/core/room'
+import { MAX_EVENTS, createPresetMode, mergeRoomSnapshot, reduceRoom } from '../../src/core/room'
 import type { RoomSnapshot } from '../../src/core/room'
 import { createSeedSpace, createSeedSpec } from '../../src/data/seed'
 
@@ -150,5 +150,58 @@ describe('reduceRoom', () => {
 
     expect(snapshot.events).toHaveLength(MAX_EVENTS)
     expect(snapshot.events[0]?.id).toBe(`e-${MAX_EVENTS + 9}`)
+  })
+})
+
+describe('mergeRoomSnapshot（FLAKE-01 回归）', () => {
+  it('P2P 直达、云端尚未落库的消息不会被重连快照抹掉', () => {
+    // 顺序：先由 P2P 收到增量事件，随后云端重连推来不含该事件的快照。
+    const base = seedSnapshot()
+    const local = reduceRoom(base, message('p2p-1', '断网仍同步'))
+    const snapshot = { ...base }
+
+    const merged = mergeRoomSnapshot(local, snapshot)
+
+    expect(merged.events.map((event) => event.id)).toContain('p2p-1')
+    expect(merged.events).toHaveLength(1)
+  })
+
+  it('重复 id 只保留一条，先快照后增量与先增量后快照结果一致', () => {
+    const base = seedSnapshot()
+    const event = message('e-shared', '同一条留言')
+
+    const localFirst = mergeRoomSnapshot(reduceRoom(base, event), base)
+    const snapshotFirst = mergeRoomSnapshot(base, reduceRoom(base, event))
+
+    expect(localFirst.events).toHaveLength(1)
+    expect(snapshotFirst.events).toHaveLength(1)
+    expect(localFirst.events[0]?.id).toBe('e-shared')
+  })
+
+  it('事件按 createdAt 倒序，同类时间用 id 稳定排序', () => {
+    const base = seedSnapshot()
+    const older = { ...message('e-a', '旧'), createdAt: 1_000 }
+    const newer = { ...message('e-b', '新'), createdAt: 2_000 }
+
+    const merged = mergeRoomSnapshot(
+      { ...base, events: [older] },
+      { ...base, events: [newer] },
+    )
+
+    expect(merged.events.map((event) => event.id)).toEqual(['e-b', 'e-a'])
+  })
+
+  it('本地更新的 mode（P2P 直达的应用事件）不会被旧快照回退', () => {
+    const base = seedSnapshot()
+    const localMode = { ...createPresetMode(base.spec), version: 5, title: '本地新屏' }
+    const incomingMode = { ...createPresetMode(base.spec), version: 3, title: '服务端旧屏' }
+
+    const merged = mergeRoomSnapshot(
+      { ...base, mode: localMode },
+      { ...base, mode: incomingMode },
+    )
+
+    expect(merged.mode?.title).toBe('本地新屏')
+    expect(merged.spec).toBe(localMode.spec)
   })
 })

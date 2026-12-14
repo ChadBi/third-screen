@@ -98,9 +98,7 @@ test('album：控制端选择照片后屏端显示图片', async ({ context }) =
 })
 
 test('文档 props 改动应立即同步到已打开的屏端', async ({ context }) => {
-  // BUG-01：ScreenDoc 只写 localStorage，屏端没有 storage/BroadcastChannel 监听，
-  // 已打开的屏不会随控制端编辑变化；必须手动刷新才更新。
-  test.fail(true, 'BUG-01：ScreenDoc 变更不会推送到已打开的屏端')
+  // BUG-01 回归：点「应用」后经 doc 域的 op 推送，local(BroadcastChannel) 与 cloud 同一条路径。
   const control = await context.newPage()
   await seedDoc(control, [
     {
