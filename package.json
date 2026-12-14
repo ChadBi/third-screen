@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:prompts": "node scripts/run-prompts.mjs",
+    "check:budget": "node scripts/check-budget.mjs",
     "deploy:api": "wrangler deploy",
     "deploy:web": "pnpm build && wrangler pages deploy dist --project-name third-screen --branch main",
     "smoke": "node scripts/smoke.mjs",
