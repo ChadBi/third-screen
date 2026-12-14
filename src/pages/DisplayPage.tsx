@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DisplayShell } from '../renderer/DisplayShell'
 import { DisplayOnboarding, onboardingDone } from '../renderer/DisplayOnboarding'
+import { NightOverlay } from '../renderer/NightOverlay'
+import { useNightMode } from '../renderer/use-night-mode'
 import { deriveTickerSpec, getQuietState, tickerIntervalFor } from '../core/scheduler'
 import { boardFeedItems } from '../core/board'
 import { migrateScreenSpec } from '../core/spec/migrate'
@@ -64,6 +66,7 @@ function DisplayRuntime() {
   const [wakeHintDismissed, setWakeHintDismissed] = useState(false)
   const [onboardingOpen, setOnboardingOpen] = useState(false)
   const wakeState = useWakeLock(true)
+  const night = useNightMode(tier, now)
 
   // App 内常亮由原生壳负责，Web Wake Lock 只作二次兜底
   const native = useShellStore((state) => state.native)
@@ -160,7 +163,10 @@ function DisplayRuntime() {
       showPresent={hasPresentMember}
       runtime={runtime}
       className="h-[100dvh]"
+      nightShift={night.shift}
     >
+      <NightOverlay view={night} now={now} tier={tier} />
+
       {quiet?.active ? (
         <div className="absolute inset-0 z-[5] bg-[var(--bg)]">
           <QuietView quiet={quiet} />

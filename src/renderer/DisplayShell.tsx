@@ -13,6 +13,8 @@ type ThemeVars = CSSProperties & {
   '--font-scale'?: string
   '--density'?: string
   '--accent'?: string
+  '--night-shift-x'?: string
+  '--night-shift-y'?: string
 }
 
 interface DisplayShellProps {
@@ -21,6 +23,8 @@ interface DisplayShellProps {
   showPresent?: boolean
   runtime?: WidgetRuntime
   className?: string
+  /** 夜间守护的防烧屏位移；null 表示不动，避免白拿一个合成层。 */
+  nightShift?: { x: number; y: number } | null
   children?: ReactNode
 }
 
@@ -68,6 +72,7 @@ export function DisplayShell({
   showPresent = false,
   runtime,
   className,
+  nightShift = null,
   children,
 }: DisplayShellProps) {
   const ref = useRef<HTMLDivElement>(null)
@@ -80,6 +85,10 @@ export function DisplayShell({
     '--density': String(density.space),
   }
   if (doc.theme.accent) style['--accent'] = doc.theme.accent
+  if (nightShift) {
+    style['--night-shift-x'] = `${nightShift.x}px`
+    style['--night-shift-y'] = `${nightShift.y}px`
+  }
 
   return (
     <div
@@ -91,6 +100,7 @@ export function DisplayShell({
       data-w={breakpointFor(size.width)}
       data-low-power={perfTier === 'low' ? 'true' : 'false'}
       data-appearance={theme?.appearance ?? 'dark'}
+      data-night-shift={nightShift ? 'true' : 'false'}
       style={style}
     >
       <style>{THEME_CSS}</style>

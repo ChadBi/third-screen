@@ -44,6 +44,7 @@
 - **M1 隐私**：board feed 排除 `private` 与无人在场的 `present`；album / notebook 数据源 privacy 为 `local`，正文与照片不进入 ScreenDoc。
 - **M1 同步合并**：字段级 LWW 全序（lamport → 时刻 → actor → 值）；两端改不同字段都保留；重复 op 幂等；先删后改不复活；离线重连双向回推收敛；payload schema 拒绝 album / notebook 与 `private` 日历。
 - **PWA 可安装性**：manifest 必需字段、192/512/maskable PNG 实际尺寸、Service Worker 预缓存应用壳与离线导航回退。
+- **夜间守护（v2.1）**：`isNightWindow` 覆盖跨零点（22:00–07:00 的 21:59 / 22:00 / 06:59 / 07:00 边界）、不跨零点区间、起终点相同与非法输入；状态机覆盖关闭 / 时段外为 `off`、进时段即 `dimmed`、唤醒 30 秒内 `awake`、到点回 `dimmed`、时段结束后即使还在唤醒窗口也回 `off`；暗度按百分比换算并夹在 0–90；防烧屏位移默认关闭、只在压暗 + 非低端档生效且取值只能来自整数像素令牌表；设置读写对脏数据逐项兜底。
 - **显示端加入空间**：配对码只保留数字并截断 6 位；不足 6 位不提交；提交 / 成功 / 失败 / 重试的状态迁移；断网、码无效、码过期、令牌失效、空间不存在各有明确文案；启动入口判定（已有令牌 / 地址栏带码 / App 首开 / 令牌丢失 / Web 未加入保持单机）。
 
 ---
@@ -172,6 +173,8 @@
 > - 单测：`room.test.ts › mergeRoomSnapshot（FLAKE-01 回归）` 锁「快照 + 增量」幂等合并语义；`sync-schema` / `sync-reconnect` 补 `doc` 域校验与 LWW；`widgets-todo` 补 `todoWindowSize`。
 >
 > 待办窗口化口径随之改为「挂载 = 视口行数 + 1 缓冲」（720×1280 的 hero 下 22 行），不再是固定 14 行。
+>
+> v2.1（2026-12-15）新增 `tests/e2e/night-mode.spec.ts`（4 条）：假时钟固定到 23:00 后屏端自动压暗（`[data-night="dimmed"]`、遮罩 inline opacity 0.6）；点一下任意位置变 `awake`、`runFor(30s)` 后回 `dimmed`；改「开始时间」为 23:45 后立刻恢复原亮度并在刷新后保留（本机 `localStorage`）；防烧屏位移默认 0 位移、高档可开、强制低配后自动关；关闭夜间守护后刷新仍是 `off`。单测见 `tests/unit/night.test.ts`。
 
 ---
 
