@@ -11,6 +11,7 @@ import type { Env } from './env'
 import { empty, json, readJson } from './http'
 import { Registry } from './registry'
 import { Room } from './room'
+import { handleWeather } from './weather'
 
 export { Registry, Room }
 
@@ -322,6 +323,10 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     } catch {
       return json({ error: 'internal_error' }, 500)
     }
+  }
+
+  if (url.pathname === '/api/v2/weather' && request.method === 'GET') {
+    return handleWeather(request)
   }
 
   const match = ROOM_ROUTE.exec(url.pathname)

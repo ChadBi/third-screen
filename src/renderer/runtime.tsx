@@ -16,6 +16,8 @@ export interface WidgetRuntime {
   feed: BoardFeedItem[]
   silent: boolean
   urgentCount: number
+  /** 用于本机组件状态（如计时器）按屏隔离；缺省时按 local 处理。 */
+  screenId?: string
 }
 
 const FALLBACK: WidgetRuntime = {
