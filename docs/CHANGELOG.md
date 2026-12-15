@@ -2,9 +2,9 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
-## [Unreleased] - 2026-12-15
+## [2.2.0] - 2026-12-16
 
-> 后端切换：彻底移除 Cloudflare 默认链路，改为单机全栈（Node 22 + SQLite + Caddy），同源托管前端、API 与 WebSocket；协议保持兼容。决策见 D095。
+> 两块主干：后端换成国内服务器单机全栈（D095），控制端按 IA v2 重写（D090–D094）；同时把全量 E2E 收进 PR 门禁（D096）。发布说明见 `docs/releases/v2.2.0.md`。版本口径：`2.2.0`，Android / 鸿蒙 `versionCode 20200` / `versionName 2.2.0`，服务端 `/health` 同步为 `2.2.0`。
 
 ### Added
 
@@ -53,8 +53,8 @@
 
 ### Notes
 
-- 测试：前端单测 509 个通过；服务端 39 个测试通过；`cloud.spec.ts`、`display-join.spec.ts` 在 Node 服务上通过。
-- E2E 全量：58 通过、2 失败；失败的两个相册用例（`m1-data-sync.spec.ts:77`、`m1-privacy.spec.ts:81`）在 `origin/develop` 基线上同样失败，原因是 `input[type=file]` 选择器同时命中相册上传与「照片上屏」两个输入，与本次后端切换无关，未在本分支改动该用例。
+- 测试（封版前本机复跑，2026-12-16）：`pnpm lint` 0 error（25 条既有 warning）、`pnpm typecheck` 通过、前端单测 48 个文件 518 条通过、服务端 4 个文件 39 条通过、Playwright `--list` 19 个文件 75 条。
+- E2E 进 CI 后全量在 PR 上必过；此前 `m1-data-sync.spec.ts`、`m1-privacy.spec.ts` 的两条相册用例失败源于 `input[type=file]` 同时命中相册上传与「照片上屏」两个输入，已收敛选择器修复并关闭 #36。
 - 本机浏览器端到端（Node 托管构建产物，Chromium）：建空间 424 ms、6 位码加入到首帧 886 ms、编辑器「应用」到屏端多出组件 75 ms。
 - 本机性能（20 个空间、40 条在线连接，单进程）：创建空间 p95 33.1 ms；快照读取 p95 1.1 ms；AI mock 编译 p95 21.1 ms；WS 广播 p95 3.7 ms；投递失败 0。目标为 API P95 < 100 ms、广播 < 50 ms。
 - Docker：本机无 Docker，改由 CI `docker build` 实测；镜像 **244 MB**（`node:22-alpine` + 前端 `dist` 约 856 KB + 服务端单文件约 1.1 MB），容器 `/health` 冒烟通过。
