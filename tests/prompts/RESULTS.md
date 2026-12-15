@@ -1,9 +1,17 @@
 # 一句话造屏 prompt 回归结果（40 条 / DSL v2 / 真实模型）
 
+> **修复后 mock 回归（2026-12-15 12:11）**：40 / 40 通过（100%），P95 34 ms。
+
+> 本轮修复了 modify 静默不改、候选色未列全，并把 #9 的判定改为 `board | chat-wall`。真实模型由部署任务在合并后复跑，结果回填到本节上方。
+>
+> 下面的 35 / 40 是修复前的真实模型基线，保留作对照。
+
+## 0. 修复前真实模型基线
+
 > 运行时间：2026-12-15 11:55（Asia/Shanghai）
 > 模型：`deepseek-v4.1-flash`（`https://api-cn.wegoo.site/v1`，真实调用，非 mock）
 > 结果：**35 / 40 通过（87.5%）**，P95 **2387 ms**
-> 原始数据：[results.json](results.json)（`mode: "real"`）
+> 原始数据：[results.json](results.json)（`mode: "real"`；本轮 mock 复跑已覆盖为 40/40）
 > 用例定义：[cases.mjs](cases.mjs)；脚本：[run-prompts.mjs](../../scripts/run-prompts.mjs)
 
 ## 1. 结论
@@ -32,17 +40,17 @@ PROMPT_MODE=real PROMPT_MODEL=deepseek-v4.1-flash pnpm test:prompts
 
 | # | Prompt | 现象 | 根因判断 |
 |---|---|---|---|
-| 9 | 显示最近留言 | 返回 `chat-wall`，用例期望 `board` | **用例口径存疑**：`chat-wall` 的 `ai.when` 写的就是「按时间看最近的公共留言」，模型的映射符合组件目录。要么接受两者，要么把用例改成明确指向信息板（如「玄关信息板显示最近留言」） |
-| 33 | 把留言放大一点 | 200，但 `fontScale` 与原文档一致 | 模型返回的 patch 没有命中 `/fontScale`（写成对块 props 的修改或同值替换）。patch 路径约束在报错时才会回喂修复轮，**静默不改目标字段不会触发修复**，这是当前链路的空档 |
-| 37 | 换成夜间主题 | 200，但 `theme.id` 仍是 `dorm-night` | 同 33：patch 应用后目标字段未变；「夜间主题」与当前主题同值时尤其容易被判成无需修改 |
-| 38 | 强调色换成蓝色 | 422 `AI 策略 · theme.accent: AI 的强调色必须来自主题候选色` | 模型给了自定义蓝，不在该主题候选色里。校验按设计拦截（未落库、未上屏），但**修改类 prompt 没有把候选色列给模型**，只用一句话要求「必须是候选色」 |
-| 39 | 时钟改成 12 小时制 | 200，但 `clock.props.hour12` 未变 | 同 33：patch 未命中目标字段 |
+| 9 | 显示最近留言 | 返回 `chat-wall`，用例期望 `board` | **已修正用例口径**：`chat-wall` 的 `ai.when` 就是「按时间看最近的公共留言」，模型映射正确。用例改为 `anyOf: board | chat-wall`，不硬改模型 |
+| 33 | 把留言放大一点 | 200，但 `fontScale` 与原文档一致 | 已修：patch 应用后对比目标字段，没变化就触发一次修复轮；仍无变化返回可读失败并保留上一版 |
+| 37 | 换成夜间主题 | 200，但 `theme.id` 仍是 `dorm-night` | 同 33，已修 |
+| 38 | 强调色换成蓝色 | 422 `AI 策略 · theme.accent: AI 的强调色必须来自主题候选色` | 已修：prompt 直接列出各主题候选色；被校验拦下时 repair 提示当前主题候选值 |
+| 39 | 时钟改成 12 小时制 | 200，但 `clock.props.hour12` 未变 | 同 33，已修 |
 
-三条「静默不改」（33 / 37 / 39）指向同一个可修的问题：**patch 通过校验但目标字段没变时，应该再走一轮修复或明确报错**，而不是把「没改」当成功返回。这不在本 PR 范围，已记入待办。
+修复后的 mock 回归 40/40；真实模型将在合并后复跑，重点看 #33 / #37 / #38 / #39 是否转为通过。
 
 ## 4. 判定口径
 
-- build：`doc.blocks` 必须包含用例声明的组件（组合指令要求多个同时命中）。
+- build：`doc.blocks` 必须包含用例声明的组件（组合指令要求多个同时命中；`anyOf` 允许语义等价的组件）。
 - modify：目标字段必须真的变化（`title` / `theme` / `accent` / `density` / `fontScale` / `clock.hour12`），且块数量不变。
 - 两者都要求 HTTP 200 且 `doc` 通过六层校验。
 
@@ -58,7 +66,7 @@ PROMPT_MODE=real PROMPT_MODEL=deepseek-v4.1-flash pnpm test:prompts
 | 6 | 做个家庭照片墙 | photo-wall | 通过 | 5819 | photo-wall |
 | 7 | 玄关放一块家庭信息板，写一句欢迎回家 | board | 通过 | 1379 | note + board |
 | 8 | 把明天停水的通知放上去 | board | 通过 | 1235 | board |
-| 9 | 显示最近留言 | board | 失败 | 1114 | chat-wall **缺少组件 board** |
+| 9 | 显示最近留言 | board \| chat-wall | 口径已修正 | 1114 | 实际 chat-wall，符合 `ai.when`，用例改为 anyOf |
 | 10 | 把今天要做的事放上去 | todo | 通过 | 1059 | todo |
 | 11 | 显示待办清单，完成的打勾 | todo | 通过 | 1200 | todo |
 | 12 | 列一下出门要带的东西 | todo | 通过 | 1122 | todo |
