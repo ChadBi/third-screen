@@ -217,21 +217,57 @@ App 第一次启动会停在选择页，两种用法二选一：
 
 ### 4.4 最短自建部署
 
+前置：Cloudflare 账号，令牌至少有 **Workers Scripts:Edit、Workers Pages:Edit、Account Settings:Read** 权限。用 `pnpm exec wrangler login` 走浏览器授权，或设置 `CLOUDFLARE_API_TOKEN` 后全程无交互。
+
 ```bash
 pnpm install
-pnpm exec wrangler login
-pnpm deploy:api        # 部署 Worker，得到 https://third-screen.<subdomain>.workers.dev
-curl https://third-screen.<subdomain>.workers.dev/health    # 应返回 version 2.1.1
+pnpm exec wrangler whoami          # 必须能看到账号与上面三项权限
 
-VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm deploy:web   # 部署控制端/Web 屏端
-VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm build:android:debug   # 可选：重打 APK
+# 1) Worker（含 Room / Registry 两个 Durable Object，migrations v1 随部署自动应用）
+pnpm deploy:api
+curl https://third-screen.<subdomain>.workers.dev/health    # 应返回 {"status":"ok","version":"2.1.1"}
+
+# 2) 模型密钥与变量：key 只进加密 secret，绝不写进仓库
+pnpm exec wrangler secret put AI_API_KEY                    # 粘贴 key，回车
+pnpm exec wrangler secret list                              # 只应看到名字，不应看到值
+
+# AI_BASE_URL / AI_MODEL / ENVIRONMENT 已在 wrangler.jsonc 的 vars 里，无需再设
+# 需要换模型时改 wrangler.jsonc 后重新 deploy，不要用命令行覆盖
+
+# 3) Pages（首次要先建项目；已存在则跳过）
+pnpm exec wrangler pages project create third-screen --production-branch main
+VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm deploy:web
+
+# 4) 可选：把 APK 也指向自己的 Worker
+VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm build:android:debug
 ```
 
-- AI 造屏还需要给 Worker 配密钥：`pnpm exec wrangler secret put AI_API_KEY`。
+部署后逐项核对：
+
+| 检查 | 期望 |
+|---|---|
+| `GET /health` | `{"status":"ok","version":"2.1.1",...}` |
+| `GET /` | 控制端页面 |
+| `GET /display` | 屏端页面（首次是「单机 / 加入空间」二选一） |
+| `GET /control` | 与控制端同一份页面 |
+| 控制端点「创建云端空间」 | 出现 6 位配对码与二维码 |
+| 屏端 `/display?code=XXXXXX` | 加入后在 1 秒内出现首帧 |
+
+- 本地调试不要用线上密钥：写 `.dev.vars`（已在 `.gitignore`），调试完删除；`AI_MOCK=1` 可完全不调模型。
 - 前端与 Worker 版本要一致，`/health` 返回 `2.1.1`。
 - 也可以不重新构建：装好后在控制端或屏端的「高级：服务器地址」里填自建 Worker；注入只是把默认值改成它。
 - 纯单机（同一浏览器双标签页）不需要部署 Worker。
 - 完整部署与回滚说明见 [README](../../README.md)。
+
+### 4.5 本次部署状态（2026-12-15）
+
+- **线上地址：暂无。** 执行环境里的 `wrangler` 未登录（`wrangler whoami` 返回 `You are not authenticated`），也没有 `CLOUDFLARE_API_TOKEN`，因此 Worker 与 Pages 都没有真正部署。仓库里没有 `third-screen` 相关线上资源可复用。
+- 已在本机验证的部分：`wrangler dev` 起 Worker（含两个 Durable Object）、`/health` 返回 2.1.1、用 `VITE_API_BASE=http://127.0.0.1:8787` 构建的前端在 `/`、`/display`、`/control` 均可访问，控制端能创建空间并出 6 位配对码。
+- 端到端（本机）：建空间 509 ms → 屏端用配对码加入 872 ms → 造屏预览 97 ms → 上屏同步 63 ms；截图见 `docs/reports/e2e-local/`。
+- 补齐下面的条件后，按 4.4 的命令即可一次部署完成，不需要改代码：
+  1. 提供可用的 Cloudflare 授权（`wrangler login` 或 `CLOUDFLARE_API_TOKEN`）；
+  2. 提供有模型权限的 `AI_API_KEY`——当前 key 被供应商拒绝（`403 group_access_denied`，「此 API 密钥无权使用当前分组」），真实模型回归因此无法执行。
+
 
 ---
 

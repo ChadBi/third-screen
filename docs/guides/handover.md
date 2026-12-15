@@ -160,8 +160,8 @@ Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.1
 |---|---|---|---|
 | 1 | **正式签名的 keystore** | 现在附件是 debug 签名，只适合侧载试用；换正式签名后无法覆盖安装，必须卸载重装，App 本机数据会丢 | `.jks` / `.keystore` 文件、alias、store password、key password；按 `ANDROID_KEYSTORE_PATH` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` 注入（只进 secret，不入库）。另需确认包名继续用 `com.chadbi.thirdscreen`，还是换正式包名 |
 | 2 | **真实旧手机与鸿蒙设备** | 目前只有构建、单测与 mock 端到端；帧率、内存、耗电、弱网、长稳都没有真机数据 | Android 8 / 10 / 14 各至少一台（能充电常亮 72 小时、可装 debug 包），以及一台能跑 DevEco 的鸿蒙设备；需要记录机型、系统版本、ABI、启动耗时、帧率、内存、耗电与崩溃 / 白屏 / 自动重载次数 |
-| 3 | **真实模型的 API Key** | prompt 回归集现在 26 条、全走 mock；真实供应商的生成质量、拒绝率与时延没有基线 | 供应商名称、base URL、模型名与 `AI_API_KEY`（只放 `.dev.vars` 或 `wrangler secret`）；并确认把回归集从 26 条补到 40 条、按 `docs/ROADMAP.md` 第 3.2 节跑 3 轮（Schema 通过率 ≥ 90%、人工可接受率 ≥ 85%） |
-| 4 | **Cloudflare 部署凭据（如果要上线）** | 线上前端可访问，但线上 Worker 本次不可达，无法确认云同步与「加入空间」是否可用、版本是否 2.1.1 | Cloudflare Account ID + API Token（Workers Scripts / Pages / Durable Objects 权限）、Worker 名 `third-screen`、Pages 项目名 `third-screen`；若要绑自有域名，还需域名与 DNS 权限。凭据只放本地或 GitHub Secrets |
+| 3 | **可用的模型 API Key** | 回归集已补到 40 条并在 mock 下全绿；但本次给的 key 被供应商拒绝（`403 group_access_denied`），真实模型的生成质量、拒绝率与时延仍然没有基线 | 一个有模型权限的 `AI_API_KEY`（或在供应商控制台把现有令牌换到有权限的分组），只放 `.dev.vars` 或 `wrangler secret`；拿到后跑 `PROMPT_MODE=real pnpm test:prompts` 并回填 `tests/prompts/RESULTS.md` |
+| 4 | **Cloudflare 部署授权** | 执行环境 `wrangler` 未登录、也没有 `CLOUDFLARE_API_TOKEN`，所以 Worker 与 Pages 都没有真正部署；线上地址目前为空 | 走一次 `wrangler login`，或提供 API Token（Workers Scripts:Edit / Workers Pages:Edit / Account Settings:Read）；Worker 名 `third-screen`、Pages 项目名 `third-screen`；若要绑自有域名，还需域名与 DNS 权限。凭据只放本地或 GitHub Secrets |
 
 ---
 
@@ -191,3 +191,36 @@ Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.1
 | 真实模型回归 | 把「能生成」变成「可验收」，有通过率与可接受率基线 | API Key + 可用的 Worker；回归集从 26 条补到 40 条并按门禁跑 3 轮 |
 | 72 小时长稳 | 把「能跑」变成「敢挂墙」，能对外说清稳定性 | Android 8 / 10 / 14 与鸿蒙真机、充电常亮环境、内存 / 帧率 / 耗电 / 崩溃记录口径 |
 | 正式签名与上架（可选） | 可覆盖升级、可分发给非技术用户 | keystore、隐私政策、应用商店资质与目标 SDK 合规；不做上架也可只做正式签名侧载 |
+
+---
+
+## 7. 本轮部署与真实模型验证记录（2026-12-15）
+
+### 7.1 结论先说
+
+| 目标 | 结果 | 卡在哪 |
+|---|---|---|
+| Worker + Pages 部署 | **未完成** | `wrangler whoami` 返回 `You are not authenticated`，环境里也没有 `CLOUDFLARE_API_TOKEN`；没有可复用的 `third-screen` 线上资源 |
+| 配 `AI_API_KEY` secret 与 AI 变量 | **未完成** | 依赖上一步的 Worker 授权（变量已写在 `wrangler.jsonc`，密钥命令已写进 4.4） |
+| `/health` 返回 2.1.1 | 仅本机 `wrangler dev` 验证通过 | 线上未部署，无线上地址 |
+| 真实模型 40 条回归 | **未完成** | 供应商对 key 返回 `403 group_access_denied`（「此 API 密钥无权使用当前分组」），换模型名与路径一致；另外本机 `workerd` 出网未走代理，本地 Worker 调外部 API 一律 45 秒超时 |
+| 一句话造屏 → 预览 → 上屏 | 本机跑通（模型为 mock） | 真实模型被上面的 403 阻断 |
+| 控制端建空间 → 屏端 6 位码加入 → 造屏到屏端 | **本机跑通** | — |
+
+### 7.2 本机实测数据
+
+| 环节 | 耗时 | 说明 |
+|---|---|---|
+| 控制端创建云端空间（出 6 位配对码） | 509 ms | 本机 `wrangler dev`，含 DO 初始化与配对码签发 |
+| 屏端用 6 位码加入并出首帧 | 872 ms | `/display?code=XXXXXX`，含整页重载重建传输 |
+| 一句话造屏（生成预览） | 97 ms | **mock 模型**，真实模型无数据 |
+| 点「应用这块屏」到屏端收到新屏 | 63 ms | 云端 WebSocket 单跳 |
+| 40 条 prompt 回归 | 40/40，P95 35 ms | **mock**；真实模型无数据 |
+
+截图：`docs/reports/e2e-local/`（`01-control-space-created.png` 建空间与配对码、`02-display-joined.png` 屏端加入、`03-ai-preview.png` 预览、`04-display-applied.png` 上屏后的屏端、`05-control-applied.png` 应用后的控制端）。
+
+### 7.3 恢复执行需要什么
+
+1. Cloudflare：`pnpm exec wrangler login`（或给 `CLOUDFLARE_API_TOKEN`），然后按 `docs/guides/quick-start.md` 4.4 跑 `pnpm deploy:api` → `wrangler secret put AI_API_KEY` → `pnpm deploy:web`。
+2. 模型：把令牌换到有模型权限的分组，或换一个有额度的 key；拿到后 `PROMPT_MODE=real pnpm test:prompts`，把通过率与 P95 回填 `tests/prompts/RESULTS.md`。
+3. 代码不需要改：地址、变量、迁移、secret 位置都已在仓库里定好（D087）。
