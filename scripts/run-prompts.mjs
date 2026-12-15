@@ -65,6 +65,43 @@ const CURRENT_DOC = {
   meta: { source: 'preset', createdAt: 0, updatedAt: 0 },
 }
 
+/** 与单测同口径：build 必须命中组件，modify 必须让目标字段真的变化。 */
+function judge(payload, item) {
+  const doc = payload?.doc
+  if (!doc || typeof doc !== 'object') return { pass: false, reason: '没有返回合法屏文档' }
+
+  const widgets = new Set((doc.blocks ?? []).map((block) => block.widget))
+
+  if (item.intent === 'build') {
+    const required = item.widgets ?? [item.widget]
+    const missing = required.filter((widget) => !widgets.has(widget))
+    if (missing.length > 0) return { pass: false, reason: `缺少组件 ${missing.join(',')}` }
+    return { pass: true, reason: '' }
+  }
+
+  if (item.intent === 'modify') {
+    const before = CURRENT_DOC
+    const changed = {
+      title: doc.title !== before.title,
+      theme: doc.theme?.id !== before.theme?.id,
+      accent: (doc.theme?.accent ?? '') !== (before.theme?.accent ?? ''),
+      density: doc.density !== before.density,
+      fontScale: doc.fontScale !== before.fontScale,
+      'clock.hour12':
+        (doc.blocks?.find((block) => block.widget === 'clock')?.props?.hour12 ?? false) !==
+        (before.blocks.find((block) => block.widget === 'clock')?.props?.hour12 ?? false),
+    }[item.field]
+
+    if (!changed) return { pass: false, reason: `字段 ${item.field} 未变化` }
+    if ((doc.blocks ?? []).length !== before.blocks.length) {
+      return { pass: false, reason: 'patch 改变了块数量' }
+    }
+    return { pass: true, reason: '' }
+  }
+
+  return { pass: false, reason: `未知 intent ${item.intent}` }
+}
+
 async function main() {
   const created = await fetch(`${BASE}/api/spaces`, {
     method: 'POST',
@@ -102,20 +139,25 @@ async function main() {
     }
 
     const latency = Math.round(performance.now() - started)
-    const pass = status === 200 && (payload?.intent === 'action' || Boolean(payload?.doc))
+    const verdict = failure
+      ? { pass: false, reason: failure }
+      : status === 200
+        ? judge(payload, item)
+        : { pass: false, reason: payload?.message ?? payload?.error ?? `HTTP ${status}` }
+
     results.push({
       ...item,
       status,
       intent: payload?.intent ?? null,
-      pass,
+      pass: verdict.pass,
       latency,
       spec: summarize(payload?.doc),
       error: failure ?? payload?.message ?? payload?.error ?? null,
-      verdict: '待人工判定',
+      reason: verdict.reason,
     })
 
     console.log(
-      `#${String(item.id).padStart(2, '0')} ${pass ? 'PASS' : 'FAIL'} ${String(status).padEnd(3)} ${String(latency).padStart(5)}ms  ${item.prompt}`,
+      `#${String(item.id).padStart(2, '0')} ${verdict.pass ? 'PASS' : 'FAIL'} ${String(status).padEnd(3)} ${String(latency).padStart(5)}ms  ${item.prompt}${verdict.pass ? '' : `  ← ${verdict.reason}`}`,
     )
     await sleep(300)
   }
@@ -127,11 +169,17 @@ async function main() {
 
   const report = {
     base: BASE,
+    // mock / real 由调用方声明，避免把 mock 结果当成真实模型结论。
+    mode: process.env.PROMPT_MODE === 'mock' ? 'mock' : 'real',
+    model: process.env.PROMPT_MODEL ?? null,
     ranAt: new Date().toISOString(),
     total: results.length,
     passed,
     passRate,
     p95,
+    failures: results
+      .filter((item) => !item.pass)
+      .map((item) => ({ id: item.id, prompt: item.prompt, status: item.status, reason: item.reason })),
     results,
   }
 
