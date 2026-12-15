@@ -1,11 +1,15 @@
-# 第三块屏 · v2.1.1 交付说明
+# 第三块屏 · 交付说明（v2.1.1 基线 + v2.2 进展）
 
 > 版本：`2.1.1` · 日期：2026-12-15 · 基线：`develop@b8f5cde`（发布标签 `v2.1.1`）
 > 读者：拿到这一版准备开始用、或准备继续投入的人
 > 写法约定：只写代码、Release 附件与实际检查能核对的事实；**没验证过的写「未验证」，没实现的写「未做」**，不把计划当结果。
 
-> **v2.2 部署方式变更（2026-12-15）**
-> 后端已从 Cloudflare Workers + Durable Objects 改为**单机全栈**：Node 22 同时托管前端 `dist`、API 与 WebSocket，SQLite（WAL）持久化，Caddy 自动 HTTPS，一条 `docker compose up -d` 上线；协议保持兼容，前端默认同源。`worker/` 与 `wrangler.jsonc` 已移到 `legacy/cloudflare/`，仅作历史参考、不参与构建。完整步骤见 [国内服务器部署指南](./server-deploy.md)。
+> **v2.2 进展（2026-12-15，develop 已合并 #35 / #37）**
+> 1. **部署**：后端已从 Cloudflare Workers + Durable Objects 改为**国内服务器单机全栈**：Node 22 同时托管前端 `dist`、API 与 WebSocket，SQLite（WAL）持久化，协议保持兼容。线上代码在 `/opt/third-screen`，用 `docker-compose.phase1.yml` 启动，**只发布 8787，Caddy 未启用**（当前是 HTTP，无域名/证书）。`worker/` 与 `wrangler.jsonc` 已移到 `legacy/cloudflare/`，仅作历史参考、不参与构建。完整步骤见 [国内服务器部署指南](./server-deploy.md)。
+> 2. **控制端**：按 IA v2（D090–D094）重写，一级固定「空间 / 模板 / 造屏 / 设置」，19 个控制端页面 + 404 + `/display` 共 21 条路由；v1「今天」与「投票」已删除。见 [控制端 IA v2](../design/control-ia-v2.md) 与 [交接单](../design/control-ia-v2-handoff.md)。
+> 3. **包体**：首屏 JS 69.34 KB、首次加载 77.39 KB、共享 chunk 131.59 KB（gzip，`pnpm check:budget` 实测）。
+>
+> v2.2.0 尚未打标签，`package.json` 与 `/health` 仍是 `2.1.1`；发布说明草稿见 [docs/releases/v2.2.0.md](../releases/v2.2.0.md)。
 > 本文第 7 节保留 v2.1.1 的 Cloudflare 部署与真实模型验证记录，属于历史快照，**不再代表当前部署方式**。
 
 ---
@@ -18,14 +22,14 @@
 |---|---|---|
 | 平台底座 | 已交付 | 组件注册表（props schema / 尺寸 / 数据源 / 性能预算）、受约束布局引擎（分区 + 12 列网格 + 三档密度，无自由坐标）、`ScreenDoc v2`、主题令牌、组件 chunk 懒加载失败重试。`src/core/`、`src/renderer/` |
 | 组件 | 已交付 14 个主力组件 | `clock` `album` `board` `todo` `calendar` `notebook`（M1）+ `agenda` `weather` `timer` `daily-quote` `chat-wall` `drawing` `voice-note` `photo-wall`（M2）。注册表里另有 8 个 v1 遗留组件仍可渲染（`countdown` `presence` `metric` `vote` `image` `list` `note` `qr`），不计入 14 个口径。`src/widgets/` |
-| 可视化编辑器 | 已交付 | 换组件、改配置与尺寸、换主题与密度、排序、撤销 / 重做。`src/stores/editorStore.ts`、`src/pages/EditorPanel.tsx` |
+| 可视化编辑器 | 已交付 | 换组件、改配置与尺寸、换主题与密度、排序、撤销 / 重做。`src/stores/editorStore.ts`、`src/pages/control/screen.tsx`（IA v2 拆成画布 / 组件配置 / 数据三层） |
 | AI 造屏 DSL v2 | 已交付（真实模型未回归） | 在线链路已改为输出 DSL v2 草稿，与 mock 共用 `compileDsl` + 校验路径；不合格输出走一次修正重试。真实供应商的质量、拒绝率与时延**没有基线数据**。`src/ai/prompt.ts`、`src/core/dsl/` |
 | 场景模板 | 已交付 10 个 | 按「时间与日程 / 家人与留言 / 待办与专注 / 照片与创作」四组；一键套用后仍可编辑，不预置照片、聊天、待办、笔迹与正文。`src/core/dsl/scenes.ts` |
 | 跨端同步 | 已交付（双机真机未测） | 单机 / 局域网 P2P / 云端三种传输同一接口；`todo` / `calendar` 字段级 LWW、断线重连合并与重放去重；断网保留最后一帧。`src/transport/`、`src/core/sync/` |
 | App 加入空间 | 已交付（真机未测） | App 首次打开二选一：单机模式，或输入控制端 6 位配对码加入空间；令牌存本机，重启自动重连；屏端设置可切换 / 退出空间。`src/pages/DisplayJoin.tsx`、D082 |
 | 照片 P2P 上屏 | 已交付（真机与弱网未测） | 控制端选图后点「发送照片到屏幕」，经同一空间的 P2P DataChannel 直传；最长边 1600px、JPEG 0.8、单张 ≤ 2 MB、64 KB 分块、SHA-256 校验与缺块补发；屏端落本机 IndexedDB，**不进云端、不进房间快照**。`src/core/photoTransfer.ts`、`src/pages/PhotoSendPanel.tsx`、D084 |
 | 夜间守护 | 已交付（真机未测） | 显示端按本机时段自动压暗，触摸唤醒，可选极简时钟与防烧屏位移；设置只存本机，不进 `ScreenDoc`、不同步。`src/renderer/use-night-mode.ts`、D083 |
-| 自定义服务器地址 | 已交付（真机未验证自建域名与证书） | 控制端「云端空间」、屏端「加入空间」与屏端设置可填自建服务器地址；默认与页面同源，只收 HTTPS、保存前探测 `/health`、切换后核验空间令牌、可恢复默认。地址只存本机，不进 `ScreenDoc`、不同步、不导出。`src/core/api-base.ts`、`src/pages/ServerAddressPanel.tsx`、D086 / D095 |
+| 自定义服务器地址 | 已交付（真机未验证自建域名与证书） | 控制端设置、屏端「加入空间」与屏端设置可填自建服务器地址；默认与页面同源，只收 HTTPS、保存前探测 `/health`、切换后核验空间令牌、可恢复默认。地址只存本机，不进 `ScreenDoc`、不同步、不导出。`src/core/api-base.ts`、`src/pages/ServerAddressPanel.tsx`、`src/pages/control/settings.tsx`、D086 / D095 |
 | 鸿蒙 Web 壳 | 代码已入库，**未编译、未上机** | `harmony/` 为 Stage 工程，用 ArkWeb 加载打进 `rawfile/web/` 的 `dist`；未在 DevEco Studio 编译，全屏 / 常亮 / IndexedDB / 同步 / WebRTC 均未验证。`docs/specs/M3-harmony-shell.md` |
 | Android 显示端壳 | 已交付（debug 签名） | Capacitor 8.7.1，`minSdk 26` / `targetSdk 36`，包名 `com.chadbi.thirdscreen`；常亮、沉浸全屏、屏幕固定、开机自启在屏端设置里。`android/`、`docs/specs/M3-packaging.md` |
 
@@ -80,26 +84,27 @@ sha256sum -c SHA256SUMS.txt
 5. 不新增摄像头权限，**扫码加入未做**，只能手输 6 位数字。
 
 > **加入失败先检查服务器部署，不要先怀疑屏端。**
-> 1. **服务器地址**：Web 端默认同源，不用填；如果手动设置过，确认「高级：服务器地址」指向你的域名。
-> 2. **健康检查**：`curl -s https://<你的域名>/health` 应返回 `{"status":"ok","version":"2.1.1",...}`；`docker compose ps` 应显示 `healthy`。
-> 3. **APK**：默认不内置地址，装好后在 App 内「高级：服务器地址」填域名，或打包时注入 `VITE_API_BASE`；服务端 `CORS_ORIGINS` 需放行 `https://localhost`。
+> 1. **服务器地址**：Web 端默认同源，不用填；如果手动设置过，确认「设置 → 服务器地址」指向 `http://<服务器 IP>:8787`（App 需 HTTPS，见第 3 条）。
+> 2. **健康检查**：`curl -s http://<服务器 IP>:8787/health` 应返回 `{"status":"ok","version":"2.1.1",...}`；`docker compose -f docker-compose.phase1.yml ps` 应显示 `healthy`。
+> 3. **APK**：当前线上只有 HTTP 8787，App 的地址校验只接受 HTTPS（回环除外），所以 APK 暂时不能直连；等启用 HTTPS 后再填域名，服务端 `CORS_ORIGINS` 需放行 `https://localhost`。
 > 4. **配对码**：确认没超过 10 分钟，控制端也没有换过空间。
 >
-> 最短自建部署：
+> 最短自建部署（当前线上形态）：
 >
 > ```bash
-> git clone https://github.com/ChadBi/third-screen.git && cd third-screen
-> cp .env.example .env    # 填 DOMAIN，以及 AI_*
-> docker compose up -d --build
-> curl https://<你的域名>/health    # 应返回 version 2.1.1
+> cd /opt/third-screen
+> git pull
+> docker compose -f docker-compose.phase1.yml up -d --build
+> curl http://127.0.0.1:8787/health    # 应返回 version 2.1.1
 > ```
 >
-> AI 造屏另需在 `.env` 配 `AI_BASE_URL` / `AI_MODEL` / `AI_API_KEY`。完整说明见 [国内服务器部署指南](./server-deploy.md) 与 [上手指南 4.3 / 4.4](./quick-start.md)。
+> AI 造屏另需在 `.env` 配 `AI_BASE_URL` / `AI_MODEL` / `AI_API_KEY`；Web 同源不需要 `CORS_ORIGINS`，无反向代理时 `TRUST_PROXY=0`。完整说明见 [国内服务器部署指南](./server-deploy.md) 与 [上手指南 4.3 / 4.4](./quick-start.md)。
 
 ### 2.3 控制端怎么进
 
-- 手机浏览器打开你部署的域名（`https://<你的域名>/`）即控制端；Docker 部署会同时提供前端、API 与 WebSocket。
-- 只想静态托管前端时：把 Release 附件 `web-dist.zip` 解压部署，并在控制端「云端空间」→「高级：服务器地址」填服务器域名（或在构建时注入 `VITE_API_BASE`）。
+- 手机浏览器打开 `http://<服务器 IP>:8787/` 即控制端；Docker 部署会同时提供前端、API 与 WebSocket。
+- 控制端一级入口固定四项：空间 / 模板 / 造屏 / 设置；服务器地址收敛到「设置 → 服务器地址」。
+- 只想静态托管前端时：把 Release 附件 `web-dist.zip` 解压部署，并在「设置 → 服务器地址」填服务器地址（或在构建时注入 `VITE_API_BASE`）。
 - 部署步骤见 [国内服务器部署指南](./server-deploy.md)。
 - 屏端：同站点的 `/display`；浏览器屏端也支持直接带配对码进入：`/display?code=123456`。旧手机建议用 Chrome「添加到主屏幕」当 PWA 全屏常驻。
 - 注意：APK 与浏览器是两套本地存储（来源不同），数据不互通。
@@ -158,7 +163,7 @@ Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.1
 | 1 | **正式签名的 keystore** | 现在附件是 debug 签名，只适合侧载试用；换正式签名后无法覆盖安装，必须卸载重装，App 本机数据会丢 | `.jks` / `.keystore` 文件、alias、store password、key password；按 `ANDROID_KEYSTORE_PATH` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` 注入（只进 secret，不入库）。另需确认包名继续用 `com.chadbi.thirdscreen`，还是换正式包名 |
 | 2 | **真实旧手机与鸿蒙设备** | 目前只有构建、单测与 mock 端到端；帧率、内存、耗电、弱网、长稳都没有真机数据 | Android 8 / 10 / 14 各至少一台（能充电常亮 72 小时、可装 debug 包），以及一台能跑 DevEco 的鸿蒙设备；需要记录机型、系统版本、ABI、启动耗时、帧率、内存、耗电与崩溃 / 白屏 / 自动重载次数 |
 | 3 | ~~可用的模型 API Key~~ **已解决（2026-12-15）** | 令牌换到有模型权限的分组后真实模型可用；40 条回归 35/40（87.5%），P95 2387 ms | 后续只需在换 key / 换模型后跑 `PROMPT_MODE=real pnpm test:prompts`，结果回填 `tests/prompts/RESULTS.md` |
-| 4 | **服务器与域名（v2.2 起）** | 不再需要 Cloudflare 凭据；自建部署需要一台能跑 Docker 的服务器与一个已解析的域名 | 服务器规格（1C1G 起）、域名、是否已完成备案、80/443 是否放行；AI 供应商的 `AI_BASE_URL` / `AI_MODEL` / `AI_API_KEY`（只放服务器 `.env`） |
+| 4 | **服务器（已就绪）与后续 HTTPS 域名（可选）** | 国内服务器单机部署已上线，不再需要 Cloudflare 凭据；要解决 PWA、Wake Lock 与 APK 直连，需要域名 + HTTPS | 服务器已具备（1C1G 起，Docker 可用）；若决定上 HTTPS，再准备域名、确认备案与 80/443 放行；AI 供应商的 `AI_BASE_URL` / `AI_MODEL` / `AI_API_KEY` 只放服务器 `.env` |
 
 ---
 
@@ -170,8 +175,8 @@ Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.1
 - **无 iOS**：不支持 iOS，也不在路线图内。
 - **云端照片不落库**：照片只走 P2P 直传、只存屏端本机；跨网络（无直连）发照片一定失败，控制端只给提示与重试，不做云端中转。
 - **AI 真实模型未回归**：26 条回归集全部在 `AI_MOCK=1` 下跑 mock，真实模型的生成质量、拒绝率与时延没有数据；不能据此声称「一句话造屏已达标」。
-- **单机服务端为 v2.2 新增**：Node 服务、SQLite、Docker 与 Caddy 配置已入库并通过本地 HTTP/WS 集成测试；本机无 Docker，镜像构建与真实域名证书未在本轮验证，需按部署指南上线后确认。
-- **自建域名与证书未在真机验证**：v2.1.1 的「高级：服务器地址」只在单测与本地 mock 下验证过 HTTPS 校验、`/health` 探测与证书场景；Android 8 旧机 WebView 遇到自签名或中间证书缺失可能直接报网络错误，反向代理与证书续期也没有真机数据。自建后连不上，先看探测给出的结论文案，再查证书链是否完整。
+- **单机服务端为 v2.2 新增**：Node 服务、SQLite 与 Docker 配置已入库并通过本地 HTTP/WS 集成测试；线上使用 `/opt/third-screen` 的 `docker-compose.phase1.yml`，只发布 8787。**8787 的公网可达性未在本轮从外部网络验证**，Caddy 未启用，也没有真实域名证书。
+- **自建域名与证书未在真机验证**：v2.1.1 的「高级：服务器地址」只在单测与本地 mock 下验证过 HTTPS 校验、`/health` 探测与证书场景；Android 8 旧机 WebView 遇到自签名或中间证书缺失可能直接报网络错误。当前线上是 HTTP，App 无法直连；启用 HTTPS 前不要承诺 APK 云同步可用。
 - **地址只支持整机 origin**：不支持路径前缀（如 `https://example.com/third-screen`），也不支持局域网 `http://192.168.x.x`（只有 `localhost` / `127.0.0.1` / `::1` 放行 HTTP）。
 - **扫码加入未做**：只能手输 6 位配对码，摄像头权限未申请（Q022）。
 - **夜间守护只按本机时间**：不读地理位置、不跟日出日落，跨时区需要手动改时段。
@@ -227,7 +232,57 @@ Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.1
 
 ### 7.4 运维须知
 
-- 现行部署（v2.2）：`git pull && docker compose up -d --build`；数据在 `third-screen-data` 卷，升级不清空。
-- 换模型 / 换密钥：改服务器 `.env` 的 `AI_BASE_URL` / `AI_MODEL` / `AI_API_KEY` 后 `docker compose up -d`。
-- 故障判断顺序：`docker compose ps` → `docker compose logs app` → `curl https://<域名>/health` → 按部署指南第 9 节排查。
+- 现行部署（v2.2）：`cd /opt/third-screen && git pull && docker compose -f docker-compose.phase1.yml up -d --build`；数据在 `third-screen-data` 卷，升级不清空。只发布 8787，Caddy 未启用。
+- 换模型 / 换密钥：改服务器 `.env` 的 `AI_BASE_URL` / `AI_MODEL` / `AI_API_KEY` 后 `docker compose -f docker-compose.phase1.yml up -d`。
+- 故障判断顺序：`docker compose -f docker-compose.phase1.yml ps` → `logs app` → `curl http://127.0.0.1:8787/health` → 查阿里云安全组 8787 → 按部署指南第 10 节排查。
 - 历史（v2.1.1）：`pnpm deploy:api` 与 `VITE_API_BASE=... pnpm deploy:web`，需要 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`；该路径已不再维护。
+
+---
+
+## 8. v2.2 阶段交付（#35 / #37）
+
+> 本节记录 develop 已合并的两条主干变更，不代表已封版；v2.2.0 尚未打标签。
+
+### 8.1 国内服务器后端（#35）
+
+| 项 | 结果 |
+|---|---|
+| 运行时 | Node 22 单进程：静态 `dist` + `/api/*` + WebSocket 同源 |
+| 持久化 | `node:sqlite`（WAL）：房间快照、令牌哈希、6 位配对码、`seen` 去重、AI 配额与缓存 |
+| 协议 | 与旧 Worker 逐字段兼容；前端默认同源，`VITE_API_BASE` 只作覆盖 |
+| 安全 | 令牌只存 SHA-256；请求体上限、按 IP 限流、按空间 AI 配额、CORS 白名单、日志脱敏 |
+| CI | `server` job：服务端集成测试 + 单文件打包 + Docker 镜像构建 + 容器 `/health` 冒烟；镜像实测 244 MB |
+| 线上 | `/opt/third-screen` + `docker-compose.phase1.yml`，只发布 8787；Caddy 未启用 |
+
+旧的 `worker/` 与 `wrangler.jsonc` 已迁到 `legacy/cloudflare/`，不参与构建；`pnpm dev:api` / `pnpm deploy:api` / `pnpm deploy:web` 已移除，本地开发用 `pnpm dev:server`（8788）。
+
+### 8.2 控制端 IA v2（#37）
+
+| 项 | 结果 |
+|---|---|
+| 一级导航 | 固定 4 项：空间 / 模板 / 造屏 / 设置；移动底部导航、桌面 240px 侧栏 |
+| 路由 | 19 个控制端页面 + 404 + `/display` = 21 条；画布、组件配置、数据编辑拆成三层 |
+| 删除 | v1「今天」面板（3 模板 + 换配色/换组件/换一句话）、v1 投票面板、10 模板全铺、重复的服务器地址入口 |
+| 视觉 | 8pt 间距、12/14/16/20/24/32 字号、圆角 8/12/16、单一强调色、触控 ≥ 44px |
+| 状态 | 空 / 加载 / 错误 / 离线 / 只读五态；未应用草稿返回时拦截一次 |
+
+详见 [控制端 IA v2](../design/control-ia-v2.md) 与 [交接单](../design/control-ia-v2-handoff.md)。
+
+### 8.3 包体实测（gzip）
+
+| 指标 | 结果 | 门禁 |
+|---|---|---|
+| 首屏 JS | **69.34 KB** | ≤ 170 KB |
+| 首次加载合计 | **77.39 KB** | ≤ 280 KB |
+| 共享 chunk 合计 | **131.59 KB** | ≤ 140 KB |
+| CSS 合计 | **7.52 KB** | ≤ 24 KB |
+
+命令：`pnpm build && pnpm check:budget`（2026-12-15 本机复跑）。
+
+### 8.4 v2.2 已知限制
+
+- **8787 公网未验证**：只在本机验证 `/health` 与同源链路，未从外部网络访问公网 8787。
+- **Caddy 未启用**：没有 HTTPS；Service Worker / PWA 安装、Wake Lock 与 APK 直连受限。
+- **鸿蒙未编译**：`harmony/` 未在 DevEco Studio 编译、未上真机。
+- **真机未测**：Android 8/10/14 的安装、配对、照片上屏、长稳均未跑。
+- **APK 为 debug 签名**：只适合侧载试用，不能作为正式分发。

@@ -1,7 +1,9 @@
 # 控制端 IA v2 · 开发交接单（一页）
 
+> 状态：**已实施**（2026-12-15，`feat/control-ui-v2` / PR #37，develop 已合并）
 > 依据：`docs/design/control-ia-v2.md`（完整方案）+ `docs/DECISIONS.md` D090–D094（已拍板）。
 > 本页只放开发要照着实现的内容：最终路由、迁移映射、切口与验收。
+> 实现位置：`src/app/routes.ts`、`src/app/router.tsx`、`src/app/ControlApp.tsx`、`src/pages/control/`。
 > 范围：不改屏端渲染；不新增运行时依赖。
 
 ## 0. 五条已拍板
