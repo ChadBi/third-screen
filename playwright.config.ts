@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { HIGH_TIER_STORAGE_STATE } from './tests/e2e/perf-tier'
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -16,6 +17,8 @@ export default defineConfig({
     // 只保留失败用例的 trace / 截图，避免每个用例都录一遍拖慢 CI。
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // CI runner 只有 4 核，会被判成低端；固定高端才好断言秒级时钟与轮播。
+    storageState: HIGH_TIER_STORAGE_STATE,
   },
   webServer: [
     {

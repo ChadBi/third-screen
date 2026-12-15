@@ -9,7 +9,7 @@ import type { Locator, Page } from '@playwright/test'
 
 export const DEFAULT_SPACE = 'dorm-301'
 export const DOC_KEY = `third-screen:doc:v1:${DEFAULT_SPACE}`
-export const LOW_POWER_KEY = 'third-screen:low-power:v1'
+export const PERF_TIER_KEY = 'third-screen:perf-tier:v1'
 export const DATA_CHANNEL_DB = 'third-screen-data'
 
 /** 本地时间 2027-01-12 12:00，刻意避开静默时段（23:00–07:00）并跨年。 */
@@ -184,7 +184,7 @@ export function block(page: Page, widget: string) {
 
 /** 低配偏好走设备存储，加载前写入即可稳定复现 perfTier=low。 */
 export async function forceLowPower(page: Page): Promise<void> {
-  await page.evaluate((key) => localStorage.setItem(key, 'on'), LOW_POWER_KEY)
+  await page.evaluate((key) => localStorage.setItem(key, 'low'), PERF_TIER_KEY)
 }
 
 type Row = Record<string, unknown> & { id: string }
