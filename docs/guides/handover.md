@@ -1,15 +1,16 @@
-# 第三块屏 · 交付说明（v2.1.1 基线 + v2.2 进展）
+# 第三块屏 · 交付说明（v2.2.0 基线）
 
-> 版本：`2.1.1` · 日期：2026-12-15 · 基线：`develop@b8f5cde`（发布标签 `v2.1.1`）
+> 版本：`2.2.0` · 日期：2026-12-16 · 基线：`develop` 上 `release/2.2.0` 的合并提交（发布标签 `v2.2.0`）
 > 读者：拿到这一版准备开始用、或准备继续投入的人
 > 写法约定：只写代码、Release 附件与实际检查能核对的事实；**没验证过的写「未验证」，没实现的写「未做」**，不把计划当结果。
 
-> **v2.2 进展（2026-12-15，develop 已合并 #35 / #37）**
+> **v2.2.0 已发布（2026-12-16，tag `v2.2.0`）**
+>
 > 1. **部署**：后端已从 Cloudflare Workers + Durable Objects 改为**国内服务器单机全栈**：Node 22 同时托管前端 `dist`、API 与 WebSocket，SQLite（WAL）持久化，协议保持兼容。线上代码在 `/opt/third-screen`，用 `docker-compose.phase1.yml` 启动，**只发布 8787，Caddy 未启用**（当前是 HTTP，无域名/证书）。`worker/` 与 `wrangler.jsonc` 已移到 `legacy/cloudflare/`，仅作历史参考、不参与构建。完整步骤见 [国内服务器部署指南](./server-deploy.md)。
 > 2. **控制端**：按 IA v2（D090–D094）重写，一级固定「空间 / 模板 / 造屏 / 设置」，19 个控制端页面 + 404 + `/display` 共 21 条路由；v1「今天」与「投票」已删除。见 [控制端 IA v2](../design/control-ia-v2.md) 与 [交接单](../design/control-ia-v2-handoff.md)。
-> 3. **包体**：首屏 JS 69.34 KB、首次加载 77.39 KB、共享 chunk 131.59 KB（gzip，`pnpm check:budget` 实测）。
+> 3. **包体**：首屏 JS 69.34 KB、首次加载 77.38 KB、共享 chunk 131.60 KB、CSS 7.52 KB（gzip，`pnpm check:budget` 封版前实测）。
 >
-> v2.2.0 尚未打标签，`package.json` 与 `/health` 仍是 `2.1.1`；发布说明草稿见 [docs/releases/v2.2.0.md](../releases/v2.2.0.md)。
+> `package.json` 与服务端 `/health` 均为 `2.2.0`，Android / 鸿蒙 `versionCode 20200`；发布说明见 [docs/releases/v2.2.0.md](../releases/v2.2.0.md)。
 > 本文第 7 节保留 v2.1.1 的 Cloudflare 部署与真实模型验证记录，属于历史快照，**不再代表当前部署方式**。
 
 ---
@@ -65,8 +66,8 @@
 
 ### 2.1 装哪个 APK
 
-1. 打开 [v2.1.1 Release](https://github.com/ChadBi/third-screen/releases/tag/v2.1.1)，下载 `third-screen-2.1.1-arm64-v8a-debug.apk`。2016 年后的设备基本都是 64 位，先装这个。
-2. 装不上（提示「解析包错误 / 应用未安装」）再换 `third-screen-2.1.1-armeabi-v7a-debug.apk`。两个包字节完全相同（SHA-256 一致），最可能的原因是当前壳里没有 ABI 相关原生库；这一点没有在分 ABI 的真机上验证过，等引入原生库后需要复核。
+1. 打开 [v2.2.0 Release](https://github.com/ChadBi/third-screen/releases/tag/v2.2.0)，下载 `third-screen-2.2.0-arm64-v8a-debug.apk`。2016 年后的设备基本都是 64 位，先装这个。
+2. 装不上（提示「解析包错误 / 应用未安装」）再换 `third-screen-2.2.0-armeabi-v7a-debug.apk`。两个包字节完全相同（SHA-256 一致），最可能的原因是当前壳里没有 ABI 相关原生库；这一点没有在分 ABI 的真机上验证过，等引入原生库后需要复核。
 3. 校验完整性（建议）：
 
 ```bash
@@ -84,8 +85,9 @@ sha256sum -c SHA256SUMS.txt
 5. 不新增摄像头权限，**扫码加入未做**，只能手输 6 位数字。
 
 > **加入失败先检查服务器部署，不要先怀疑屏端。**
+>
 > 1. **服务器地址**：Web 端默认同源，不用填；如果手动设置过，确认「设置 → 服务器地址」指向 `http://<服务器 IP>:8787`（App 需 HTTPS，见第 3 条）。
-> 2. **健康检查**：`curl -s http://<服务器 IP>:8787/health` 应返回 `{"status":"ok","version":"2.1.1",...}`；`docker compose -f docker-compose.phase1.yml ps` 应显示 `healthy`。
+> 2. **健康检查**：`curl -s http://<服务器 IP>:8787/health` 应返回 `{"status":"ok","version":"2.2.0",...}`；`docker compose -f docker-compose.phase1.yml ps` 应显示 `healthy`。
 > 3. **APK**：当前线上只有 HTTP 8787，App 的地址校验只接受 HTTPS（回环除外），所以 APK 暂时不能直连；等启用 HTTPS 后再填域名，服务端 `CORS_ORIGINS` 需放行 `https://localhost`。
 > 4. **配对码**：确认没超过 10 分钟，控制端也没有换过空间。
 >
@@ -95,7 +97,7 @@ sha256sum -c SHA256SUMS.txt
 > cd /opt/third-screen
 > git pull
 > docker compose -f docker-compose.phase1.yml up -d --build
-> curl http://127.0.0.1:8787/health    # 应返回 version 2.1.1
+> curl http://127.0.0.1:8787/health    # 应返回 version 2.2.0
 > ```
 >
 > AI 造屏另需在 `.env` 配 `AI_BASE_URL` / `AI_MODEL` / `AI_API_KEY`；Web 同源不需要 `CORS_ORIGINS`，无反向代理时 `TRUST_PROXY=0`。完整说明见 [国内服务器部署指南](./server-deploy.md) 与 [上手指南 4.3 / 4.4](./quick-start.md)。
@@ -129,30 +131,24 @@ sha256sum -c SHA256SUMS.txt
 
 ### 2.6 更完整的上手路径
 
-安装、配对、加入空间、照片上屏、夜间守护、模板、一句话造屏、编辑器、离线与常见问题都在 [上手指南](./quick-start.md)。该文已同步到 v2.1.1，本文只做交付视角的摘要。
+安装、配对、加入空间、照片上屏、夜间守护、模板、一句话造屏、编辑器、离线与常见问题都在 [上手指南](./quick-start.md)。该文已同步到 v2.2.0，本文只做交付视角的摘要。
 
 ---
 
 ## 3. 交付物清单
 
-Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.1
+Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.2.0
 
-| 文件 | 大小 | 用途 |
-|---|---|---|
-| `third-screen-2.1.1-arm64-v8a-debug.apk` | 4,291,317 字节（约 4.09 MB） | 主流 64 位 Android 显示端（首选） |
-| `third-screen-2.1.1-armeabi-v7a-debug.apk` | 4,291,317 字节（约 4.09 MB） | 旧 32 位设备兜底 |
-| `web-dist.zip` | 252,660 字节（约 247 KB） | 生产构建产物 `dist/`，可部署到任意静态托管 |
-| `SHA256SUMS.txt` | 291 字节 | 以上文件的 SHA-256 |
+| 文件                                       | 用途                                       |
+| ------------------------------------------ | ------------------------------------------ |
+| `third-screen-2.2.0-arm64-v8a-debug.apk`   | 主流 64 位 Android 显示端（首选）          |
+| `third-screen-2.2.0-armeabi-v7a-debug.apk` | 旧 32 位设备兜底                           |
+| `web-dist.zip`                             | 生产构建产物 `dist/`，可部署到任意静态托管 |
+| `SHA256SUMS.txt`                           | 以上文件的 SHA-256                         |
 
-当前校验和（本机对下载产物复算，`sha256sum -c` 全部 OK）：
+附件由 `release.yml` 在标签上构建，大小与 SHA-256 以 Release 页面与 `SHA256SUMS.txt` 为准（随产物生成，不在文档里手抄）。
 
-```
-3c05aa8d89edc08b93bbaf250502a87305eef511622d757267b6a0f8a587fdfd  web-dist.zip
-469090b926043d409cfc6aae24d9c0236aceee6b4eae4bc44b258b506a8c2ad8  third-screen-2.1.1-arm64-v8a-debug.apk
-469090b926043d409cfc6aae24d9c0236aceee6b4eae4bc44b258b506a8c2ad8  third-screen-2.1.1-armeabi-v7a-debug.apk
-```
-
-两个 APK 哈希仍相同，原因与说明见 2.1；不是上传错误。
+两个 APK 的哈希仍相同（壳内没有 ABI 相关原生库），原因与说明见 2.1；不是上传错误。
 
 ---
 
@@ -241,7 +237,7 @@ Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.1
 
 ## 8. v2.2 阶段交付（#35 / #37）
 
-> 本节记录 develop 已合并的两条主干变更，不代表已封版；v2.2.0 尚未打标签。
+> 本节记录 v2.2.0 交付的两条主干变更，已随 `v2.2.0` 标签封版。
 
 ### 8.1 国内服务器后端（#35）
 

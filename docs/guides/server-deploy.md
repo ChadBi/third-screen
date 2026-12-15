@@ -67,7 +67,7 @@ curl -s http://127.0.0.1:8787/health
 
 浏览器打开 `http://<服务器公网 IP>:8787/` 是控制端，`http://<服务器公网 IP>:8787/display` 是屏端。
 
-> `version` 取自当前 `package.json`。v2.2.0 尚未封版，`package.json` 仍是 `2.1.1`，所以 `/health` 现在返回 `2.1.1` 属正常；封版时才统一升版本号。
+> `version` 取自当前 `package.json`。v2.2.0 已封版，`package.json` 与 `/health` 均为 `2.2.0`；若返回旧值，说明容器没按新代码重建。
 >
 > 如果 8787 打不开，先在本机 `curl 127.0.0.1:8787/health` 确认服务在跑，再查阿里云安全组（第 7 节）。
 
@@ -296,5 +296,5 @@ curl -fsS http://127.0.0.1:8787/health
 - [上手指南](./quick-start.md)：用户视角的安装、配对与常见问题
 - [交付说明](./handover.md)：当前版本状态与已知限制
 - [README](../../README.md)：本地开发命令与目录
-- [v2.2.0 发布说明草稿](../releases/v2.2.0.md)：国内后端与控制端 IA v2
+- [v2.2.0 发布说明](../releases/v2.2.0.md)：国内后端与控制端 IA v2
 - [DECISIONS](../DECISIONS.md)：D095「单机全栈替代 Cloudflare」的取舍
