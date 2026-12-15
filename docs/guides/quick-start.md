@@ -259,15 +259,27 @@ VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm build:android:de
 - 纯单机（同一浏览器双标签页）不需要部署 Worker。
 - 完整部署与回滚说明见 [README](../../README.md)。
 
-### 4.5 本次部署状态（2026-12-15）
+### 4.5 线上部署状态（2026-12-15 已上线）
 
-- **线上地址：暂无。** 执行环境里的 `wrangler` 未登录（`wrangler whoami` 返回 `You are not authenticated`），也没有 `CLOUDFLARE_API_TOKEN`，因此 Worker 与 Pages 都没有真正部署。仓库里没有 `third-screen` 相关线上资源可复用。
-- 已在本机验证的部分：`wrangler dev` 起 Worker（含两个 Durable Object）、`/health` 返回 2.1.1、用 `VITE_API_BASE=http://127.0.0.1:8787` 构建的前端在 `/`、`/display`、`/control` 均可访问，控制端能创建空间并出 6 位配对码。
-- 端到端（本机）：建空间 509 ms → 屏端用配对码加入 872 ms → 造屏预览 97 ms → 上屏同步 63 ms；截图见 `docs/reports/e2e-local/`。
-- 补齐下面的条件后，按 4.4 的命令即可一次部署完成，不需要改代码：
-  1. 提供可用的 Cloudflare 授权（`wrangler login` 或 `CLOUDFLARE_API_TOKEN`）；
-  2. 提供有模型权限的 `AI_API_KEY`——当前 key 被供应商拒绝（`403 group_access_denied`，「此 API 密钥无权使用当前分组」），真实模型回归因此无法执行。
+| 项 | 值 |
+|---|---|
+| Worker | `https://third-screen.chadbi1978.workers.dev` |
+| Worker Version ID | `c03b8b39-7b3e-4e8d-bf13-32b60e58dae8`（100% 流量，2026-12-15 11:59 CST） |
+| Durable Objects | `Room` / `Registry`，`migrations v1`（`new_sqlite_classes`）随部署应用 |
+| Worker 变量 | `AI_BASE_URL=https://api-cn.wegoo.site/v1`、`AI_MODEL=deepseek-v4.1-flash`、`ENVIRONMENT=production` |
+| Worker secret | `AI_API_KEY`（`secret_text`，`wrangler secret list` 只显示名字，不显示值） |
+| Pages 项目 | `third-screen`，生产分支 `main` |
+| Pages 部署 ID | `249ba59d-8939-4385-886a-7365f3c258e6`（Production，`https://249ba59d.third-screen.pages.dev`） |
+| Pages 正式域名 | `https://third-screen.pages.dev`（`/`、`/display`、`/control` 同一份静态资源，路由由前端判定） |
+| 前端注入 | `VITE_API_BASE=https://third-screen.chadbi1978.workers.dev`，已烘焙进 `dist` |
 
+真实模型（`deepseek-v4.1-flash`）已可用：40 条回归 35/40（87.5%），P95 2387 ms；本机端到端「建空间 → 6 位码加入 → 造屏 → 上屏」分别为 498 / 909 / 2371 / 58 ms。逐条结果见 [tests/prompts/RESULTS.md](../../tests/prompts/RESULTS.md)。
+
+#### `/health` 的观测口径
+
+- 期望返回 `{"status":"ok","version":"2.1.1",...}`。
+- **沙箱/受限网络里 `curl` 可能拿到 HTTP `000`**（例如 `TLS connect error: ... unexpected eof while reading`）。这是执行环境到 `*.workers.dev` 的 TLS 被断开，**不等于线上故障**；判断线上是否正常，看 `wrangler deployments list` 的 Version ID 与 Cloudflare 控制台日志，或换一台普通网络的设备访问 `/health`。
+- 同理，Pages 的 `*.pages.dev` 在受限网络里也可能不可达，不代表部署失败，以 `wrangler pages deployment list` 的状态为准。
 
 ---
 
