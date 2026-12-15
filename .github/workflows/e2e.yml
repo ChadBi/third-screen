@@ -68,10 +68,11 @@ jobs:
 
       - name: 安装系统依赖
         # 浏览器二进制可能来自缓存，但 runner 镜像的系统库仍要补齐；
-        # 共享 runner 的第三方源偶发 403（如 packages.microsoft.com），按退避重试三次。
+        # 共享 runner 的第三方源偶发 403 或不响应，单次限时 240 秒并按退避重试三次，
+        # 避免一次 apt 卡住就把整条 job 的 30 分钟预算吃掉。
         run: |
           attempt=1
-          until pnpm exec playwright install-deps chromium; do
+          until timeout 240 pnpm exec playwright install-deps chromium; do
             if [ "$attempt" -ge 3 ]; then
               echo "系统依赖安装连续失败 3 次，放弃" >&2
               exit 1
