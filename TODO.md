@@ -81,7 +81,7 @@
 ### 测试与文档
 
 - [x] 单测 ≥ 150 条，E2E ≥ 30 条（2026-12-15：AI DSL v2 后 401 单测 / 51 E2E）
-- [x] prompt 回归集：mock 26 条中文一句话（覆盖 M1 六类组件 + 3 条 modify），结果写入 `tests/prompts/`（真实模型 40 条顺延 M4）
+- [x] prompt 回归集：mock 40 条中文一句话（覆盖 14 个主力组件 + 8 条 modify），结果写入 `tests/prompts/`（真实模型由部署任务复跑）
 - [x] 性能采样脚本与报告（首屏 / 帧率 / 内存 / 包体）（#11：`pnpm test:perf` 覆盖首屏/帧率/内存，包体走 `pnpm check:budget`；实测见 `docs/reports/M1-widgets-test-report.md`）
 - [ ] 旧机 8 小时长稳记录（未测）
 - [ ] 同步 `docs/ARCHITECTURE.md`（注册表、布局引擎、DSL v2、数据层）（细节在 `docs/ARCHITECTURE-V2.md`，主文档仍标注 v1.1）
@@ -103,7 +103,7 @@
 |---|---|---|
 | 在线 AI 接入 DSL v2 | 已完成（build + patch；D067） | — |
 | 6 个场景模板 | 已完成（D068） | — |
-| 40 条真实模型 prompt 回归 | mock 26 条已通过 | M4 |
+| 40 条真实模型 prompt 回归 | mock 40 条已通过；真实模型待部署任务复跑 | 部署后复跑 |
 | 三视口、双机同步、8 小时长稳、设计验收、5 人实测 | 未测 | M3 真机 / M4 |
 | 导出覆盖 `ScreenDoc`、容量上限与清理 | 未做 | M3 / M4 |
 

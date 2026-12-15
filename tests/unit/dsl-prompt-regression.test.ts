@@ -68,10 +68,17 @@ describe('AI mock prompt 回归（DSL v2）', () => {
       if (!result.ok) continue
 
       expect(result.doc.version).toBe('2.0')
-      expect(
-        result.doc.blocks.some((block) => block.widget === item.widget),
-        item.prompt,
-      ).toBe(true)
+      const required = item.widgets ?? (item.widget ? [item.widget] : [])
+      const seen = new Set(result.doc.blocks.map((block) => block.widget))
+      for (const widget of required) {
+        expect(seen.has(widget), `${item.prompt} 缺少 ${widget}`).toBe(true)
+      }
+      if (item.anyOf) {
+        expect(
+          item.anyOf.some((widget) => seen.has(widget)),
+          `${item.prompt} 需要命中 ${item.anyOf.join(' 或 ')}`,
+        ).toBe(true)
+      }
     }
   })
 

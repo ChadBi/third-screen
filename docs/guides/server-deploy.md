@@ -234,4 +234,4 @@ curl -fsS https://你的域名/health
 - [上手指南](./quick-start.md)：用户视角的安装、配对与常见问题
 - [交付说明](./handover.md)：当前版本状态与已知限制
 - [README](../../README.md)：本地开发命令与目录
-- [DECISIONS](../DECISIONS.md)：D089「单机全栈替代 Cloudflare」的取舍
+- [DECISIONS](../DECISIONS.md)：D095「单机全栈替代 Cloudflare」的取舍

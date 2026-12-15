@@ -1,5 +1,5 @@
 import type { ScreenDoc } from '../core/spec/types'
-import { THEME_IDS } from '../core/theme/themes'
+import { THEMES, THEME_IDS, themeById } from '../core/theme/themes'
 import {
   buildCatalog,
   catalogHash,
@@ -16,6 +16,25 @@ const FULL_CATALOG = buildCatalog()
 
 /** 缓存键的一部分：manifest 变更后 prompt 缓存自动失效。 */
 export const AI_CATALOG_HASH = catalogHash(FULL_CATALOG)
+
+const THEME_ACCENT_GUIDE = THEMES.map(
+  (theme) => `  - ${theme.id}：${theme.accents.join(' / ')}`,
+).join('\n')
+
+/**
+ * 候选值必须直接写进 prompt：模型看不到斜杠后的校验器，
+ * 只写「必须是候选色」会让它给出 #38 那种自定义蓝。
+ */
+const FIELD_GUIDE = `字段候选与取值范围：
+- theme.id 只能取：${THEME_IDS.join(' | ')}
+- theme.accent 只能取当前主题的候选色；各主题候选如下：
+${THEME_ACCENT_GUIDE}
+- density：compact | comfortable | spacious
+- fontScale：0.85–1.5（步进 0.05）
+- title：1–24 字
+- size：sm | md | lg | hero
+- clock.hour12：true | false
+- clock.format：auto | HH:mm | HH:mm:ss`
 
 const BASE_PROMPT = `你是“第三块屏”的造屏编译器。把用户的一句话翻译成一块可在旧手机竖屏上显示的屏。
 
@@ -49,7 +68,9 @@ const BASE_PROMPT = `你是“第三块屏”的造屏编译器。把用户的�
 6. clock 由设备实时渲染，不要写死时间；presence 只描述“谁在”，不要编造姓名。
 7. 投票、列表、指标只放用户明确提到的内容，不要编造具体人名或数据。
 8. 用户要求调整现有屏时，如果意图是修改，只输出 patch，不重发整份文档；patch 后仍会走完整校验。
-9. 屏幕是慢层：不要生成会实时变化的数字、排名或实时消息内容。`
+9. 屏幕是慢层：不要生成会实时变化的数字、排名或实时消息内容。
+
+${FIELD_GUIDE}`
 
 export interface CompileContext {
   currentDoc?: ScreenDoc
@@ -109,21 +130,53 @@ patch 元素格式：
 硬性约束：
 1. 只改用户明确要求的部分，其他块与字段必须保持原样。
 2. 不能改块 id、widget、widgetVersion，也不能新增/删除块。
-3. 主题 id 必须来自 ${THEME_IDS.join(' | ')}；accent 必须是候选色。
-4. 修改后仍会走六层校验；任何字段越界都会被拒绝并回退上一版。
-5. 不要输出解释文字，只输出 JSON 数组。`
+3. 目标字段必须真的变化：同值 replace、改错路径或只动别的字段都会判定失败并进入修复轮。
+4. 主题 id 与 accent 只能取下面列出的候选值，不要自造颜色。
+5. 修改后仍会走六层校验；任何字段越界都会被拒绝并回退上一版。
+6. 不要输出解释文字，只输出 JSON 数组。
+
+${FIELD_GUIDE}`
 
 export function buildPatchMessages(prompt: string, currentDoc: ScreenDoc): ChatMessage[] {
   return [
     { role: 'system', content: PATCH_PROMPT },
     {
       role: 'user',
-      content: JSON.stringify({ instruction: prompt, currentDoc }),
+      content: JSON.stringify({
+        instruction: prompt,
+        currentDoc,
+        currentThemeAccents: themeById(currentDoc.theme.id)?.accents ?? [],
+      }),
     },
   ]
 }
 
-/** patch 修复轮：把具体字段错误交回模型。 */
+function repairHint(doc: ScreenDoc, error: string): string {
+  const accents = themeById(doc.theme.id)?.accents ?? []
+  const parts: string[] = []
+
+  if (/accent|强调色/i.test(error)) {
+    parts.push(
+      `当前主题 ${doc.theme.id} 的 accent 候选只有：${accents.join(' / ') || '(无)'}，必须原样使用其中一个。`,
+    )
+  }
+  if (/theme|主题/i.test(error)) {
+    parts.push(`theme.id 只能取：${THEME_IDS.join(' | ')}。`)
+  }
+  if (/fontScale|字号/i.test(error)) {
+    parts.push('fontScale 必须在 0.85–1.5 之间，并且不能与当前值相同。')
+  }
+  if (/density|密度/i.test(error)) {
+    parts.push('density 只能取 compact、comfortable 或 spacious，并且不能与当前值相同。')
+  }
+  if (/hour12|12 小时/i.test(error)) {
+    parts.push('clock.hour12 只能取 true 或 false，并且不能与当前值相同。')
+  }
+
+  return parts.length > 0 ? `候选值提示：${parts.join(' ')} ` : ''
+}
+
+/** patch 修复轮：把具体字段错误与候选值交回模型。 */
 export function buildPatchRepairMessages(
   prompt: string,
   currentDoc: ScreenDoc,
@@ -135,7 +188,10 @@ export function buildPatchRepairMessages(
     { role: 'assistant', content: previous.slice(0, 4000) },
     {
       role: 'user',
-      content: `上面的 patch 未通过校验：${error}。请只输出修正后的 JSON patch 数组，不要解释。`,
+      content: `上面的 patch 未通过校验：${error}。${repairHint(
+        currentDoc,
+        error,
+      )}请只输出修正后的 JSON patch 数组，不要解释。`,
     },
   ]
 }

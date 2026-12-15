@@ -25,7 +25,7 @@
 | App 加入空间 | 已交付（真机未测） | App 首次打开二选一：单机模式，或输入控制端 6 位配对码加入空间；令牌存本机，重启自动重连；屏端设置可切换 / 退出空间。`src/pages/DisplayJoin.tsx`、D082 |
 | 照片 P2P 上屏 | 已交付（真机与弱网未测） | 控制端选图后点「发送照片到屏幕」，经同一空间的 P2P DataChannel 直传；最长边 1600px、JPEG 0.8、单张 ≤ 2 MB、64 KB 分块、SHA-256 校验与缺块补发；屏端落本机 IndexedDB，**不进云端、不进房间快照**。`src/core/photoTransfer.ts`、`src/pages/PhotoSendPanel.tsx`、D084 |
 | 夜间守护 | 已交付（真机未测） | 显示端按本机时段自动压暗，触摸唤醒，可选极简时钟与防烧屏位移；设置只存本机，不进 `ScreenDoc`、不同步。`src/renderer/use-night-mode.ts`、D083 |
-| 自定义服务器地址 | 已交付（真机未验证自建域名与证书） | 控制端「云端空间」、屏端「加入空间」与屏端设置可填自建服务器地址；默认与页面同源，只收 HTTPS、保存前探测 `/health`、切换后核验空间令牌、可恢复默认。地址只存本机，不进 `ScreenDoc`、不同步、不导出。`src/core/api-base.ts`、`src/pages/ServerAddressPanel.tsx`、D086 / D089 |
+| 自定义服务器地址 | 已交付（真机未验证自建域名与证书） | 控制端「云端空间」、屏端「加入空间」与屏端设置可填自建服务器地址；默认与页面同源，只收 HTTPS、保存前探测 `/health`、切换后核验空间令牌、可恢复默认。地址只存本机，不进 `ScreenDoc`、不同步、不导出。`src/core/api-base.ts`、`src/pages/ServerAddressPanel.tsx`、D086 / D095 |
 | 鸿蒙 Web 壳 | 代码已入库，**未编译、未上机** | `harmony/` 为 Stage 工程，用 ArkWeb 加载打进 `rawfile/web/` 的 `dist`；未在 DevEco Studio 编译，全屏 / 常亮 / IndexedDB / 同步 / WebRTC 均未验证。`docs/specs/M3-harmony-shell.md` |
 | Android 显示端壳 | 已交付（debug 签名） | Capacitor 8.7.1，`minSdk 26` / `targetSdk 36`，包名 `com.chadbi.thirdscreen`；常亮、沉浸全屏、屏幕固定、开机自启在屏端设置里。`android/`、`docs/specs/M3-packaging.md` |
 

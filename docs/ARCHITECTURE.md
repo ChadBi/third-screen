@@ -19,7 +19,7 @@
 | 后端（v2.2 起） | Node 22 + `ws` + `node:sqlite`（WAL），单进程可跑多空间 | 同源托管前端、API 与 WebSocket；国内网络可控；SQLite 足够 20 个空间 |
 | 实时 | WebSocket（`ws`，房间内存广播 + 快照落库） | 低延迟、断线重连按快照补齐、事件按 id 去重 |
 | AI | 服务端代理调用大模型 | 不暴露密钥；按空间限流与缓存 |
-| 旧后端（仅参考） | Cloudflare Workers + Durable Objects | 已移到 `legacy/cloudflare/`，不参与构建（D089） |
+| 旧后端（仅参考） | Cloudflare Workers + Durable Objects | 已移到 `legacy/cloudflare/`，不参与构建（D095） |
 | 测试 | Vitest + Testing Library + Playwright | 单测 + 双标签页 E2E |
 | 包管理 | pnpm（Node 20+） | 快、锁文件稳定 |
 

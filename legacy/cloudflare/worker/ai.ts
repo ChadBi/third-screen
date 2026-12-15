@@ -1,4 +1,4 @@
-import type { ChatMessage } from '../../src/ai/types'
+import type { AiCallError, ChatMessage } from '../../src/ai/types'
 import type { Env } from './env'
 
 /**
@@ -9,7 +9,7 @@ const TIMEOUT_MS = 45_000
 
 export type AiCallResult =
   | { ok: true; raw: string }
-  | { ok: false; error: 'timeout' | 'not_configured' | 'upstream' }
+  | { ok: false; error: AiCallError }
 
 export function isMockEnabled(env: Env): boolean {
   return env.AI_MOCK === '1' && env.ENVIRONMENT !== 'production'

@@ -4,7 +4,7 @@
 
 ## [Unreleased] - 2026-12-15
 
-> 后端切换：彻底移除 Cloudflare 默认链路，改为单机全栈（Node 22 + SQLite + Caddy），同源托管前端、API 与 WebSocket；协议保持兼容。决策见 D089。
+> 后端切换：彻底移除 Cloudflare 默认链路，改为单机全栈（Node 22 + SQLite + Caddy），同源托管前端、API 与 WebSocket；协议保持兼容。决策见 D095。
 
 ### Added
 
@@ -16,7 +16,15 @@
 - 新增 `server/Dockerfile`、`docker-compose.yml`（app + Caddy 自动 HTTPS + `third-screen-data` 持久卷）、`server/Caddyfile`、`.env.example`、`.dockerignore`。
 - 新增 `docs/guides/server-deploy.md`：域名解析、备案与端口、证书、备份（在线 backup API）、升级回滚、健康检查与排障。
 - 新增 `pnpm dev:server`、`pnpm build:server`、`pnpm start`、`pnpm test:server`；`tests/server/` 覆盖真实 HTTP/WS、两客户端同步、断线补发、令牌失效、AI 代理与缓存、限流、静态托管、CORS。
+- 服务端 `POST /api/ai/compile` 同步 develop 的 AI modify 前后对比（`runModify` / `checkModifyProgress`）：目标字段没变不算成功，修复后仍无变化返回可读失败并保留上一版。
 - CI 新增 `server` job（Node 22）：`test:server` + 服务端打包 + Docker 镜像构建 + 容器 `/health` 冒烟，不依赖 Cloudflare 凭据。
+
+### Fixed
+
+- AI modify 现在做前后对比：从用户原话推断目标字段（标题 / 主题 / 强调色 / 密度 / 字号 / 12 小时制），目标字段没变化不算成功，会触发一次修复轮；修复后仍无变化返回可读失败并保留上一版（D089）。
+- patch prompt 列出主题 id、各主题 accent 候选色与取值范围；被校验拦下时修复轮按错误字段附候选值提示，避免模型给出自定义蓝（#38）。
+- prompt 回归 #9 改为 `anyOf: board | chat-wall`：`chat-wall` 的 `ai.when` 与「显示最近留言」一致，修正过窄的用例口径而不是硬改模型。
+- 新增 `tests/unit/ai-modify.test.ts`，覆盖同值 patch 失败、修复轮触发、候选色提示与修复后成功；mock 40 条回归 40/40。
 
 ### Changed
 
@@ -30,16 +38,17 @@
 
 ### Docs
 
-- README、`docs/guides/quick-start.md`、`docs/guides/handover.md`、`docs/RELEASE.md`、`docs/ARCHITECTURE.md`、`docs/TESTING.md`、`AGENTS.md` 同步为国内服务器部署；`docs/DECISIONS.md` 新增 D089。
+- README、`docs/guides/quick-start.md`、`docs/guides/handover.md`、`docs/RELEASE.md`、`docs/ARCHITECTURE.md`、`docs/TESTING.md`、`AGENTS.md` 同步为国内服务器部署；`docs/DECISIONS.md` 新增 D095。
 
 ### Notes
 
-- 测试：前端单测 496 个通过；服务端 38 个测试通过；`cloud.spec.ts`、`display-join.spec.ts` 在 Node 服务上通过。
+- 测试：前端单测 509 个通过；服务端 39 个测试通过；`cloud.spec.ts`、`display-join.spec.ts` 在 Node 服务上通过。
 - E2E 全量：58 通过、2 失败；失败的两个相册用例（`m1-data-sync.spec.ts:77`、`m1-privacy.spec.ts:81`）在 `origin/develop` 基线上同样失败，原因是 `input[type=file]` 选择器同时命中相册上传与「照片上屏」两个输入，与本次后端切换无关，未在本分支改动该用例。
 - 本机浏览器端到端（Node 托管构建产物，Chromium）：建空间 424 ms、6 位码加入到首帧 886 ms、编辑器「应用」到屏端多出组件 75 ms。
 - 本机性能（20 个空间、40 条在线连接，单进程）：创建空间 p95 33.1 ms；快照读取 p95 1.1 ms；AI mock 编译 p95 21.1 ms；WS 广播 p95 3.7 ms；投递失败 0。目标为 API P95 < 100 ms、广播 < 50 ms。
 - Docker 镜像未在本机实测（环境无 Docker）：服务端单文件约 1.1 MB（含 sourcemap 约 3 MB）、前端 `dist` 约 856 KB，镜像预计以 `node:22-alpine` 为主；以 CI `docker build` 与镜像大小输出为准。
 
+## [2.1.1] - 2026-12-15
 
 > 补丁版：空间页与屏端设置支持自定义 Worker 地址，配 HTTPS 校验、`/health` 探测与切换后令牌校验；发布说明见 `docs/releases/v2.1.1.md`。
 

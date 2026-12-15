@@ -18,7 +18,7 @@
 | [docs/guides/server-deploy.md](docs/guides/server-deploy.md) | 国内服务器部署：域名、证书、备份、升级、健康检查与排障 |
 | [docs/ARCHITECTURE-V2.md](docs/ARCHITECTURE-V2.md) | 平台化 V2 技术审计、组件注册表、布局引擎、DSL、打包与性能方案（Proposed） |
 | [docs/DESIGN.md](docs/DESIGN.md) | 视觉系统、四槽布局、组件与无障碍规范 |
-| [docs/TESTING.md](docs/TESTING.md) | 测试分层、设备矩阵、26 条 AI mock DSL v2 prompt 回归集 |
+| [docs/TESTING.md](docs/TESTING.md) | 测试分层、设备矩阵、40 条 AI mock DSL v2 prompt 回归集 |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | 关键决策与理由 |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | 版本变更记录 |
 | [docs/RELEASE.md](docs/RELEASE.md) | v1.1 交付快照、部署、回滚与已知问题（v2.0.0 见 docs/releases） |

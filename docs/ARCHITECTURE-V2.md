@@ -6,7 +6,7 @@
 > 目标定位：旧手机万金油平台，一句话造屏覆盖任意场景；Android 8+ 与鸿蒙优先，不做 iOS；性能面向低端旧手机。
 > 关联文档：[PRODUCT.md](PRODUCT.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [DESIGN.md](DESIGN.md) · [TESTING.md](TESTING.md) · [DECISIONS.md](DECISIONS.md)
 >
-> **后端落地更新（2026-12-15）**：v2.2 已用 Node 22 单机全栈（HTTP + WebSocket + SQLite + Caddy）替代 Cloudflare Workers / DO（D089）。本文中 `worker/`、DO、`wrangler` 等表述属于当时的 v1.1 基线，前端平台化方案与目录规划仍然有效；旧实现见 `legacy/cloudflare/`。
+> **后端落地更新（2026-12-15）**：v2.2 已用 Node 22 单机全栈（HTTP + WebSocket + SQLite + Caddy）替代 Cloudflare Workers / DO（D095）。本文中 `worker/`、DO、`wrangler` 等表述属于当时的 v1.1 基线，前端平台化方案与目录规划仍然有效；旧实现见 `legacy/cloudflare/`。
 
 ---
 

@@ -1,15 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { compileDslText, patchDslText } from '../src/ai/compiler'
+import { compileDslText } from '../src/ai/compiler'
 import { classifyIntent } from '../src/ai/intent'
 import { mockCompileRaw, mockPatchRaw } from '../src/ai/mock'
-import {
-  AI_CATALOG_HASH,
-  buildCompileMessages,
-  buildPatchMessages,
-  buildPatchRepairMessages,
-  buildRepairMessages,
-} from '../src/ai/prompt'
-import type { ChatMessage } from '../src/ai/types'
+import { checkModifyProgress, runModify } from '../src/ai/modify'
+import { AI_CATALOG_HASH, buildCompileMessages, buildRepairMessages } from '../src/ai/prompt'
+import type { AiCallError, ChatMessage } from '../src/ai/types'
 import { AI_WHITELIST_VERSION } from '../src/ai/types'
 import type { ScreenDoc } from '../src/core/spec/types'
 import type { ValidationIssue } from '../src/core/spec/validate'
@@ -27,8 +22,7 @@ export interface AiContext {
   store: Store
 }
 
-type AiCallResult =
-  { ok: true; raw: string } | { ok: false; error: 'timeout' | 'not_configured' | 'upstream' }
+type AiCallResult = { ok: true; raw: string } | { ok: false; error: AiCallError }
 
 function tokenFrom(req: IncomingMessage, url: URL): string {
   const header = req.headers.authorization ?? ''
@@ -108,7 +102,7 @@ function readContent(payload: unknown): string | null {
   return typeof content === 'string' && content.trim() ? content : null
 }
 
-function aiError(code: 'timeout' | 'not_configured' | 'upstream') {
+function aiError(code: AiCallError) {
   if (code === 'timeout') return { status: 504, code: 'ai_timeout' }
   if (code === 'not_configured') return { status: 503, code: 'ai_unconfigured' }
   return { status: 502, code: 'ai_upstream' }
@@ -213,7 +207,13 @@ export async function handleAiCompile(
 
   if (prepared.status === 'cached') {
     const cached = validateDoc(prepared.doc, { origin: 'ai' })
-    if (cached.ok) {
+    // 旧缓存可能来自「合法但没改」的 patch，modify 仍需做目标字段对比。
+    const cacheUsable =
+      cached.ok &&
+      (intent !== 'modify' ||
+        !currentDoc ||
+        checkModifyProgress(currentDoc, cached.doc, prompt).length === 0)
+    if (cacheUsable && cached.ok) {
       sendJson(res, 200, {
         intent,
         doc: cached.doc,
@@ -227,37 +227,19 @@ export async function handleAiCompile(
   let doc: ScreenDoc
 
   if (intent === 'modify' && currentDoc) {
-    const first = await requestCompletion(
-      ctx.config,
-      buildPatchMessages(prompt, currentDoc),
-      mockPatchRaw(prompt, currentDoc),
+    const modify = await runModify(prompt, currentDoc, (messages) =>
+      requestCompletion(ctx.config, messages, mockPatchRaw(prompt, currentDoc)),
     )
-    if (!first.ok) {
-      const mapped = aiError(first.error)
-      sendJson(res, mapped.status, { error: mapped.code })
-      return
-    }
-
-    let patched = patchDslText(currentDoc, first.raw)
-    if (!patched.ok) {
-      const repair = await requestCompletion(
-        ctx.config,
-        buildPatchRepairMessages(prompt, currentDoc, first.raw, formatIssues(patched.issues)),
-        mockPatchRaw(prompt, currentDoc),
-      )
-      if (!repair.ok) {
-        const mapped = aiError(repair.error)
+    if (!modify.ok) {
+      if (modify.kind === 'call') {
+        const mapped = aiError(modify.error)
         sendJson(res, mapped.status, { error: mapped.code })
         return
       }
-      patched = patchDslText(currentDoc, repair.raw)
-    }
-
-    if (!patched.ok) {
-      invalidDoc(res, patched.issues)
+      invalidDoc(res, modify.issues)
       return
     }
-    doc = patched.doc
+    doc = modify.doc
   } else {
     const first = await requestCompletion(
       ctx.config,

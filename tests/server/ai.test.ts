@@ -113,6 +113,39 @@ describe('AI 造屏接口', () => {
     expect(((await response.json()) as { doc: { version: string } }).doc.version).toBe('2.0')
   })
 
+  it('modify 走前后对比并让目标字段真正变化', async () => {
+    server = await startTestServer({ AI_MOCK: '1' })
+    const session = await createSpace(server.base)
+
+    const built = await postJson(
+      server.base,
+      '/api/ai/compile',
+      { spaceId: session.spaceId, prompt: '做一个大时钟' },
+      session.token,
+    )
+    const currentDoc = ((await built.json()) as { doc: { title: string; blocks: unknown[] } }).doc
+
+    const modified = await postJson(
+      server.base,
+      '/api/ai/compile',
+      {
+        spaceId: session.spaceId,
+        prompt: '把标题改成欢迎回家',
+        currentDoc,
+      },
+      session.token,
+    )
+    expect(modified.status).toBe(200)
+
+    const payload = (await modified.json()) as {
+      intent: string
+      doc: { title: string; blocks: unknown[] }
+    }
+    expect(payload.intent).toBe('modify')
+    expect(payload.doc.title).toBe('欢迎回家')
+    expect(payload.doc.blocks).toHaveLength(currentDoc.blocks.length)
+  })
+
   it('令牌、空间与 prompt 校验', async () => {
     server = await startTestServer({ AI_MOCK: '1' })
     const session = await createSpace(server.base)

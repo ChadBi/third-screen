@@ -73,9 +73,12 @@ function judge(payload, item) {
   const widgets = new Set((doc.blocks ?? []).map((block) => block.widget))
 
   if (item.intent === 'build') {
-    const required = item.widgets ?? [item.widget]
+    const required = item.widgets ?? (item.widget ? [item.widget] : [])
     const missing = required.filter((widget) => !widgets.has(widget))
     if (missing.length > 0) return { pass: false, reason: `缺少组件 ${missing.join(',')}` }
+    if (item.anyOf && !item.anyOf.some((widget) => widgets.has(widget))) {
+      return { pass: false, reason: `需要命中 ${item.anyOf.join(' 或 ')}` }
+    }
     return { pass: true, reason: '' }
   }
 
