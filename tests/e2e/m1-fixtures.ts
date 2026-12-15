@@ -84,20 +84,98 @@ export async function showDisplay(page: Page): Promise<void> {
 
 export async function openControl(page: Page, time: Date = DAYTIME): Promise<void> {
   await page.clock.install({ time })
-  await page.goto('/')
-  // 「添加组件」只在草稿编辑器就绪后出现，作为控制端可交互的标志。
+  await page.goto(`/s/${DEFAULT_SPACE}`)
+  // 「编辑这块屏」是空间详情的主操作，作为控制端可交互的标志。
+  await expect(page.getByRole('button', { name: '编辑这块屏' })).toBeVisible()
+}
+
+/** 画布页：组件行与「添加组件」都在这里。 */
+export async function openCanvas(page: Page, spaceId = DEFAULT_SPACE): Promise<void> {
+  await page.goto(`/s/${spaceId}/screen`)
+  await expect(page.getByRole('button', { name: '添加组件' })).toBeVisible()
+}
+
+/** 留言页：发送入口与历史都在这里（P10）。 */
+export async function openMessages(page: Page, spaceId = DEFAULT_SPACE): Promise<void> {
+  await page.goto(`/s/${spaceId}/messages`)
+  await expect(page.getByLabel('发到屏上')).toBeVisible()
+}
+
+/**
+ * 发送留言。优先级/可见性收在「更多」里，需要时先展开。
+ */
+export async function sendMessage(
+  page: Page,
+  text: string,
+  options: { priority?: '普通' | '紧急' | '氛围'; visibility?: '空间' | '在场' | '仅自己'; wake?: boolean } = {},
+): Promise<void> {
+  await page.getByLabel('发到屏上').fill(text)
+
+  if (options.priority || options.visibility || options.wake) {
+    const more = page.getByRole('button', { name: /^更多/ })
+    if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
+    if (options.priority) {
+      await page.getByRole('group', { name: '优先级' }).getByRole('button', { name: options.priority, exact: true }).click()
+    }
+    if (options.visibility) {
+      await page
+        .getByRole('group', { name: '可见性' })
+        .getByRole('button', { name: options.visibility, exact: true })
+        .click()
+    }
+    if (options.wake) await page.getByRole('checkbox', { name: '深夜也允许叫醒' }).check()
+  }
+
+  await page.getByRole('button', { name: '发到屏上' }).click()
+}
+
+/**
+ * 画布优先用应用内导航：整页加载会重建 P2P 连接，
+ * 照片上屏这类用例必须在同一次页面生命周期里完成。
+ */
+async function ensureCanvas(page: Page, spaceId: string): Promise<void> {
+  const path = new URL(page.url()).pathname.replace(/\/+$/, '')
+  if (path.endsWith(`/s/${spaceId}/screen`)) return
+
+  if (!path.endsWith(`/s/${spaceId}`)) {
+    await page.goto(`/s/${spaceId}`)
+  }
+  await page.getByRole('button', { name: '编辑这块屏' }).click()
   await expect(page.getByRole('button', { name: '添加组件' })).toBeVisible()
 }
 
 /**
- * 展开编辑器里的某个组件（M2 起组件默认展开，数据编辑器挂在展开后的 li 里）。
- * title 用 manifest 标题，例如「待办」「相册」「信息板」「记事本」「日历」。
+ * 展开某个组件的数据编辑：画布组件行 → 组件配置 → 管理数据。
+ * 返回数据页的 main，调用方可继续用 placeholder / 文件输入定位控件。
  */
-export async function openBlockEditor(page: Page, title: string): Promise<Locator> {
+export async function openBlockEditor(
+  page: Page,
+  title: string,
+  spaceId = DEFAULT_SPACE,
+): Promise<Locator> {
+  await ensureCanvas(page, spaceId)
   const header = page.locator('button[aria-expanded]').filter({ hasText: title }).first()
-  if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click()
-  await expect(header).toHaveAttribute('aria-expanded', 'true')
-  return header.locator('xpath=ancestor::li[1]')
+  await expect(header).toBeVisible()
+  await header.click()
+
+  const dataRow = page.getByRole('button', { name: /^管理/ })
+  await expect(dataRow).toBeVisible()
+  await dataRow.click()
+  await expect(page.getByLabel('返回')).toBeVisible()
+  return page.locator('main')
+}
+
+/** 组件配置页（不进入数据编辑），用于改 props 后回画布应用。 */
+export async function openBlockConfig(
+  page: Page,
+  title: string,
+  spaceId = DEFAULT_SPACE,
+): Promise<void> {
+  await ensureCanvas(page, spaceId)
+  const header = page.locator('button[aria-expanded]').filter({ hasText: title }).first()
+  await expect(header).toBeVisible()
+  await header.click()
+  await expect(page.getByRole('button', { name: '完成' })).toBeVisible()
 }
 
 export function block(page: Page, widget: string) {

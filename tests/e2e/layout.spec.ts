@@ -1,30 +1,42 @@
 import { expect, test } from '@playwright/test'
 import { nextDaytime } from './time'
 
-test('控制端在桌面宽度下双列且不横向溢出', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
+test('控制端桌面：侧栏 + 内容限宽，不横向溢出', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
 
-  await expect(page.getByRole('heading', { name: '第三块屏' })).toBeVisible()
-  await expect(page.getByText('云端空间', { exact: true })).toBeVisible()
-  await expect(page.getByText('今天', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '空间' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /301 宿舍/ })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '一级导航' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '底部导航' })).toHaveCount(0)
 
-  const noOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth <= window.innerWidth + 1,
-  )
-  expect(noOverflow).toBe(true)
+  const widths = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    inner: window.innerWidth,
+  }))
+  expect(widths.scroll).toBeLessThanOrEqual(widths.inner + 1)
+
+  // 桌面不再把手机布局拉宽：正文容器最宽 960。
+  const contentWidth = await page
+    .locator('main > div')
+    .first()
+    .evaluate((node) => node.getBoundingClientRect().width)
+  expect(contentWidth).toBeLessThanOrEqual(961)
 })
 
-test('控制端在手机宽度下不横向溢出', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 })
+test('控制端手机：底部导航 + 安全区，不横向溢出', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
 
-  await expect(page.getByRole('heading', { name: '第三块屏' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '底部导航' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '一级导航' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /301 宿舍/ })).toBeVisible()
 
-  const noOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth <= window.innerWidth + 1,
-  )
-  expect(noOverflow).toBe(true)
+  const widths = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    inner: window.innerWidth,
+  }))
+  expect(widths.scroll).toBeLessThanOrEqual(widths.inner + 1)
 })
 
 test('屏端在 4:3 平板尺寸下四槽可见', async ({ page }) => {

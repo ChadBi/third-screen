@@ -23,7 +23,7 @@ test('AI 造屏：预览不直接上屏、确认应用、patch 修改与非法�
   await expect(display.locator('[data-role="main"]')).toBeVisible()
 
   const control = await context.newPage()
-  await control.goto(`/${query}`)
+  await control.goto(`/s/${space.spaceId}/ai${query}`)
 
   const prompt = control.getByLabel('一句话造屏')
   await prompt.fill('做个深夜模式的屏，写一句今晚早点睡')

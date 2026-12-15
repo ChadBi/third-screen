@@ -78,8 +78,10 @@ async function seedLocalDoc(page: Page, spaceId: string, doc: Record<string, unk
   await page.reload()
 }
 
-async function pickPhoto(page: Page, buffer: Buffer): Promise<void> {
-  const blockEditor = await openBlockEditor(page, '相册')
+async function pickPhoto(page: Page, spaceId: string, buffer: Buffer): Promise<void> {
+  const blockEditor = await openBlockEditor(page, '相册', spaceId)
+  // 数据页是独立路由，整页加载后要等 P2P 重新协商完成再发。
+  await expect(blockEditor.getByText(/局域网直连已就绪/)).toBeVisible({ timeout: 25_000 })
   await blockEditor.locator('[data-testid="photo-send-input"]').setInputFiles({
     name: '窗外.png',
     mimeType: 'image/png',
@@ -88,8 +90,8 @@ async function pickPhoto(page: Page, buffer: Buffer): Promise<void> {
   await expect(page.getByRole('button', { name: '发送照片到屏幕' })).toBeEnabled()
 }
 
-async function pickAndSend(page: Page, buffer: Buffer): Promise<void> {
-  await pickPhoto(page, buffer)
+async function pickAndSend(page: Page, spaceId: string, buffer: Buffer): Promise<void> {
+  await pickPhoto(page, spaceId, buffer)
   await page.getByRole('button', { name: '发送照片到屏幕' }).click()
 }
 
@@ -111,14 +113,14 @@ test('控制端发送照片，屏端收到后落本机且同一张不重复存',
 
     const control = await ctxControl.newPage()
     await control.clock.install({ time: nextDaytime() })
-    await control.goto(`/${query}`)
+    await control.goto(`/s/${space.spaceId}${query}`)
     await seedLocalDoc(control, space.spaceId, doc)
-    await expect(control.getByRole('button', { name: '添加组件' })).toBeVisible()
+    await expect(control.getByRole('button', { name: '编辑这块屏' })).toBeVisible()
 
-    // P2P DataChannel 就绪：页脚出现「局域网」。
-    await expect(control.locator('footer').getByText(/局域网/)).toBeVisible({ timeout: 25_000 })
+    // P2P DataChannel 就绪：空间详情出现「局域网直连已就绪」。
+    await expect(control.getByText(/局域网直连已就绪/)).toBeVisible({ timeout: 25_000 })
 
-    await pickPhoto(control, noisyPng(720, 540))
+    await pickPhoto(control, space.spaceId, noisyPng(720, 540))
     const startedAt = Date.now()
     await control.getByRole('button', { name: '发送照片到屏幕' }).click()
     await expect(control.getByText(/已发送到屏幕/)).toBeVisible({ timeout: 25_000 })
@@ -169,11 +171,11 @@ test('屏端当前不是相册时，收到照片给一次轻提示', async ({ br
 
     const control = await ctxControl.newPage()
     await control.clock.install({ time: nextDaytime() })
-    await control.goto(`/${query}`)
+    await control.goto(`/s/${space.spaceId}${query}`)
     await seedLocalDoc(control, space.spaceId, controlDoc)
-    await expect(control.locator('footer').getByText(/局域网/)).toBeVisible({ timeout: 25_000 })
+    await expect(control.getByText(/局域网直连已就绪/)).toBeVisible({ timeout: 25_000 })
 
-    await pickAndSend(control, noisyPng(640, 480))
+    await pickAndSend(control, space.spaceId, noisyPng(640, 480))
     await expect(control.getByText(/已发送到屏幕/)).toBeVisible({ timeout: 25_000 })
 
     await expect(display.getByRole('status')).toContainText('收到一张照片', { timeout: 15_000 })

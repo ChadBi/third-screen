@@ -6,9 +6,10 @@ import {
   calendarRows,
   idbWrite,
   notebookRow,
-  openControl,
+  openMessages,
   openDisplay,
   seedAlbumPhoto,
+  sendMessage,
   seedDoc,
   showDisplay,
   swipeLeft,
@@ -159,13 +160,11 @@ test('board：feed 取空间留言并按轮播间隔切换', async ({ context })
   await openDisplay(display)
 
   const control = await context.newPage()
-  await openControl(control)
-  await control.getByLabel('发到屏上').fill('第一条留言')
-  await control.getByRole('button', { name: '发到屏上' }).click()
+  await openMessages(control)
+  await sendMessage(control, '第一条留言')
   await expect(block(display, 'board')).toContainText('第一条留言')
 
-  await control.getByLabel('发到屏上').fill('第二条留言')
-  await control.getByRole('button', { name: '发到屏上' }).click()
+  await sendMessage(control, '第二条留言')
   await expect(block(display, 'board')).toContainText('第二条留言')
 
   // 轮播：分数相同按时间排序，推进一个间隔后一定换一条。

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext } from '@playwright/test'
+import { sendMessage } from './m1-fixtures'
 
 interface SpacePayload {
   spaceId: string
@@ -147,17 +148,13 @@ test('23:30 进入静默：屏幕变暗、紧急留言排队，叫醒可突破',
 
   const control = await context.newPage()
   await control.clock.install({ time: new Date(2026, 11, 7, 23, 30) })
-  await control.goto(`/${query}`)
+  await control.goto(`/s/${space.spaceId}/messages${query}`)
 
-  await control.getByLabel('发到屏上').fill('明早有考试，记得带证件')
-  await control.getByRole('button', { name: '紧急', exact: true }).click()
-  await control.getByRole('button', { name: '发到屏上' }).click()
+  await sendMessage(control, '明早有考试，记得带证件', { priority: '紧急' })
 
   await expect(display.getByText('1 条紧急留言排队中')).toBeVisible({ timeout: 10_000 })
 
-  await control.getByLabel('发到屏上').fill('楼下外卖到了')
-  await control.getByRole('checkbox', { name: '深夜也允许叫醒' }).check()
-  await control.getByRole('button', { name: '发到屏上' }).click()
+  await sendMessage(control, '楼下外卖到了', { priority: '紧急', wake: true })
 
   await expect(display.getByText('楼下外卖到了')).toBeVisible({ timeout: 10_000 })
 })

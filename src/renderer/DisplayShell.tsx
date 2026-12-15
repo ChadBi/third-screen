@@ -23,6 +23,8 @@ interface DisplayShellProps {
   showPresent?: boolean
   runtime?: WidgetRuntime
   className?: string
+  /** 预览框用：覆盖容器内的 --fsu，让缩略图按自身宽度缩放而不是整页视口。 */
+  style?: CSSProperties
   /** 夜间守护的防烧屏位移；null 表示不动，避免白拿一个合成层。 */
   nightShift?: { x: number; y: number } | null
   children?: ReactNode
@@ -72,6 +74,7 @@ export function DisplayShell({
   showPresent = false,
   runtime,
   className,
+  style: overrideStyle,
   nightShift = null,
   children,
 }: DisplayShellProps) {
@@ -83,6 +86,7 @@ export function DisplayShell({
   const style: ThemeVars = {
     '--font-scale': String(doc.fontScale * density.font),
     '--density': String(density.space),
+    ...(overrideStyle as ThemeVars | undefined),
   }
   if (doc.theme.accent) style['--accent'] = doc.theme.accent
   if (nightShift) {

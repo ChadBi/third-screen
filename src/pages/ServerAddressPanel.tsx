@@ -82,19 +82,19 @@ export function ServerAddressPanel() {
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="flex min-h-9 w-full items-center justify-between gap-2 text-left"
+        className="flex min-h-11 w-full items-center justify-between gap-2 text-left"
       >
-        <span className="text-[11px] leading-relaxed text-[var(--muted)]">高级：服务器地址</span>
-        <span className="text-[11px] text-[var(--muted)]">{open ? '收起' : '设置'}</span>
+        <span className="text-xs leading-relaxed text-[var(--muted)]">高级：服务器地址</span>
+        <span className="text-xs text-[var(--muted)]">{open ? '收起' : '设置'}</span>
       </button>
 
       {open ? (
         <div className="mt-1">
-          <p className="text-[11px] leading-relaxed text-[var(--muted)]">
+          <p className="text-xs leading-relaxed text-[var(--muted)]">
             当前：<span className="break-all text-[var(--text)]">{apiBase || '与页面同源'}</span>
           </p>
 
-          <label htmlFor={inputId} className="mt-2 block text-[11px] text-[var(--muted)]">
+          <label htmlFor={inputId} className="mt-2 block text-xs text-[var(--muted)]">
             服务器地址
           </label>
           <input
@@ -106,9 +106,9 @@ export function ServerAddressPanel() {
             spellCheck={false}
             placeholder="https://screen.example.com"
             aria-label="服务器地址"
-            className="mt-1 min-h-10 w-full rounded-xl border border-[var(--surface-2)] bg-[var(--surface)] px-3 text-sm text-[var(--text)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--accent)]"
+            className="mt-1 min-h-12 w-full rounded-xl border border-[var(--surface-2)] bg-[var(--surface)] px-3 text-sm text-[var(--text)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--accent)]"
           />
-          <p className="mt-1 text-[10px] leading-relaxed text-[var(--muted)]">
+          <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
             只接受 HTTPS；保存前会请求 /health 确认可达与版本。留空恢复默认（
             {defaultApiBaseLabel()}）。
           </p>
@@ -116,7 +116,7 @@ export function ServerAddressPanel() {
           {feedback ? (
             <p
               role={feedback.tone === 'error' ? 'alert' : 'status'}
-              className="mt-2 text-[11px] leading-relaxed"
+              className="mt-2 text-xs leading-relaxed"
               style={{ color: feedback.tone === 'error' ? 'var(--danger)' : 'var(--muted)' }}
             >
               {feedback.text}
@@ -126,7 +126,7 @@ export function ServerAddressPanel() {
           {notice ? (
             <p
               role="status"
-              className="mt-2 rounded-xl bg-[var(--surface)] px-3 py-2 text-[11px] leading-relaxed"
+              className="mt-2 rounded-xl bg-[var(--surface)] px-3 py-2 text-xs leading-relaxed"
               style={{ color: rejoin ? 'var(--warn)' : 'var(--muted)' }}
             >
               {notice}
@@ -138,7 +138,7 @@ export function ServerAddressPanel() {
               type="button"
               onClick={() => void save()}
               disabled={busy}
-              className="min-h-9 flex-1 rounded-full bg-[var(--accent)] px-4 text-[11px] font-medium text-[var(--bg)] disabled:opacity-40"
+              className="min-h-11 flex-1 rounded-full bg-[var(--accent)] px-4 text-xs font-medium text-[var(--bg)] disabled:opacity-40"
             >
               {busy ? '检测中…' : '保存并检测'}
             </button>
@@ -146,13 +146,13 @@ export function ServerAddressPanel() {
               type="button"
               onClick={() => void restoreDefault()}
               disabled={busy}
-              className="min-h-9 flex-1 rounded-full border border-[var(--surface-2)] px-4 text-[11px] text-[var(--muted)] disabled:opacity-40"
+              className="min-h-11 flex-1 rounded-full border border-[var(--surface-2)] px-4 text-xs text-[var(--muted)] disabled:opacity-40"
             >
               恢复默认
             </button>
           </div>
 
-          <p className="mt-1 text-[10px] leading-relaxed text-[var(--muted)]">
+          <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
             地址只存这台设备：不进屏幕内容、不同步、不导出，也不会改动手里的配对码与令牌。
           </p>
         </div>

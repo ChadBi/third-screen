@@ -89,12 +89,10 @@ test('App 显示端输入配对码加入空间，控制端改屏能实时到达�
   // 控制端建好同一空间的会话，并通过编辑器加组件、应用
   const control = await context.newPage()
   const query = `?space=${encodeURIComponent(space.spaceId)}&token=${encodeURIComponent(space.token)}&noP2P=1&noOnboarding=1`
-  await control.goto(`/${query}`)
-  await expect(control.getByRole('heading', { name: '第三块屏' })).toBeVisible()
-
+  await control.goto(`/s/${space.spaceId}/screen${query}`)
   await control.getByRole('button', { name: '开始编辑' }).click()
   await control.getByRole('button', { name: '添加组件' }).click()
-  await control.getByRole('button', { name: '+ 每日一句' }).click()
+  await control.getByRole('button', { name: /每日一句/ }).click()
   await control.getByRole('button', { name: '应用' }).click()
 
   // 改屏到达显示端：本机文档投影出现新增组件

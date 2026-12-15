@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { openMessages, sendMessage } from './m1-fixtures'
 
-test('控制端显示版本与传输方式', async ({ page }) => {
-  await page.goto('/')
+test('控制端设置显示版本与传输方式', async ({ page }) => {
+  await page.goto('/settings')
 
-  await expect(page.getByText('v2.1.1 · 单机', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText('v2.1.1 · 单机', { exact: true })).toBeVisible()
 })
 
 test('可导出空间数据且不包含 private 留言', async ({ page }) => {
@@ -22,15 +23,13 @@ test('可导出空间数据且不包含 private 留言', async ({ page }) => {
     }
   })
 
-  await page.goto('/')
-
-  await page.getByLabel('发到屏上').fill('只有我自己能看到')
-  await page.getByRole('button', { name: '仅自己' }).click()
-  await page.getByRole('button', { name: '发到屏上' }).click()
+  await openMessages(page)
+  await sendMessage(page, '只有我自己能看到', { visibility: '仅自己' })
   await expect(page.getByText('只有我自己能看到')).toBeVisible()
 
+  await page.goto('/s/dorm-301/settings')
   const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: '导出空间数据（JSON）' }).click()
+  await page.getByRole('button', { name: /导出空间数据（JSON）/ }).click()
   const download = await downloadPromise
 
   expect(download.suggestedFilename()).toMatch(/^third-screen-.+\.json$/)

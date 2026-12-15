@@ -1,21 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import type { BlockInstance, WidgetProps } from '../core/spec/types'
-import { localDateKey } from '../core/dates'
-import { formatMinute } from '../core/agenda'
-import { notebookIndicator, paginateText, NOTEBOOK_AUTOSAVE_MS } from '../core/notebook'
-import { CITIES } from '../core/weather'
+import type { BlockInstance, WidgetProps } from '../../core/spec/types'
+import { localDateKey } from '../../core/dates'
+import { formatMinute } from '../../core/agenda'
+import { notebookIndicator, paginateText, NOTEBOOK_AUTOSAVE_MS } from '../../core/notebook'
+import { CITIES } from '../../core/weather'
 import {
   importAlbumPhotos,
   removeAlbumAsset,
   useAlbumAssets,
   useThumbUrls,
-} from '../data/client/albums'
-import { useCalendarEvents } from '../data/client/calendarEvents'
-import { clearDrawing } from '../data/client/drawings'
-import { useNotebook } from '../data/client/notebooks'
-import { usePhotoWallSelection } from '../data/client/photoWall'
-import { useTodos } from '../data/client/todos'
-import { PhotoSendPanel } from './PhotoSendPanel'
+} from '../../data/client/albums'
+import { useCalendarEvents } from '../../data/client/calendarEvents'
+import { clearDrawing } from '../../data/client/drawings'
+import { useNotebook } from '../../data/client/notebooks'
+import { usePhotoWallSelection } from '../../data/client/photoWall'
+import { useTodos } from '../../data/client/todos'
+import { PhotoSendPanel } from '../PhotoSendPanel'
 
 type FieldKind = 'text' | 'number' | 'toggle' | 'select' | 'textarea'
 
@@ -434,13 +434,13 @@ export function Field({
   value: WidgetProps[string] | undefined
   onChange: (value: string | number | boolean) => void
 }) {
-  const label = <span className="text-[11px] text-[var(--muted)]">{field.label}</span>
+  const label = <span className="text-xs text-[var(--muted)]">{field.label}</span>
   const inputClass =
-    'mt-1 min-h-9 w-full rounded-lg border border-[var(--surface)] bg-[var(--bg)] px-2 text-sm text-[var(--text)] outline-none focus:border-[var(--accent)]'
+    'mt-1 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2 text-sm text-[var(--text)] outline-none focus:border-[var(--accent)]'
 
   if (field.kind === 'toggle') {
     return (
-      <label className="flex min-h-9 items-center gap-2 text-sm text-[var(--text)]">
+      <label className="flex min-h-11 items-center gap-2 text-sm text-[var(--text)]">
         <input
           type="checkbox"
           checked={value === true}
@@ -503,7 +503,7 @@ export function Field({
           onChange={(event) => onChange(event.target.value)}
           className={`${inputClass} resize-none`}
         />
-        <span className="mt-1 block text-right text-[10px] text-[var(--muted)]">
+        <span className="mt-1 block text-right text-xs text-[var(--muted)]">
           {String(value ?? '').length}/{field.maxLength ?? 60}
         </span>
       </label>
@@ -545,14 +545,14 @@ function DataEditor({ block }: { block: BlockInstance }) {
   }
   if (block.widget === 'voice-note') {
     return (
-      <div className="mt-3 border-t border-[var(--surface)] pt-3 text-[11px] leading-relaxed text-[var(--muted)]">
+      <div className="mt-4 text-xs leading-relaxed text-[var(--muted)]">
         在预览区点“录音”开始，只在用户点击时申请麦克风；音频只存本机，不同步、不导出。
       </div>
     )
   }
   if (block.widget === 'chat-wall') {
     return (
-      <div className="mt-3 border-t border-[var(--surface)] pt-3 text-[11px] leading-relaxed text-[var(--muted)]">
+      <div className="mt-4 text-xs leading-relaxed text-[var(--muted)]">
         与信息板共用空间留言；按时间正序展示，private 留言不会进入屏端与导出。
       </div>
     )
@@ -574,21 +574,21 @@ function DataEditor({ block }: { block: BlockInstance }) {
   }
   if (block.widget === 'timer') {
     return (
-      <div className="mt-3 border-t border-[var(--surface)] pt-3 text-[11px] leading-relaxed text-[var(--muted)]">
+      <div className="mt-4 text-xs leading-relaxed text-[var(--muted)]">
         计时需在屏端点击开始/暂停；控制端只改配置，不远程启动。
       </div>
     )
   }
   if (block.widget === 'weather') {
     return (
-      <div className="mt-3 border-t border-[var(--surface)] pt-3 text-[11px] leading-relaxed text-[var(--muted)]">
+      <div className="mt-4 text-xs leading-relaxed text-[var(--muted)]">
         只使用内置城市表，不读取定位；网络不可用时显示缓存或空态。
       </div>
     )
   }
   if (block.widget === 'daily-quote') {
     return (
-      <div className="mt-3 border-t border-[var(--surface)] pt-3 text-[11px] leading-relaxed text-[var(--muted)]">
+      <div className="mt-4 text-xs leading-relaxed text-[var(--muted)]">
         句子来自本机内置句库，不联网、不调用模型。
       </div>
     )
@@ -604,10 +604,10 @@ function AlbumDataEditor({ albumId }: { albumId: string }) {
 
   return (
     <>
-      <div className="mt-3 border-t border-[var(--surface)] pt-3">
+      <div className="mt-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[11px] text-[var(--muted)]">本机照片 · {assets.length} 张</p>
-          <label className="min-h-8 cursor-pointer rounded-full bg-[var(--accent)] px-3 text-[11px] font-medium leading-8 text-[var(--bg)]">
+          <p className="text-xs text-[var(--muted)]">本机照片 · {assets.length} 张</p>
+          <label className="min-h-11 cursor-pointer rounded-full bg-[var(--accent)] px-3 text-xs font-medium  text-[var(--bg)]">
             {busy ? '导入中…' : '选择照片'}
             <input
               type="file"
@@ -633,11 +633,11 @@ function AlbumDataEditor({ albumId }: { albumId: string }) {
         </div>
 
         {!persistent ? (
-          <p className="mt-2 text-[10px] text-[var(--warn)]">存储不可用，照片只在本次会话。</p>
+          <p className="mt-2 text-xs text-[var(--warn)]">存储不可用，照片只在本次会话。</p>
         ) : null}
-        {notice ? <p className="mt-1 text-[10px] text-[var(--muted)]">{notice}</p> : null}
+        {notice ? <p className="mt-1 text-xs text-[var(--muted)]">{notice}</p> : null}
         {status === 'error' ? (
-          <p className="mt-2 text-[10px] text-[var(--danger)]">读取照片失败。</p>
+          <p className="mt-2 text-xs text-[var(--danger)]">读取照片失败。</p>
         ) : null}
 
         <div className="mt-2 grid grid-cols-4 gap-2">
@@ -646,7 +646,7 @@ function AlbumDataEditor({ albumId }: { albumId: string }) {
               key={asset.id}
               type="button"
               onClick={() => void removeAlbumAsset(albumId, asset.id)}
-              className="relative aspect-square overflow-hidden rounded-lg bg-[var(--surface)]"
+              className="relative aspect-square overflow-hidden rounded-xl bg-[var(--surface)]"
               aria-label={`删除 ${asset.name}`}
             >
               {thumbs[asset.id] ? (
@@ -656,7 +656,7 @@ function AlbumDataEditor({ albumId }: { albumId: string }) {
           ))}
         </div>
         {assets.length === 0 && status === 'ready' ? (
-          <p className="mt-2 text-[10px] text-[var(--muted)]">还没有照片。</p>
+          <p className="mt-2 text-xs text-[var(--muted)]">还没有照片。</p>
         ) : null}
       </div>
 
@@ -673,9 +673,9 @@ function PhotoWallDataEditor({ albumId, maxPhotos }: { albumId: string; maxPhoto
 
   return (
     <>
-      <div className="mt-3 border-t border-[var(--surface)] pt-3">
+      <div className="mt-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[11px] text-[var(--muted)]">
+          <p className="text-xs text-[var(--muted)]">
             已选 {selected.size} / {maxPhotos} 张 · 只存本机
           </p>
         </div>
@@ -690,7 +690,7 @@ function PhotoWallDataEditor({ albumId, maxPhotos }: { albumId: string; maxPhoto
                 aria-pressed={active}
                 aria-label={`${active ? '取消' : '选择'} ${asset.name}`}
                 onClick={() => void toggle(asset.id, maxPhotos)}
-                className={`relative aspect-square overflow-hidden rounded-lg bg-[var(--surface)] ${
+                className={`relative aspect-square overflow-hidden rounded-xl bg-[var(--surface)] ${
                   active ? 'ring-2 ring-[var(--accent)]' : ''
                 }`}
               >
@@ -703,7 +703,7 @@ function PhotoWallDataEditor({ albumId, maxPhotos }: { albumId: string; maxPhoto
         </div>
 
         {assets.length === 0 && status === 'ready' ? (
-          <p className="mt-2 text-[10px] text-[var(--muted)]">相册里还没有照片，先在相册组件导入。</p>
+          <p className="mt-2 text-xs text-[var(--muted)]">相册里还没有照片，先在相册组件导入。</p>
         ) : null}
       </div>
 
@@ -716,8 +716,8 @@ function DrawingDataEditor({ drawingId }: { drawingId: string }) {
   const [busy, setBusy] = useState(false)
 
   return (
-    <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--surface)] pt-3">
-      <p className="text-[11px] leading-relaxed text-[var(--muted)]">
+    <div className="mt-4 flex items-center justify-between gap-2">
+      <p className="text-xs leading-relaxed text-[var(--muted)]">
         在预览画板上直接画；笔迹整幅同步，单幅 ≤ 24 KB。
       </p>
       <button
@@ -728,7 +728,7 @@ function DrawingDataEditor({ drawingId }: { drawingId: string }) {
           await clearDrawing(drawingId)
           setBusy(false)
         }}
-        className="min-h-8 shrink-0 rounded-full border border-[var(--bg)] px-3 text-[11px] text-[var(--danger)] disabled:opacity-40"
+        className="min-h-11 shrink-0 rounded-full border border-[var(--bg)] px-3 text-xs text-[var(--danger)] disabled:opacity-40"
       >
         清空
       </button>
@@ -741,14 +741,14 @@ function TodoDataEditor({ listId }: { listId: string }) {
   const [draft, setDraft] = useState('')
 
   return (
-    <div className="mt-3 border-t border-[var(--surface)] pt-3">
+    <div className="mt-4">
       <div className="flex gap-2">
         <input
           value={draft}
           maxLength={40}
           onChange={(event) => setDraft(event.target.value)}
           placeholder="添加一条待办"
-          className="min-h-9 flex-1 rounded-lg border border-[var(--surface)] bg-[var(--bg)] px-2 text-sm text-[var(--text)] outline-none focus:border-[var(--accent)]"
+          className="min-h-11 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2 text-sm text-[var(--text)] outline-none focus:border-[var(--accent)]"
         />
         <button
           type="button"
@@ -757,14 +757,14 @@ function TodoDataEditor({ listId }: { listId: string }) {
             await add(draft)
             setDraft('')
           }}
-          className="min-h-9 rounded-full bg-[var(--accent)] px-3 text-[11px] font-medium text-[var(--bg)] disabled:opacity-40"
+          className="min-h-11 rounded-full bg-[var(--accent)] px-3 text-xs font-medium text-[var(--bg)] disabled:opacity-40"
         >
           添加
         </button>
       </div>
 
       {status === 'error' ? (
-        <p className="mt-2 text-[10px] text-[var(--danger)]">读取待办失败。</p>
+        <p className="mt-2 text-xs text-[var(--danger)]">读取待办失败。</p>
       ) : null}
 
       <ul className="mt-2 space-y-1">
@@ -776,7 +776,7 @@ function TodoDataEditor({ listId }: { listId: string }) {
             <button
               type="button"
               onClick={() => void remove(item.id)}
-              className="text-[10px] text-[var(--danger)]"
+              className="text-xs text-[var(--danger)]"
             >
               删除
             </button>
@@ -784,7 +784,7 @@ function TodoDataEditor({ listId }: { listId: string }) {
         ))}
       </ul>
       {items.length > 10 ? (
-        <p className="mt-1 text-[10px] text-[var(--muted)]">还有 {items.length - 10} 条…</p>
+        <p className="mt-1 text-xs text-[var(--muted)]">还有 {items.length - 10} 条…</p>
       ) : null}
     </div>
   )
@@ -819,34 +819,34 @@ function CalendarDataEditor() {
   const canAdd = title.trim().length > 0 && !timeError
 
   return (
-    <div className="mt-3 border-t border-[var(--surface)] pt-3">
+    <div className="mt-4">
       <div className="flex flex-wrap gap-2">
         <input
           type="date"
           value={date}
           onChange={(event) => setDate(event.target.value)}
-          className="min-h-9 rounded-lg border border-[var(--surface)] bg-[var(--bg)] px-2 text-xs text-[var(--text)]"
+          className="min-h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2 text-xs text-[var(--text)]"
         />
         <input
           value={title}
           maxLength={20}
           onChange={(event) => setTitle(event.target.value)}
           placeholder="事件标题"
-          className="min-h-9 min-w-0 flex-1 rounded-lg border border-[var(--surface)] bg-[var(--bg)] px-2 text-sm text-[var(--text)] outline-none focus:border-[var(--accent)]"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2 text-sm text-[var(--text)] outline-none focus:border-[var(--accent)]"
         />
         <input
           type="time"
           value={start}
           onChange={(event) => setStart(event.target.value)}
           aria-label="开始时间（留空为全天）"
-          className="min-h-9 rounded-lg border border-[var(--surface)] bg-[var(--bg)] px-2 text-xs text-[var(--text)]"
+          className="min-h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2 text-xs text-[var(--text)]"
         />
         <input
           type="time"
           value={end}
           onChange={(event) => setEnd(event.target.value)}
           aria-label="结束时间（留空为全天）"
-          className="min-h-9 rounded-lg border border-[var(--surface)] bg-[var(--bg)] px-2 text-xs text-[var(--text)]"
+          className="min-h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2 text-xs text-[var(--text)]"
         />
         <button
           type="button"
@@ -859,19 +859,19 @@ function CalendarDataEditor() {
             }
             setTitle('')
           }}
-          className="min-h-9 rounded-full bg-[var(--accent)] px-3 text-[11px] font-medium text-[var(--bg)] disabled:opacity-40"
+          className="min-h-11 rounded-full bg-[var(--accent)] px-3 text-xs font-medium text-[var(--bg)] disabled:opacity-40"
         >
           添加
         </button>
       </div>
 
-      {timeError ? <p className="mt-1 text-[10px] text-[var(--danger)]">{timeError}</p> : null}
-      <p className="mt-1 text-[10px] text-[var(--muted)]">
+      {timeError ? <p className="mt-1 text-xs text-[var(--danger)]">{timeError}</p> : null}
+      <p className="mt-1 text-xs text-[var(--muted)]">
         日历与日程共用同一份事件；留空时间即为全天。
       </p>
 
       {status === 'error' ? (
-        <p className="mt-2 text-[10px] text-[var(--danger)]">读取日历失败。</p>
+        <p className="mt-2 text-xs text-[var(--danger)]">读取日历失败。</p>
       ) : null}
 
       <ul className="mt-2 space-y-1">
@@ -889,7 +889,7 @@ function CalendarDataEditor() {
             <button
               type="button"
               onClick={() => void remove(event.id)}
-              className="shrink-0 text-[10px] text-[var(--danger)]"
+              className="shrink-0 text-xs text-[var(--danger)]"
             >
               删除
             </button>
@@ -913,11 +913,15 @@ function NotebookDataEditor({
   const [draft, setDraft] = useState('')
   const [loaded, setLoaded] = useState(false)
   const latest = useRef({ draft: '', title })
+  // 深链直接进数据页时用户可能先输入：加载回来不能把刚敲的字覆盖掉。
+  const touched = useRef(false)
 
   useEffect(() => {
     if (status !== 'ready' || loaded) return
-    setDraft(text)
-    latest.current = { draft: text, title }
+    if (!touched.current) {
+      setDraft(text)
+      latest.current = { draft: text, title }
+    }
     setLoaded(true)
   }, [loaded, status, text, title])
 
@@ -945,22 +949,70 @@ function NotebookDataEditor({
   const pages = paginateText(draft, pageSize)
 
   return (
-    <div className="mt-3 border-t border-[var(--surface)] pt-3">
+    <div className="mt-4">
       <textarea
         value={draft}
         maxLength={20_000}
         rows={6}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => {
+          touched.current = true
+          setDraft(event.target.value)
+        }}
         placeholder="在这里写下正文；只保存在本机"
-        className="w-full resize-y rounded-lg border border-[var(--surface)] bg-[var(--bg)] p-2 text-sm leading-relaxed text-[var(--text)] outline-none focus:border-[var(--accent)]"
+        className="w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-2 text-sm leading-relaxed text-[var(--text)] outline-none focus:border-[var(--accent)]"
       />
-      <div className="mt-1 flex justify-between text-[10px] text-[var(--muted)]">
+      <div className="mt-1 flex justify-between text-xs text-[var(--muted)]">
         <span>{draft.length}/20000 字</span>
         <span>{notebookIndicator(0, pages.length) || '空白'}</span>
       </div>
       {status === 'error' ? (
-        <p className="mt-1 text-[10px] text-[var(--danger)]">读取记事本失败。</p>
+        <p className="mt-1 text-xs text-[var(--danger)]">读取记事本失败。</p>
       ) : null}
     </div>
   )
 }
+
+/** 数据页标题：按组件类型给一个可读名字（P7）。 */
+export const DATA_PAGE_TITLE: Record<string, string> = {
+  todo: '待办清单',
+  calendar: '日历事件',
+  agenda: '日程',
+  album: '相册照片',
+  'photo-wall': '照片墙',
+  notebook: '记事本正文',
+  drawing: '画板',
+  'voice-note': '语音',
+  timer: '计时状态',
+  weather: '天气设置',
+  'daily-quote': '每日一句',
+  'chat-wall': '聊天墙',
+  board: '信息板',
+  note: '便签',
+  list: '清单',
+  metric: '数字',
+  clock: '时钟',
+  presence: '在场',
+  qr: '二维码',
+}
+
+const WIDGETS_WITH_DATA = new Set([
+  'todo',
+  'calendar',
+  'agenda',
+  'album',
+  'photo-wall',
+  'notebook',
+  'drawing',
+  'voice-note',
+  'chat-wall',
+  'timer',
+  'weather',
+  'daily-quote',
+])
+
+export function hasDataEditor(widget: string): boolean {
+  return WIDGETS_WITH_DATA.has(widget)
+}
+
+/** private/local 内容只存本机：数据页要明确写出来，避免被当成云端同步。 */
+export const PRIVATE_WIDGETS = new Set(['album', 'photo-wall', 'notebook', 'drawing', 'voice-note'])
