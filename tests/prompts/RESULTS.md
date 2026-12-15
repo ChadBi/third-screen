@@ -1,112 +1,111 @@
-# 一句话造屏 prompt 回归结果（40 条 / DSL v2）
+# 一句话造屏 prompt 回归结果（40 条 / DSL v2 / 真实模型）
 
-> 运行时间：2026-12-15 10:37（Asia/Shanghai）
-> 环境：本地 `wrangler dev` + `AI_MOCK=1`（**未调用真实模型**，原因见第 2 节）
-> 结果：**40 / 40 通过（100%）**，P95 **35 ms**
-> 原始数据：[results.json](results.json)（`mode: "mock"`）
+> 运行时间：2026-12-15 11:55（Asia/Shanghai）
+> 模型：`deepseek-v4.1-flash`（`https://api-cn.wegoo.site/v1`，真实调用，非 mock）
+> 结果：**35 / 40 通过（87.5%）**，P95 **2387 ms**
+> 原始数据：[results.json](results.json)（`mode: "real"`）
 > 用例定义：[cases.mjs](cases.mjs)；脚本：[run-prompts.mjs](../../scripts/run-prompts.mjs)
 
-## 1. 本轮做了什么
+## 1. 结论
 
-- 用例由 26 条扩到 **40 条**：32 条 build（覆盖 14 个主力组件，含 2 条组合指令）+ 8 条 modify。
-- 判定不再只判「HTTP 200 有 doc」，而是**逐条校验语义**：
-  - build：返回的 `doc.blocks` 必须包含期望组件（组合指令要求多个组件同时命中）。
-  - modify：目标字段必须真的变化（`title` / `theme` / `accent` / `density` / `fontScale` / `clock.hour12`），且块数量不变。
-- mock 补齐 `agenda` / `daily-quote` / `chat-wall` / `drawing` / `voice-note` / `photo-wall` 六个组件与一组新 patch 操作，保证同一套 40 条既能在 mock 单测里跑，也能在真实模型下跑。
-- `#6 做个家庭照片墙` 的期望由 `album` 改为 `photo-wall`：聊天墙/照片墙在 v2.1/v2.2 已是独立组件，旧映射会把两张照片的拼贴做成轮播相册。
+- 协议、编译、校验、缓存链路在真实模型下全部跑通：40 条请求都没有 5xx，没有超时，没有非法 JSON 导致整屏失败（唯一 422 是强调色越界，属于策略校验按设计拦截）。
+- 失败 5 条，集中在**修改类指令**（8 条 modify 里 4 条不达标）与 1 条**组件歧义**（`最近留言` 被理解为聊天墙）。
+- 生成类（32 条 build）通过 31 条，达到「一句话出屏」的可用水平；真正的短板是「按我说的改」。
 
-## 2. 真实模型：本轮**没有**跑通（阻塞项）
+## 2. 环境与复跑
 
-用提供的 key 直连供应商接口，无论 `/v1/chat/completions` 还是 `/v1/models`、无论换哪个模型名，都返回：
-
-```json
-{"error":{"code":"group_access_denied","message":"此 API 密钥无权使用当前分组，请在控制台选择有权限的分组","type":"invalid_request_error"}}
-```
-
-`http: 403`。即：**key 本身有效（不是 401 无效密钥），但该令牌所属分组没有模型调用权限**，需要在供应商控制台给这个令牌换到有权限的分组（或换一个有额度的 key）。
-
-第二个阻塞项：本机 `workerd` 出网只能走代理，`wrangler dev` 的 `fetch` 不走该代理，所以本地 Worker 请求外部 API 一律等到 45 秒超时（`/api/v2/weather` 同样 504，可复现）。这条只在本地沙箱成立，部署到 Cloudflare 后不存在。
-
-结论：**真实模型的通过率与 P95 目前没有数据，不能用 mock 的 100% / 35 ms 代替**。
-
-## 3. 判定口径
-
-- 技术通过：HTTP 200，`doc` 通过六层校验，且命中第 1 节的语义断言。
-- `AI_RATE_PER_MIN` 需放到 ≥ 40 才能一次跑完 40 条（默认 20/分钟会在第 21 条开始返回 429 `rate_limited`）。这是回归专用配置，生产仍用默认值。
-- 复跑命令：
+- 本机 `wrangler dev` 起 Worker（真实 `AI_API_KEY` 只写在 `.dev.vars`，跑完删除，未入仓）。
+- 本沙箱的 `workerd` 出网不走 HTTP 代理，直连供应商会 45 秒超时；因此本轮把一个本机 Node relay（`127.0.0.1:8899`）设为 `AI_BASE_URL`，由它用 `NODE_USE_ENV_PROXY=1` 转发到真实供应商。**请求体、模型、参数与线上完全一致**，relay 只做转发，不修改内容、不落盘、不回显密钥。
+- `AI_RATE_PER_MIN=200`（默认 20/分钟会在第 21 条开始 429）。
+- 复跑：
 
 ```bash
-# mock（无需密钥）
-printf 'ENVIRONMENT=development\nAI_MOCK=1\nAI_RATE_PER_MIN=200\n' > .dev.vars
+# .dev.vars：ENVIRONMENT=development / AI_RATE_PER_MIN=200 /
+#           AI_BASE_URL / AI_MODEL / AI_API_KEY（真实密钥，不写 AI_MOCK）
 pnpm dev:api
-PROMPT_MODE=mock pnpm test:prompts
-
-# 真实模型（需要可用密钥，且限制在有模型权限的分组）
-# .dev.vars 里写 AI_API_KEY / AI_BASE_URL / AI_MODEL，不写 AI_MOCK
-PROMPT_MODE=real pnpm test:prompts
+PROMPT_MODE=real PROMPT_MODEL=deepseek-v4.1-flash pnpm test:prompts
 ```
 
-## 4. 逐条记录
+> 变更记录：同一把 key 在上一轮返回 `403 group_access_denied`（「此 API 密钥无权使用当前分组」）；令牌换到有模型权限的分组后，`/v1/models` 与 `/v1/chat/completions` 均返回 200。
 
-| # | Prompt | 期望 | 技术 | 耗时(ms) | 实际组件 |
+## 3. 失败明细与根因
+
+| # | Prompt | 现象 | 根因判断 |
+|---|---|---|---|
+| 9 | 显示最近留言 | 返回 `chat-wall`，用例期望 `board` | **用例口径存疑**：`chat-wall` 的 `ai.when` 写的就是「按时间看最近的公共留言」，模型的映射符合组件目录。要么接受两者，要么把用例改成明确指向信息板（如「玄关信息板显示最近留言」） |
+| 33 | 把留言放大一点 | 200，但 `fontScale` 与原文档一致 | 模型返回的 patch 没有命中 `/fontScale`（写成对块 props 的修改或同值替换）。patch 路径约束在报错时才会回喂修复轮，**静默不改目标字段不会触发修复**，这是当前链路的空档 |
+| 37 | 换成夜间主题 | 200，但 `theme.id` 仍是 `dorm-night` | 同 33：patch 应用后目标字段未变；「夜间主题」与当前主题同值时尤其容易被判成无需修改 |
+| 38 | 强调色换成蓝色 | 422 `AI 策略 · theme.accent: AI 的强调色必须来自主题候选色` | 模型给了自定义蓝，不在该主题候选色里。校验按设计拦截（未落库、未上屏），但**修改类 prompt 没有把候选色列给模型**，只用一句话要求「必须是候选色」 |
+| 39 | 时钟改成 12 小时制 | 200，但 `clock.props.hour12` 未变 | 同 33：patch 未命中目标字段 |
+
+三条「静默不改」（33 / 37 / 39）指向同一个可修的问题：**patch 通过校验但目标字段没变时，应该再走一轮修复或明确报错**，而不是把「没改」当成功返回。这不在本 PR 范围，已记入待办。
+
+## 4. 判定口径
+
+- build：`doc.blocks` 必须包含用例声明的组件（组合指令要求多个同时命中）。
+- modify：目标字段必须真的变化（`title` / `theme` / `accent` / `density` / `fontScale` / `clock.hour12`），且块数量不变。
+- 两者都要求 HTTP 200 且 `doc` 通过六层校验。
+
+## 5. 逐条记录
+
+| # | Prompt | 期望 | 结果 | 耗时(ms) | 实际组件 / 失败原因 |
 |---|---|---|---|---|---|
-| 1 | 现在几点？ | clock | 通过 | 33 | clock |
-| 2 | 做一个大时钟，显示日期和星期 | clock | 通过 | 22 | clock |
-| 3 | 玄关放一块大时钟 | clock | 通过 | 23 | clock |
-| 4 | 轮播我们的照片 | album | 通过 | 39 | album + clock |
-| 5 | 放一张合照当相框 | album | 通过 | 22 | album + clock |
-| 6 | 做个家庭照片墙 | photo-wall | 通过 | 23 | photo-wall + clock |
-| 7 | 玄关放一块家庭信息板，写一句欢迎回家 | board | 通过 | 32 | board + clock |
-| 8 | 把明天停水的通知放上去 | board | 通过 | 24 | board + clock |
-| 9 | 显示最近留言 | board | 通过 | 29 | board + clock |
-| 10 | 把今天要做的事放上去 | todo | 通过 | 21 | todo + clock |
-| 11 | 显示待办清单，完成的打勾 | todo | 通过 | 21 | todo + clock |
-| 12 | 列一下出门要带的东西 | todo | 通过 | 20 | todo + clock |
-| 13 | 显示这个月的日历 | calendar | 通过 | 22 | calendar + clock |
-| 14 | 玄关放个月历 | calendar | 通过 | 27 | calendar + clock |
-| 15 | 把考试日期标出来 | calendar | 通过 | 23 | calendar + clock |
-| 16 | 放一个记事本 | notebook | 通过 | 23 | notebook |
-| 17 | 做一个留言本 | notebook | 通过 | 20 | notebook |
-| 18 | 显示我写的那页 | notebook | 通过 | 21 | notebook |
-| 19 | 晚饭吃什么，投个票 | vote | 通过 | 27 | vote + clock |
-| 20 | 距离考研还有多少天 | countdown | 通过 | 35 | countdown + clock |
-| 21 | 做个 25 分钟专注计时 | timer | 通过 | 27 | timer + clock |
-| 22 | 把本周值日表放上去 | list | 通过 | 27 | list + clock |
-| 23 | 今天天气怎么样 | weather | 通过 | 20 | weather + clock |
-| 24 | 显示今天的日程安排，按时间排 | agenda | 通过 | 19 | agenda + clock |
-| 25 | 把明天的课表放上去 | agenda | 通过 | 19 | agenda + clock |
-| 26 | 每天早上显示一句正能量的话 | daily-quote | 通过 | 22 | daily-quote + clock |
-| 27 | 做个家庭聊天墙，把大家的话贴上去 | chat-wall | 通过 | 20 | chat-wall + clock |
-| 28 | 放一块白板，可以随手涂鸦 | drawing | 通过 | 21 | drawing + clock |
-| 29 | 留一条语音给室友 | voice-note | 通过 | 24 | voice-note + clock |
-| 30 | 床头放个语音便签 | voice-note | 通过 | 19 | voice-note + clock |
-| 31 | 工位上要一个大时钟和一个番茄钟 | clock + timer | 通过 | 20 | timer + clock |
-| 32 | 宿舍门口：信息板加今日天气 | board + weather | 通过 | 21 | board + clock + weather |
-| 33 | 把留言放大一点 | modify: fontScale | 通过 | 37 | 只改 fontScale |
-| 34 | 换个配色，暖一点 | modify: theme | 通过 | 21 | 只改 theme.id |
-| 35 | 考试周模式，东西少一点 | modify: density | 通过 | 34 | 只改 density |
-| 36 | 把标题改成「欢迎回家」 | modify: title | 通过 | 23 | 只改 title |
-| 37 | 换成夜间主题 | modify: theme | 通过 | 34 | 只改 theme.id |
-| 38 | 强调色换成蓝色 | modify: accent | 通过 | 28 | 只改 theme.accent |
-| 39 | 时钟改成 12 小时制 | modify: clock.hour12 | 通过 | 22 | 只改 clock props |
-| 40 | 把字号调到 1.2 倍 | modify: fontScale | 通过 | 22 | 只改 fontScale |
+| 1 | 现在几点？ | clock | 通过 | 1018 | clock |
+| 2 | 做一个大时钟，显示日期和星期 | clock | 通过 | 1009 | clock |
+| 3 | 玄关放一块大时钟 | clock | 通过 | 934 | clock |
+| 4 | 轮播我们的照片 | album | 通过 | 1156 | album |
+| 5 | 放一张合照当相框 | album | 通过 | 1215 | album |
+| 6 | 做个家庭照片墙 | photo-wall | 通过 | 5819 | photo-wall |
+| 7 | 玄关放一块家庭信息板，写一句欢迎回家 | board | 通过 | 1379 | note + board |
+| 8 | 把明天停水的通知放上去 | board | 通过 | 1235 | board |
+| 9 | 显示最近留言 | board | 失败 | 1114 | chat-wall **缺少组件 board** |
+| 10 | 把今天要做的事放上去 | todo | 通过 | 1059 | todo |
+| 11 | 显示待办清单，完成的打勾 | todo | 通过 | 1200 | todo |
+| 12 | 列一下出门要带的东西 | todo | 通过 | 1122 | todo |
+| 13 | 显示这个月的日历 | calendar | 通过 | 1162 | calendar |
+| 14 | 玄关放个月历 | calendar | 通过 | 1314 | calendar |
+| 15 | 把考试日期标出来 | calendar | 通过 | 1152 | calendar |
+| 16 | 放一个记事本 | notebook | 通过 | 1143 | notebook |
+| 17 | 做一个留言本 | notebook | 通过 | 1063 | notebook |
+| 18 | 显示我写的那页 | notebook | 通过 | 1015 | notebook |
+| 19 | 晚饭吃什么，投个票 | vote | 通过 | 1214 | vote |
+| 20 | 距离考研还有多少天 | countdown | 通过 | 1085 | countdown + note |
+| 21 | 做个 25 分钟专注计时 | timer | 通过 | 1136 | timer |
+| 22 | 把本周值日表放上去 | list | 通过 | 2387 | note + list |
+| 23 | 今天天气怎么样 | weather | 通过 | 2300 | weather + note |
+| 24 | 显示今天的日程安排，按时间排 | agenda | 通过 | 1410 | clock + agenda |
+| 25 | 把明天的课表放上去 | agenda | 通过 | 1463 | clock + agenda |
+| 26 | 每天早上显示一句正能量的话 | daily-quote | 通过 | 1207 | daily-quote |
+| 27 | 做个家庭聊天墙，把大家的话贴上去 | chat-wall | 通过 | 3103 | board + chat-wall |
+| 28 | 放一块白板，可以随手涂鸦 | drawing | 通过 | 1092 | drawing |
+| 29 | 留一条语音给室友 | voice-note | 通过 | 1127 | voice-note |
+| 30 | 床头放个语音便签 | voice-note | 通过 | 1260 | voice-note |
+| 31 | 工位上要一个大时钟和一个番茄钟 | clock + timer | 通过 | 1295 | clock + timer |
+| 32 | 宿舍门口：信息板加今日天气 | board + weather | 通过 | 1515 | board + weather |
+| 33 | 把留言放大一点 | modify: fontScale | 失败 | 938 | clock + note **字段 fontScale 未变化** |
+| 34 | 换个配色，暖一点 | modify: theme | 通过 | 839 | clock + note |
+| 35 | 考试周模式，东西少一点 | modify: density | 通过 | 1804 | clock + note |
+| 36 | 把标题改成「欢迎回家」 | modify: title | 通过 | 834 | clock + note |
+| 37 | 换成夜间主题 | modify: theme | 失败 | 857 | clock + note **字段 theme 未变化** |
+| 38 | 强调色换成蓝色 | modify: accent | 失败 | 1860 | — **模型返回的屏不合法：AI 策略 · theme.accent: AI 的强调色必须来自主题候选色** |
+| 39 | 时钟改成 12 小时制 | modify: clock.hour12 | 失败 | 1737 | clock + note **字段 clock.hour12 未变化** |
+| 40 | 把字号调到 1.2 倍 | modify: fontScale | 通过 | 743 | clock + note |
 
-## 5. 汇总
+## 6. 与 mock 的对照
 
-| 指标 | 值 |
-|---|---|
-| 用例总数 | 40（build 32 / modify 8） |
-| 技术通过 | 40 / 40（100%，mock） |
-| P95 | 35 ms（mock） |
-| 14 个主力组件覆盖 | 14 / 14 |
-| modify 字段命中 | 8 / 8，且块数量全部不变 |
-| 真实模型通过率 / P95 | **无数据**（403 分组无权限，见第 2 节） |
+| 指标 | mock（2026-12-15 10:37） | 真实模型（本轮） |
+|---|---|---|
+| 通过 | 40 / 40（100%） | 35 / 40（87.5%） |
+| P95 | 35 ms | 2387 ms |
+| 失败 | 0 | 5（#9 #33 #37 #38 #39） |
 
-## 6. 已知边界
+mock 只能验证协议与映射；真实模型暴露的两个问题（modify 静默不改、候选色未列全）是 mock 永远发现不了的，这也是必须用真实模型跑门禁的原因。
 
-- 本轮验证的是协议、校验、编译、patch 与组件映射；mock 的输出由规则生成，**不能反映真实模型的拒答率、JSON 合法率与延迟**。
-- 真实模型延迟与超时策略见 D026（单次 45 秒上限），实际供应商 P95 仍需在密钥可用后复跑。
-- 12 条历史记录（v0.4 真实模型，20 条 100%、P95 35051 ms）与当前 v2 的 DSL v2 契约不同，只能作趋势参考，不能与上表合并统计。
+## 7. 已知边界
+
+- 单轮、单次运行，未做 3 轮重复；同一 prompt 的稳定性（抖动）还没有数据。
+- 延迟是「本机 relay + 供应商」的合成值，比直连线上 Worker 少一跳，P95 只能作数量级参考。
+- 人工可接受率未评：本轮只做技术判定（组件命中 / 字段生效 / 校验通过），没有逐条看文案好坏。
 
 ---
 
