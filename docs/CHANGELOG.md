@@ -46,7 +46,7 @@
 - E2E 全量：58 通过、2 失败；失败的两个相册用例（`m1-data-sync.spec.ts:77`、`m1-privacy.spec.ts:81`）在 `origin/develop` 基线上同样失败，原因是 `input[type=file]` 选择器同时命中相册上传与「照片上屏」两个输入，与本次后端切换无关，未在本分支改动该用例。
 - 本机浏览器端到端（Node 托管构建产物，Chromium）：建空间 424 ms、6 位码加入到首帧 886 ms、编辑器「应用」到屏端多出组件 75 ms。
 - 本机性能（20 个空间、40 条在线连接，单进程）：创建空间 p95 33.1 ms；快照读取 p95 1.1 ms；AI mock 编译 p95 21.1 ms；WS 广播 p95 3.7 ms；投递失败 0。目标为 API P95 < 100 ms、广播 < 50 ms。
-- Docker 镜像未在本机实测（环境无 Docker）：服务端单文件约 1.1 MB（含 sourcemap 约 3 MB）、前端 `dist` 约 856 KB，镜像预计以 `node:22-alpine` 为主；以 CI `docker build` 与镜像大小输出为准。
+- Docker：本机无 Docker，改由 CI `docker build` 实测；镜像 **244 MB**（`node:22-alpine` + 前端 `dist` 约 856 KB + 服务端单文件约 1.1 MB），容器 `/health` 冒烟通过。
 
 ## [2.1.1] - 2026-12-15
 
