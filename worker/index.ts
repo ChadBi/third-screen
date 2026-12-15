@@ -1,13 +1,8 @@
 import { classifyIntent } from '../src/ai/intent'
-import { compileDslText, patchDslText } from '../src/ai/compiler'
+import { compileDslText } from '../src/ai/compiler'
 import { mockCompileRaw, mockPatchRaw } from '../src/ai/mock'
-import {
-  AI_CATALOG_HASH,
-  buildCompileMessages,
-  buildPatchMessages,
-  buildPatchRepairMessages,
-  buildRepairMessages,
-} from '../src/ai/prompt'
+import { runModify, checkModifyProgress } from '../src/ai/modify'
+import { AI_CATALOG_HASH, buildCompileMessages, buildRepairMessages } from '../src/ai/prompt'
 import { AI_WHITELIST_VERSION } from '../src/ai/types'
 import type { ScreenDoc } from '../src/core/spec/types'
 import type { ValidationIssue } from '../src/core/spec/validate'
@@ -216,7 +211,13 @@ async function handleAiCompile(request: Request, env: Env): Promise<Response> {
 
   if (prepared.status === 'cached') {
     const cached = validateDoc(prepared.doc, { origin: 'ai' })
-    if (cached.ok) {
+    // 旧缓存可能来自「合法但没改」的 patch，modify 仍需做目标字段对比。
+    const cacheUsable =
+      cached.ok &&
+      (intent !== 'modify' ||
+        !currentDoc ||
+        checkModifyProgress(currentDoc, cached.doc, prompt).length === 0)
+    if (cacheUsable && cached.ok) {
       return json({
         intent,
         doc: cached.doc,
@@ -230,26 +231,14 @@ async function handleAiCompile(request: Request, env: Env): Promise<Response> {
   let doc: ScreenDoc
 
   if (intent === 'modify' && currentDoc) {
-    const first = await requestCompletion(
-      env,
-      buildPatchMessages(prompt, currentDoc),
-      mockPatchRaw(prompt, currentDoc),
+    const modify = await runModify(prompt, currentDoc, (messages) =>
+      requestCompletion(env, messages, mockPatchRaw(prompt, currentDoc)),
     )
-    if (!first.ok) return aiError(first.error)
-
-    let patched = patchDslText(currentDoc, first.raw)
-    if (!patched.ok) {
-      const repair = await requestCompletion(
-        env,
-        buildPatchRepairMessages(prompt, currentDoc, first.raw, formatIssues(patched.issues)),
-        mockPatchRaw(prompt, currentDoc),
-      )
-      if (!repair.ok) return aiError(repair.error)
-      patched = patchDslText(currentDoc, repair.raw)
+    if (!modify.ok) {
+      if (modify.kind === 'call') return aiError(modify.error)
+      return invalidDoc(modify.issues)
     }
-
-    if (!patched.ok) return invalidDoc(patched.issues)
-    doc = patched.doc
+    doc = modify.doc
   } else {
     const first = await requestCompletion(
       env,

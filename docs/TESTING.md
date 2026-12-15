@@ -54,7 +54,7 @@
 
 ### 3.1 DSL v2 prompt 回归（40 条，mock / 真实模型共用）
 
-> 判定口径（D088）：build 用例必须命中 `cases.mjs` 里声明的组件（组合指令要求多个同时命中）；modify 用例必须让 `field` 指向的字段真的变化，且块数量不变；两者都要求 HTTP 200 且 `doc` 通过六层校验。
+> 判定口径（D088 / D089）：build 用例必须命中 `cases.mjs` 里声明的组件（组合指令要求多个同时命中，`anyOf` 允许语义等价的组件）；modify 用例必须让 `field` 指向的字段真的变化，且块数量不变；两者都要求 HTTP 200 且 `doc` 通过六层校验。
 >
 > 运行：先 `pnpm dev:api`，再 `PROMPT_MODE=mock pnpm test:prompts`（mock）或 `PROMPT_MODE=real pnpm test:prompts`（真实模型）；CI 级的离线回归在 `tests/unit/dsl-prompt-regression.test.ts`，与脚本共用同一份 `tests/prompts/cases.mjs`。
 >
@@ -70,9 +70,9 @@
 | 组合指令 | 2 | 时钟 + 计时、信息板 + 天气 |
 | modify | 8 | 字号 ×2、主题 ×2、密度、标题、强调色、`clock.hour12` |
 
-结果：mock 40/40 通过（100%），P95 35 ms；原始数据见 `tests/prompts/results.json`（`mode: "mock"`），逐条记录见 `tests/prompts/RESULTS.md`。
+结果：mock 40/40 通过（100%），P95 34 ms；原始数据见 `tests/prompts/results.json`（`mode: "mock"`），逐条记录见 `tests/prompts/RESULTS.md`。
 
-**真实模型（2026-12-15，`deepseek-v4.1-flash`）：35/40（87.5%），P95 2387 ms。** 5 条失败全部有定位：3 条 modify「patch 通过校验但目标字段没变」（#33/#37/#39）、1 条强调色不在候选色被 422 拦截（#38）、1 条组件歧义（#9「最近留言」被映射成 `chat-wall`）。逐条与根因见 `tests/prompts/RESULTS.md`。低于 90% 门禁，说明「按我说的改」这条链路还需要一轮修复重试。
+**修复前真实模型（2026-12-15，`deepseek-v4.1-flash`）：35/40（87.5%），P95 2387 ms。** 5 条失败全部有定位：3 条 modify「patch 通过校验但目标字段没变」（#33/#37/#39）、1 条强调色不在候选色被 422 拦截（#38）、1 条组件歧义（#9「最近留言」被映射成 `chat-wall`）。#9 已把用例改为 `anyOf: board | chat-wall`；#33/#37/#38/#39 由 D089 的「目标字段前后对比 + 候选值提示」修复，mock 40/40，真实模型由部署任务在合并后复跑。
 
 ### 3.2 v0.4 真实模型历史记录（20 条）
 

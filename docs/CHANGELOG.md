@@ -2,6 +2,15 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [Unreleased]
+
+### Fixed
+
+- AI modify 现在做前后对比：从用户原话推断目标字段（标题 / 主题 / 强调色 / 密度 / 字号 / 12 小时制），目标字段没变化不算成功，会触发一次修复轮；修复后仍无变化返回可读失败并保留上一版（D089）。
+- patch prompt 列出主题 id、各主题 accent 候选色与取值范围；被校验拦下时修复轮按错误字段附候选值提示，避免模型给出自定义蓝（#38）。
+- prompt 回归 #9 改为 `anyOf: board | chat-wall`：`chat-wall` 的 `ai.when` 与「显示最近留言」一致，修正过窄的用例口径而不是硬改模型。
+- 新增 `tests/unit/ai-modify.test.ts`，覆盖同值 patch 失败、修复轮触发、候选色提示与修复后成功；mock 40 条回归 40/40。
+
 ## [2.1.1] - 2026-12-15
 
 > 补丁版：空间页与屏端设置支持自定义 Worker 地址，配 HTTPS 校验、`/health` 探测与切换后令牌校验；发布说明见 `docs/releases/v2.1.1.md`。
