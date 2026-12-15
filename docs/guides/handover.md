@@ -4,6 +4,10 @@
 > 读者：拿到这一版准备开始用、或准备继续投入的人
 > 写法约定：只写代码、Release 附件与实际检查能核对的事实；**没验证过的写「未验证」，没实现的写「未做」**，不把计划当结果。
 
+> **v2.2 部署方式变更（2026-12-15）**
+> 后端已从 Cloudflare Workers + Durable Objects 改为**单机全栈**：Node 22 同时托管前端 `dist`、API 与 WebSocket，SQLite（WAL）持久化，Caddy 自动 HTTPS，一条 `docker compose up -d` 上线；协议保持兼容，前端默认同源。`worker/` 与 `wrangler.jsonc` 已移到 `legacy/cloudflare/`，仅作历史参考、不参与构建。完整步骤见 [国内服务器部署指南](./server-deploy.md)。
+> 本文第 7 节保留 v2.1.1 的 Cloudflare 部署与真实模型验证记录，属于历史快照，**不再代表当前部署方式**。
+
 ---
 
 ## 1. 当前版本的整体状态
@@ -21,7 +25,7 @@
 | App 加入空间 | 已交付（真机未测） | App 首次打开二选一：单机模式，或输入控制端 6 位配对码加入空间；令牌存本机，重启自动重连；屏端设置可切换 / 退出空间。`src/pages/DisplayJoin.tsx`、D082 |
 | 照片 P2P 上屏 | 已交付（真机与弱网未测） | 控制端选图后点「发送照片到屏幕」，经同一空间的 P2P DataChannel 直传；最长边 1600px、JPEG 0.8、单张 ≤ 2 MB、64 KB 分块、SHA-256 校验与缺块补发；屏端落本机 IndexedDB，**不进云端、不进房间快照**。`src/core/photoTransfer.ts`、`src/pages/PhotoSendPanel.tsx`、D084 |
 | 夜间守护 | 已交付（真机未测） | 显示端按本机时段自动压暗，触摸唤醒，可选极简时钟与防烧屏位移；设置只存本机，不进 `ScreenDoc`、不同步。`src/renderer/use-night-mode.ts`、D083 |
-| 自定义服务器地址 | 已交付（真机未验证自建域名与证书） | 控制端「云端空间」、屏端「加入空间」与屏端设置可填自建 Worker 地址；只收 HTTPS、保存前探测 `/health`、切换后核验空间令牌、可恢复默认（`VITE_API_BASE`）。地址只存本机，不进 `ScreenDoc`、不同步、不导出。`src/core/api-base.ts`、`src/pages/ServerAddressPanel.tsx`、D086 |
+| 自定义服务器地址 | 已交付（真机未验证自建域名与证书） | 控制端「云端空间」、屏端「加入空间」与屏端设置可填自建服务器地址；默认与页面同源，只收 HTTPS、保存前探测 `/health`、切换后核验空间令牌、可恢复默认。地址只存本机，不进 `ScreenDoc`、不同步、不导出。`src/core/api-base.ts`、`src/pages/ServerAddressPanel.tsx`、D086 / D089 |
 | 鸿蒙 Web 壳 | 代码已入库，**未编译、未上机** | `harmony/` 为 Stage 工程，用 ArkWeb 加载打进 `rawfile/web/` 的 `dist`；未在 DevEco Studio 编译，全屏 / 常亮 / IndexedDB / 同步 / WebRTC 均未验证。`docs/specs/M3-harmony-shell.md` |
 | Android 显示端壳 | 已交付（debug 签名） | Capacitor 8.7.1，`minSdk 26` / `targetSdk 36`，包名 `com.chadbi.thirdscreen`；常亮、沉浸全屏、屏幕固定、开机自启在屏端设置里。`android/`、`docs/specs/M3-packaging.md` |
 
@@ -32,7 +36,7 @@
 | 项 | 数量 |
 |---|---|
 | 前端源码 `src/` | 197 个文件，26,232 行（`.ts` / `.tsx` / `.css`） |
-| Worker `worker/` | 8 个文件，1,245 行 |
+| 服务端 `server/`（v2.2） | Node 单机全栈：HTTP + WebSocket + SQLite + 静态托管；`legacy/cloudflare/worker/` 保留旧 Worker 8 个文件作参考 |
 | 测试代码 `tests/` | 72 个文件，10,346 行 |
 | 单元 / 集成测试 | 46 个 Vitest 文件，495 条用例（全部通过） |
 | E2E | 18 个 Playwright spec，60 条用例 |
@@ -43,8 +47,8 @@
 
 | 流水线 | 触发 | 内容 |
 |---|---|---|
-| `.github/workflows/ci.yml` | push 到 `develop` / `main` / `feature/**` 等，以及所有 PR | `quality`（lint / typecheck / test，`AI_MOCK=1`，不配任何密钥）、`budget`（build + `check:budget` 包体门禁）、`android`（Gradle 缓存 + 失败退避重试 + 双 ABI debug APK，上传 artifact） |
-| `.github/workflows/e2e.yml` | 定时（UTC 18:00，北京时间次日 02:00）与手动 | 安装 Chromium 后跑 `pnpm test:e2e`，自动拉起 Vite 与 `wrangler dev --var AI_MOCK=1`；**不进 PR 主流程** |
+| `.github/workflows/ci.yml` | push 到 `develop` / `main` / `feature/**` 等，以及所有 PR | `quality`（lint / typecheck / test，`AI_MOCK=1`，不配任何密钥）、`server`（`test:server` + Docker 镜像构建与 `/health` 冒烟，不依赖 Cloudflare）、`budget`（build + `check:budget` 包体门禁）、`android`（Gradle 缓存 + 失败退避重试 + 双 ABI debug APK，上传 artifact） |
+| `.github/workflows/e2e.yml` | 定时（UTC 18:00，北京时间次日 02:00）与手动 | 安装 Chromium 后跑 `pnpm test:e2e`，自动拉起 Vite 与 Node 服务（`AI_MOCK=1`）；**不进 PR 主流程** |
 | `.github/workflows/release.yml` | 推送 `v*` 标签或手动重跑 | 校验标签与 `package.json` 版本一致 → 构建 web 并检查预算、打 `web-dist.zip` → 构建双 ABI debug APK 并核对 `versionCode` / `versionName` → 生成 `SHA256SUMS.txt` → 创建 / 更新 GitHub Release |
 
 最近一次记录（GitHub Actions，UTC）：`v2.1.1` 的 CI `success`（`develop` `254d85a` 2026-12-14T22:01Z、`main` `3613dd7` 2026-12-14T22:02Z），`v2.1.1` 的 Release `success`（2026-12-14T22:02Z，run `49403562009`）；`v2.1.0` 的 Release `success`（2026-12-14T21:29Z）。
@@ -75,35 +79,28 @@ sha256sum -c SHA256SUMS.txt
 4. 退出或切换空间在屏端设置（右下角 `···`）的「空间连接」里；退出后回到单机，本机内容与照片保留。
 5. 不新增摄像头权限，**扫码加入未做**，只能手输 6 位数字。
 
-> **加入失败先检查服务器地址与 Worker 部署，不要先怀疑屏端。**
-> 本次检查 `https://third-screen.chadbi1978.workers.dev/health` 返回 **HTTP 000（不可达）**，所以线上 Worker 是否在线、是否已升到 `2.1.1` 都**没有确认**。
+> **加入失败先检查服务器部署，不要先怀疑屏端。**
+> 1. **服务器地址**：Web 端默认同源，不用填；如果手动设置过，确认「高级：服务器地址」指向你的域名。
+> 2. **健康检查**：`curl -s https://<你的域名>/health` 应返回 `{"status":"ok","version":"2.1.1",...}`；`docker compose ps` 应显示 `healthy`。
+> 3. **APK**：默认不内置地址，装好后在 App 内「高级：服务器地址」填域名，或打包时注入 `VITE_API_BASE`；服务端 `CORS_ORIGINS` 需放行 `https://localhost`。
+> 4. **配对码**：确认没超过 10 分钟，控制端也没有换过空间。
 >
-> 1. **服务器地址**：屏端「加入空间」页或 `···` →「空间连接」→「高级：服务器地址」，确认当前地址就是你要连的 Worker。保存前会探测 `/health` 并显示版本；填错、非 HTTPS 或不可达会被拒绝保存，留空即恢复默认（打包时的 `VITE_API_BASE`）。
-> 2. **Worker 健康检查**：`curl -s https://<你的-worker>/health` 应返回 `{"status":"ok","version":"2.1.1",...}`；返回 000、超时、404 或 HTML 就是 Worker 没部署或域名不对。
-> 3. **Web 构建注入**：没注入 `VITE_API_BASE` 时 `/api/...` 会打到站点自己的域名（Pages 上通常 404）；现在也可以在「高级：服务器地址」里直接指定自建 Worker，不必重新构建。
-> 4. **APK 打包注入**：未注入时 App 回落线上 `https://third-screen.chadbi1978.workers.dev`；自建可以直接在 App 内填地址，注入了则作为默认值。
-> 5. **配对码**：确认没超过 10 分钟，控制端也没有换过空间。
->
-> 自定义地址只存本机，不进 `ScreenDoc`、不同步、不导出。切换地址后旧令牌对新服务器无效，会被提示重新加入；这是预期行为，用新的 6 位配对码再配一次即可。
->
-> 最短自建步骤：
+> 最短自建部署：
 >
 > ```bash
-> pnpm install
-> pnpm exec wrangler login
-> pnpm deploy:api        # 得到 https://third-screen.<subdomain>.workers.dev
-> curl https://third-screen.<subdomain>.workers.dev/health    # 应返回 version 2.1.1
->
-> VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm deploy:web
-> VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm build:android:debug   # 可选；也可以装好后在 App 内填地址
+> git clone https://github.com/ChadBi/third-screen.git && cd third-screen
+> cp .env.example .env    # 填 DOMAIN，以及 AI_*
+> docker compose up -d --build
+> curl https://<你的域名>/health    # 应返回 version 2.1.1
 > ```
 >
-> AI 造屏另需 `pnpm exec wrangler secret put AI_API_KEY`。完整说明见 [上手指南 4.3 / 4.4](./quick-start.md) 与 [README](../../README.md)。
+> AI 造屏另需在 `.env` 配 `AI_BASE_URL` / `AI_MODEL` / `AI_API_KEY`。完整说明见 [国内服务器部署指南](./server-deploy.md) 与 [上手指南 4.3 / 4.4](./quick-start.md)。
 
 ### 2.3 控制端怎么进
 
-- 线上控制端：手机浏览器打开 https://third-screen.pages.dev （本次检查可访问，返回的是本项目的页面；但线上部署的版本号未核对）。
-- 自建：把 Release 附件 `web-dist.zip` 解压后部署到任意静态托管；如果要用你自己的 Worker，可以在控制端「云端空间」→「高级：服务器地址」填地址，或按 [README](../../README.md) 用 `VITE_API_BASE` 重新构建后再部署。
+- 手机浏览器打开你部署的域名（`https://<你的域名>/`）即控制端；Docker 部署会同时提供前端、API 与 WebSocket。
+- 只想静态托管前端时：把 Release 附件 `web-dist.zip` 解压部署，并在控制端「云端空间」→「高级：服务器地址」填服务器域名（或在构建时注入 `VITE_API_BASE`）。
+- 部署步骤见 [国内服务器部署指南](./server-deploy.md)。
 - 屏端：同站点的 `/display`；浏览器屏端也支持直接带配对码进入：`/display?code=123456`。旧手机建议用 Chrome「添加到主屏幕」当 PWA 全屏常驻。
 - 注意：APK 与浏览器是两套本地存储（来源不同），数据不互通。
 
@@ -116,7 +113,7 @@ sha256sum -c SHA256SUMS.txt
 3. 控制端按最长边 1600px、JPEG 质量 0.8 压缩，单张上限 2 MB；超限在发送前就会被拒绝。
 4. 屏端收齐分块后校验 SHA-256，通过才写入本机；按内容哈希去重，重复发送不会重复占空间。发送过程有进度，可取消。
 
-失败时是什么表现：没有 P2P 直连（跨网络、企业网、部分移动网络）只会给可读提示与重试，**不会改走云端**。照片不进房间快照、不进 Worker、不进导出，这是隐私取舍，不是缺陷。屏端设置里有「空间共享照片」清理入口。
+失败时是什么表现：没有 P2P 直连（跨网络、企业网、部分移动网络）只会给可读提示与重试，**不会改走云端**。照片不进房间快照、不进服务器、不进导出，这是隐私取舍，不是缺陷。屏端设置里有「空间共享照片」清理入口。
 
 ### 2.5 夜间守护怎么调
 
@@ -161,7 +158,7 @@ Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.1
 | 1 | **正式签名的 keystore** | 现在附件是 debug 签名，只适合侧载试用；换正式签名后无法覆盖安装，必须卸载重装，App 本机数据会丢 | `.jks` / `.keystore` 文件、alias、store password、key password；按 `ANDROID_KEYSTORE_PATH` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` 注入（只进 secret，不入库）。另需确认包名继续用 `com.chadbi.thirdscreen`，还是换正式包名 |
 | 2 | **真实旧手机与鸿蒙设备** | 目前只有构建、单测与 mock 端到端；帧率、内存、耗电、弱网、长稳都没有真机数据 | Android 8 / 10 / 14 各至少一台（能充电常亮 72 小时、可装 debug 包），以及一台能跑 DevEco 的鸿蒙设备；需要记录机型、系统版本、ABI、启动耗时、帧率、内存、耗电与崩溃 / 白屏 / 自动重载次数 |
 | 3 | ~~可用的模型 API Key~~ **已解决（2026-12-15）** | 令牌换到有模型权限的分组后真实模型可用；40 条回归 35/40（87.5%），P95 2387 ms | 后续只需在换 key / 换模型后跑 `PROMPT_MODE=real pnpm test:prompts`，结果回填 `tests/prompts/RESULTS.md` |
-| 4 | ~~Cloudflare 部署授权~~ **已解决（2026-12-15）** | Worker 与 Pages 已上线：`https://third-screen.chadbi1978.workers.dev`、`https://third-screen.pages.dev` | 后续重新部署仍需 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`（不入仓）；若要绑自有域名，另需域名与 DNS 权限 |
+| 4 | **服务器与域名（v2.2 起）** | 不再需要 Cloudflare 凭据；自建部署需要一台能跑 Docker 的服务器与一个已解析的域名 | 服务器规格（1C1G 起）、域名、是否已完成备案、80/443 是否放行；AI 供应商的 `AI_BASE_URL` / `AI_MODEL` / `AI_API_KEY`（只放服务器 `.env`） |
 
 ---
 
@@ -173,7 +170,7 @@ Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.1
 - **无 iOS**：不支持 iOS，也不在路线图内。
 - **云端照片不落库**：照片只走 P2P 直传、只存屏端本机；跨网络（无直连）发照片一定失败，控制端只给提示与重试，不做云端中转。
 - **AI 真实模型未回归**：26 条回归集全部在 `AI_MOCK=1` 下跑 mock，真实模型的生成质量、拒绝率与时延没有数据；不能据此声称「一句话造屏已达标」。
-- **线上 Worker 状态未确认**：本次检查 `workers.dev` 的 `/health` 返回 HTTP 000，线上 Worker 是否在跑、是否已升到 2.1.1 未确认；线上前端可访问但部署版本号未核对。加入空间失败时先按 2.2 的排查顺序查 Worker 与 `VITE_API_BASE`。
+- **单机服务端为 v2.2 新增**：Node 服务、SQLite、Docker 与 Caddy 配置已入库并通过本地 HTTP/WS 集成测试；本机无 Docker，镜像构建与真实域名证书未在本轮验证，需按部署指南上线后确认。
 - **自建域名与证书未在真机验证**：v2.1.1 的「高级：服务器地址」只在单测与本地 mock 下验证过 HTTPS 校验、`/health` 探测与证书场景；Android 8 旧机 WebView 遇到自签名或中间证书缺失可能直接报网络错误，反向代理与证书续期也没有真机数据。自建后连不上，先看探测给出的结论文案，再查证书链是否完整。
 - **地址只支持整机 origin**：不支持路径前缀（如 `https://example.com/third-screen`），也不支持局域网 `http://192.168.x.x`（只有 `localhost` / `127.0.0.1` / `::1` 放行 HTTP）。
 - **扫码加入未做**：只能手输 6 位配对码，摄像头权限未申请（Q022）。
@@ -188,13 +185,15 @@ Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.1
 |---|---|---|
 | 定时换屏 / 多屏 | 一块旧手机按 07:00 玄关、19:00 相框、23:00 时钟自动换用途，多块旧机也能统一管 | 多份 `ScreenDoc` 的存储与命名、时段选屏纯函数与单测、控制端时间表 UI；先补一条决策记录说明「一块屏多时段」与「多块屏联动」的边界 |
 | 扫码加入 | 省掉手输 6 位码，长辈或挂墙设备更容易接入 | 摄像头权限评审（当前明确不申请）、扫码 UI、配对码有效期与失败文案 |
-| 真实模型回归 | 把「能生成」变成「可验收」，有通过率与可接受率基线 | API Key + 可用的 Worker；回归集从 26 条补到 40 条并按门禁跑 3 轮 |
+| 真实模型回归 | 把「能生成」变成「可验收」，有通过率与可接受率基线 | API Key + 已部署的服务器；回归集从 26 条补到 40 条并按门禁跑 3 轮 |
 | 72 小时长稳 | 把「能跑」变成「敢挂墙」，能对外说清稳定性 | Android 8 / 10 / 14 与鸿蒙真机、充电常亮环境、内存 / 帧率 / 耗电 / 崩溃记录口径 |
 | 正式签名与上架（可选） | 可覆盖升级、可分发给非技术用户 | keystore、隐私政策、应用商店资质与目标 SDK 合规；不做上架也可只做正式签名侧载 |
 
 ---
 
-## 7. 本轮部署与真实模型验证记录（2026-12-15）
+## 7. v2.1.1 的 Cloudflare 部署与真实模型验证记录（历史快照）
+
+> 以下为 v2.1.1 发布时的记录。v2.2 起部署方式改为单机 Node 服务，本节只保留当时的证据，不再作为当前运维依据。
 
 ### 7.1 结论先说
 
@@ -228,6 +227,7 @@ Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.1
 
 ### 7.4 运维须知
 
-- 重新部署：`pnpm deploy:api`；前端 `VITE_API_BASE=https://third-screen.chadbi1978.workers.dev pnpm deploy:web`。两条命令都要求 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`，令牌不入仓。
-- 换模型：改 `wrangler.jsonc` 的 `AI_MODEL` 后重新 `deploy`；换密钥用 `wrangler secret put AI_API_KEY`（从 stdin 输入，不回显）。
-- 线上故障判断顺序：`wrangler deployments list` 看版本 → Cloudflare 控制台看 Worker 日志与 Pages 部署 → 再用普通网络设备访问 `/health`。不要用受限网络里的 `000` 判故障。
+- 现行部署（v2.2）：`git pull && docker compose up -d --build`；数据在 `third-screen-data` 卷，升级不清空。
+- 换模型 / 换密钥：改服务器 `.env` 的 `AI_BASE_URL` / `AI_MODEL` / `AI_API_KEY` 后 `docker compose up -d`。
+- 故障判断顺序：`docker compose ps` → `docker compose logs app` → `curl https://<域名>/health` → 按部署指南第 9 节排查。
+- 历史（v2.1.1）：`pnpm deploy:api` 与 `VITE_API_BASE=... pnpm deploy:web`，需要 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`；该路径已不再维护。

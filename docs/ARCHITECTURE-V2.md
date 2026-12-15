@@ -5,6 +5,8 @@
 > 基线：v1.1.0 / `05057e7`（与 `origin/develop` `4efc324` 同树）
 > 目标定位：旧手机万金油平台，一句话造屏覆盖任意场景；Android 8+ 与鸿蒙优先，不做 iOS；性能面向低端旧手机。
 > 关联文档：[PRODUCT.md](PRODUCT.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [DESIGN.md](DESIGN.md) · [TESTING.md](TESTING.md) · [DECISIONS.md](DECISIONS.md)
+>
+> **后端落地更新（2026-12-15）**：v2.2 已用 Node 22 单机全栈（HTTP + WebSocket + SQLite + Caddy）替代 Cloudflare Workers / DO（D089）。本文中 `worker/`、DO、`wrangler` 等表述属于当时的 v1.1 基线，前端平台化方案与目录规划仍然有效；旧实现见 `legacy/cloudflare/`。
 
 ---
 
@@ -105,7 +107,7 @@ pnpm build       # 158 modules
 | `tests/unit` | 1,608 | 14 个测试文件 |
 | `tests/e2e` | 700 | 10 个 Playwright spec |
 
-> E2E 本轮未跑（需要 Playwright 浏览器与 `wrangler dev`）；下文涉及 E2E 的结论来自代码阅读，落地时必须补跑。
+> E2E 本轮未跑（需要 Playwright 浏览器与本地服务）；下文涉及 E2E 的结论来自代码阅读，落地时必须补跑。
 
 ### 2.2 可复用清单
 

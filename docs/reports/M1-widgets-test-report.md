@@ -35,7 +35,7 @@
 
 ```bash
 pnpm lint && pnpm typecheck && pnpm test     # 静态检查与单测
-pnpm test:e2e                                # 51 条 E2E（自动拉起 vite + wrangler dev）
+pnpm test:e2e                                # 51 条 E2E（自动拉起 vite + Node 服务）
 pnpm test:perf                               # 4 项性能冒烟，数据写入 tests/perf/results/
 pnpm check:budget                            # 构建产物 gzip 预算
 ```

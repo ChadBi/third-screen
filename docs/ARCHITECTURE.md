@@ -16,9 +16,10 @@
 | 样式 | Tailwind CSS + CSS 变量令牌 | 令牌制样式，禁止任意 CSS |
 | 状态 | Zustand | 轻量，适合房间状态与本地 UI 状态分离 |
 | 校验 | zod | 同一套 Schema 前后端复用 |
-| 后端 | Cloudflare Workers + Durable Objects（SQLite） | 一 Space = 一 DO，天然匹配领域模型；免费版可用 |
-| 实时 | WebSocket（DO WebSocket Hibernation） | 低延迟、断线可恢复、空闲不计费 |
-| AI | Worker 内代理调用大模型 | 不暴露密钥；可统一限流与缓存 |
+| 后端（v2.2 起） | Node 22 + `ws` + `node:sqlite`（WAL），单进程可跑多空间 | 同源托管前端、API 与 WebSocket；国内网络可控；SQLite 足够 20 个空间 |
+| 实时 | WebSocket（`ws`，房间内存广播 + 快照落库） | 低延迟、断线重连按快照补齐、事件按 id 去重 |
+| AI | 服务端代理调用大模型 | 不暴露密钥；按空间限流与缓存 |
+| 旧后端（仅参考） | Cloudflare Workers + Durable Objects | 已移到 `legacy/cloudflare/`，不参与构建（D089） |
 | 测试 | Vitest + Testing Library + Playwright | 单测 + 双标签页 E2E |
 | 包管理 | pnpm（Node 20+） | 快、锁文件稳定 |
 
@@ -55,10 +56,14 @@
 │   ├── stores/              # Zustand
 │   ├── pages/               # 控制端 / 显示端
 │   └── styles/              # 令牌与全局样式
-├── worker/
-│   ├── index.ts             # API 路由、静态资源
-│   ├── room.ts              # Durable Object：房间状态与广播
-│   └── ai.ts                # 模型代理、限流、缓存
+├── server/
+│   ├── index.ts             # 入口与优雅退出
+│   ├── app.ts               # HTTP 路由、静态托管、WebSocket 升级
+│   ├── room-hub.ts          # 房间连接、事件与广播
+│   ├── store.ts             # SQLite（WAL）：快照、令牌哈希、配对码、AI 配额
+│   ├── ai.ts / weather.ts   # 模型与天气代理
+│   └── Dockerfile / Caddyfile
+├── legacy/cloudflare/       # 旧 Worker + wrangler 配置（仅参考，不参与构建）
 ├── tests/
 │   ├── unit/
 │   ├── e2e/
@@ -73,15 +78,15 @@
 ## 3. 运行时拓扑
 
 ```
-┌──────────────┐         WebSocket          ┌──────────────────────┐
-│  控制端/手机   │ ◄────────────────────────► │ Cloudflare Worker     │
-│  (PWA)        │                            │  └─ Durable Object    │
-└──────────────┘                            │      Space 房间状态    │
-        ▲                                    └──────────────────────┘
-        │ WebRTC DataChannel（同 WiFi，配对后）          ▲
-        ▼                                              │
-┌──────────────┐          HTTPS / 静态资源              │
-│  显示端/旧机   │ ◄───────────────────────────────────┘
+┌──────────────┐   WebSocket / HTTPS（同源）  ┌────────────────────────┐
+│  控制端/手机   │ ◄──────────────────────────► │ Node 服务（app 容器）    │
+│  (PWA)        │                              │  ├─ 静态托管 dist       │
+└──────────────┘                              │  ├─ /api + /health      │
+        ▲                                      │  └─ RoomHub + SQLite    │
+        │ WebRTC DataChannel（同 WiFi，配对后）  └────────────────────────┘
+        ▼                                                  ▲
+┌──────────────┐          HTTPS / 静态资源                  │ Caddy 反代
+│  显示端/旧机   │ ◄───────────────────────────────────────┘
 │  (PWA)        │
 └──────────────┘
 ```
@@ -189,7 +194,7 @@ DOM + CSS 令牌
 - 渲染层不直接发请求：所有数据来自 store，数据源由 `DataSourceRegistry` 统一管理。
 - 未知组件类型 → 渲染占位卡片并上报错误，不整体崩溃。
 - 每个槽位由 `ErrorBoundary` 单独包住，单槽失败不影响其他槽；整屏再包一层全局边界。
-- 前端错误只写本地环形日志（最近 20 条），不上传；Worker 异常打结构化 `console.error`。
+- 前端错误只写本地环形日志（最近 20 条），不上传；服务端异常打结构化 JSON 日志，`token` / `Authorization` 等字段脱敏。
 
 ---
 
@@ -205,22 +210,23 @@ DOM + CSS 令牌
 | POST | `/api/rooms/:id/code` | 校验令牌后换发新的配对码 |
 | GET | `/api/rooms/:id/snapshot` | 校验令牌后返回房间快照 |
 | GET | `/api/rooms/:id/ws` | 校验令牌后升级 WebSocket |
-| POST | `/api/ai/compile` | 校验令牌与配额后编译一句话，返回 ScreenSpec |
+| POST | `/api/ai/compile` | 校验令牌与配额后编译一句话，返回 ScreenDoc |
 
 令牌放在 `Authorization: Bearer` 或 `token` 查询参数；WebSocket 只能用查询参数。错误令牌统一返回 401，不区分房间是否存在。
 
-### 8.2 Durable Object
+### 8.2 服务端房间与存储（v2.2）
 
-- `Room`：一 Space 一 DO。SQLite 表：
-  - `meta(token)`：空间级令牌；
-  - `state(data)`：单行 JSON 快照 `{ space, spec, mode, events }`；
-  - `seen(id, created_at)`：事件去重，保留 7 天；
-  - `ai_usage(id, used_at)`：AI 调用计数，支撑 20 次/分钟、500 次/天；
-  - `ai_cache(key, payload, expires_at)`：同空间同 prompt 的 10 分钟结果缓存。
+- `RoomHub`（`server/room-hub.ts`）：一个进程内按 `spaceId` 维护在线连接集合；事件先落库再广播。
+- SQLite 表（`server/store.ts`）：
+  - `rooms(space_id, name, snapshot, created_at, updated_at)`：单行 JSON 快照 `{ space, spec, mode, events, sync }`；
+  - `tokens(space_id, token_hash, created_at)`：**只存 SHA-256**，一次加入签发一个令牌；
+  - `codes(code, space_id, expires_at)`：6 位配对码，10 分钟过期，换码作废旧码；
+  - `seen(space_id, event_id, created_at)`：事件去重，保留 7 天；
+  - `ai_usage(space_id, used_at)` / `ai_cache(space_id, key, payload, expires_at)`：按空间的配额与 10 分钟结果缓存。
 - 收到事件：解析帧 → zod 校验 → 拒绝 `private` → `seen` 去重 → 归并快照 → 落库 → 广播给所有连接（含发送端）。
-- 连接建立：先下发 `{ kind: 'snapshot', state }`，之后只推增量事件。
-- WebSocket Hibernation：`ctx.acceptWebSocket` + `webSocketMessage`；空闲休眠，有消息唤醒。
-- `Registry`：全局单实例，SQLite 表 `codes(code, space_id, token, expires_at)`。换码时删除该空间旧码；过期码在读写时清理。
+- 连接建立：依次下发 `hello`、`peers`、`snapshot`，之后只推增量；断线重连靠快照补齐。
+- 保活：服务端每 30 秒 `ping` 一次；客户端每 5 秒应用层 `ping`，连续丢失先降级再重连。
+- 历史实现（Cloudflare `Room` / `Registry` DO）已移到 `legacy/cloudflare/`，语义与上表一致，仅作对照。
 
 ### 8.3 客户端协议
 
@@ -241,7 +247,7 @@ type ServerFrame =
 
 ### 8.4 AI 代理
 
-- 路由：`POST /api/ai/compile`；Worker 编排模型调用，`Room` DO 只做毫秒级配额与缓存。
+- 路由：`POST /api/ai/compile`；服务端编排模型调用，SQLite 只做毫秒级配额与缓存。
 - 鉴权：空间令牌；`/ai/prepare` 在 SQLite 事务内检查 20 次/分钟、500 次/天，超限 429 且不调用模型。
 - 服务端持有模型密钥：`AI_API_KEY` 只进 secret / `.dev.vars`，`AI_BASE_URL` / `AI_MODEL` 走普通 vars。
 - 意图分流：`build` / `action` / `modify`；动作类直接返回提示，不调用模型。
@@ -253,31 +259,32 @@ type ServerFrame =
 ### 8.5 免费额度
 
 - Workers Free：10 万请求/天。
-- DO Free：仅 SQLite 后端可用。
-- 不依赖任何"会因不活跃而暂停"的免费服务。
+- 单机 SQLite（WAL）：写入同步串行，20 个空间无需额外数据库。
+- 不依赖任何"会因不活跃而暂停"的免费服务，也不依赖 Cloudflare 网络。
 
 ---
 
-## 9. 部署
+## 9. 部署（v2.2 单机全栈）
 
 | 部分 | 平台 | 说明 |
 |---|---|---|
-| 前端 | Cloudflare Pages | 静态资源 + 自定义域名可选 |
-| API / WS | Cloudflare Workers + DO | 同一 Worker 提供 API 与 WebSocket |
-| 环境变量 | Wrangler secrets | 模型密钥、签名密钥 |
+| 前端 | Node 服务同源托管 `dist` | 静态资源 + SPA 回退；`/assets/*` 长缓存，`index.html` no-cache |
+| API / WS | 同一 Node 进程 | `/api/*` 与 `/api/rooms/:id/ws` 同域，浏览器无需跨域 |
+| 数据库 | SQLite（`node:sqlite`，WAL） | 落在 `third-screen-data` 持久卷 |
+| HTTPS | Caddy 容器 | 自动申请 / 续期证书，HTTP→HTTPS 跳转 |
+| 密钥 | 服务器 `.env` / 环境变量 | `AI_API_KEY` 绝不入库、不下发前端 |
 
-要求：公网 HTTPS 可访问；`/health` 返回版本与时间；部署后手动检查 `/health` 与双端连线。
+要求：公网 HTTPS 可访问；`/health` 返回版本与时间；`docker compose ps` 中 `app` 为 `healthy`。
 
 ```bash
-pnpm exec wrangler login
-pnpm deploy:api
-VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm deploy:web
-pnpm smoke
+cp .env.example .env      # DOMAIN / AI_*
+docker compose up -d --build
+SMOKE_URL=https://<DOMAIN> pnpm smoke
 ```
 
-`public/_redirects` 已配置 SPA 回退，保证 `/display` 这类路径在 Pages 上直接打开。前端通过 `VITE_API_BASE` 指向 Worker；API 已开启 CORS。
+前端默认与页面同源，不需要 `VITE_API_BASE`；把 `dist` 单独托管到其它地方时才需要注入该变量或在应用内填「服务器地址」。完整步骤（域名解析、备案、非标端口、证书、备份、升级、排障）见 [docs/guides/server-deploy.md](./guides/server-deploy.md)。
 
-`deploy:web` 固定 `--branch main`，确保从功能分支执行时仍更新生产站点而不是生成预览别名。`pnpm smoke` 默认检查生产 Worker 与 Pages，也可用 `SMOKE_WORKER` / `SMOKE_WEB` 指向其它环境。
+> Cloudflare 版（Worker + DO + Pages）的部署流程已废弃，代码与配置保留在 `legacy/cloudflare/`，仅作历史参考。
 
 ---
 
