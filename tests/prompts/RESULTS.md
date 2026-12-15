@@ -1,4 +1,108 @@
-# 一句话造屏 prompt 回归结果（40 条 / DSL v2 / 真实模型）
+# 一句话造屏 prompt 回归结果（40 条 / DSL v2 / 真实模型 · 第二轮）
+
+> 运行时间：2026-12-15 12:19（Asia/Shanghai）
+> 模型：`deepseek-v4.1-flash`（`https://api-cn.wegoo.site/v1`，真实调用，非 mock）
+> 结果：**40 / 40 通过（100.0%）**，P95 **1930 ms**
+> 基线：`develop@619dfba`（含 #32「modify patch 校验目标字段实际变化」）
+> 原始数据：[results.json](results.json)（`mode: "real"`）
+> 用例定义：[cases.mjs](cases.mjs)；脚本：[run-prompts.mjs](../../scripts/run-prompts.mjs)
+
+## 1. 结论
+
+第一轮 35/40 的 5 条失败**全部修复**，本轮 40/40 通过：
+
+| # | 第一轮 | 本轮 | 变化 |
+|---|---|---|---|
+| 9 | 失败（返回 `chat-wall`，期望只有 `board`） | 通过 | 用例口径改为 `board \| chat-wall`，模型映射本来就符合组件目录 |
+| 33 | 失败（`fontScale` 未变） | 通过 | 目标字段未变会触发一轮修复 |
+| 37 | 失败（`theme` 未变） | 通过 | 同上 |
+| 38 | 失败（422 强调色不在候选色） | 通过 | patch prompt 直接列出各主题的 accent 候选值 |
+| 39 | 失败（`clock.hour12` 未变） | 通过 | 同 #33/#37 |
+
+- 通过率 35/40（87.5%）→ **40/40（100%）**，P95 2387 ms → **1930 ms**（本批请求整体更快）。
+- 40 条全部 HTTP 200，无 5xx、无超时，没有非法 JSON 导致的失败。
+- 32 条 build 与 8 条 modify 全绿，包括 3 条此前实测「静默不改」的修改指令。
+
+## 2. 修复与结果的对应关系（`1e50dfb`）
+
+| 修复项 | 影响的失败用例 | 本轮表现 |
+|---|---|---|
+| modify 前后对比目标字段，未变触发一次修复，仍无变化则返回可读失败并保留上一版 | #33 #37 #39 | 三条全部通过，且没有出现「回退上一版」的失败返回 |
+| patch prompt 列出主题与每个主题的 accent 候选值 | #38 | 直接通过，不再出现 422 |
+| 用例期望改为 `board \| chat-wall` | #9 | 通过 |
+
+## 3. 判定口径
+
+- build：`doc.blocks` 必须包含用例声明的组件（组合指令要求多个同时命中）。
+- modify：目标字段必须真的变化（`title` / `theme` / `accent` / `density` / `fontScale` / `clock.hour12`），且块数量不变。
+- 两者都要求 HTTP 200 且 `doc` 通过六层校验。
+
+## 4. 逐条记录
+
+| # | Prompt | 期望 | 结果 | 耗时(ms) | 实际组件 |
+|---|---|---|---|---|---|
+| 1 | 现在几点？ | clock | 通过 | 1211 | clock |
+| 2 | 做一个大时钟，显示日期和星期 | clock | 通过 | 1124 | clock |
+| 3 | 玄关放一块大时钟 | clock | 通过 | 1088 | clock |
+| 4 | 轮播我们的照片 | album | 通过 | 1098 | album |
+| 5 | 放一张合照当相框 | album | 通过 | 1344 | album |
+| 6 | 做个家庭照片墙 | photo-wall | 通过 | 1443 | photo-wall |
+| 7 | 玄关放一块家庭信息板，写一句欢迎回家 | board | 通过 | 1322 | note + board |
+| 8 | 把明天停水的通知放上去 | board | 通过 | 1219 | board |
+| 9 | 显示最近留言 | board | chat-wall | 通过 | 1106 | chat-wall |
+| 10 | 把今天要做的事放上去 | todo | 通过 | 1109 | todo |
+| 11 | 显示待办清单，完成的打勾 | todo | 通过 | 1576 | todo |
+| 12 | 列一下出门要带的东西 | todo | 通过 | 1757 | note + todo |
+| 13 | 显示这个月的日历 | calendar | 通过 | 1944 | calendar |
+| 14 | 玄关放个月历 | calendar | 通过 | 1951 | calendar |
+| 15 | 把考试日期标出来 | calendar | 通过 | 1366 | calendar + note |
+| 16 | 放一个记事本 | notebook | 通过 | 1117 | notebook |
+| 17 | 做一个留言本 | notebook | 通过 | 1335 | notebook |
+| 18 | 显示我写的那页 | notebook | 通过 | 1113 | notebook |
+| 19 | 晚饭吃什么，投个票 | vote | 通过 | 1532 | vote |
+| 20 | 距离考研还有多少天 | countdown | 通过 | 1297 | countdown + note |
+| 21 | 做个 25 分钟专注计时 | timer | 通过 | 1252 | timer |
+| 22 | 把本周值日表放上去 | list | 通过 | 1133 | list |
+| 23 | 今天天气怎么样 | weather | 通过 | 1307 | weather + note |
+| 24 | 显示今天的日程安排，按时间排 | agenda | 通过 | 1427 | clock + agenda |
+| 25 | 把明天的课表放上去 | agenda | 通过 | 1607 | clock + agenda + note |
+| 26 | 每天早上显示一句正能量的话 | daily-quote | 通过 | 1240 | daily-quote + clock |
+| 27 | 做个家庭聊天墙，把大家的话贴上去 | chat-wall | 通过 | 1673 | clock + chat-wall + board |
+| 28 | 放一块白板，可以随手涂鸦 | drawing | 通过 | 1930 | drawing |
+| 29 | 留一条语音给室友 | voice-note | 通过 | 1777 | voice-note |
+| 30 | 床头放个语音便签 | voice-note | 通过 | 1211 | voice-note + clock |
+| 31 | 工位上要一个大时钟和一个番茄钟 | clock + timer | 通过 | 1595 | clock + timer |
+| 32 | 宿舍门口：信息板加今日天气 | board + weather | 通过 | 1357 | board + weather |
+| 33 | 把留言放大一点 | modify: fontScale | 通过 | 1743 | clock + note |
+| 34 | 换个配色，暖一点 | modify: theme | 通过 | 1046 | clock + note |
+| 35 | 考试周模式，东西少一点 | modify: density | 通过 | 1845 | clock + note |
+| 36 | 把标题改成「欢迎回家」 | modify: title | 通过 | 959 | clock + note |
+| 37 | 换成夜间主题 | modify: theme | 通过 | 847 | clock + note |
+| 38 | 强调色换成蓝色 | modify: accent | 通过 | 1208 | clock + note |
+| 39 | 时钟改成 12 小时制 | modify: clock.hour12 | 通过 | 1692 | clock + note |
+| 40 | 把字号调到 1.2 倍 | modify: fontScale | 通过 | 902 | clock + note |
+
+## 5. 环境与复跑
+
+- 本机 `wrangler dev` 起 Worker；真实 `AI_API_KEY` 只写在 `.dev.vars`（已 gitignore，跑完删除，未入仓）。
+- 本沙箱 `workerd` 出网不走 HTTP 代理，直连供应商会 45 秒超时；本轮仍用本机 Node relay（`127.0.0.1:8899`，`NODE_USE_ENV_PROXY=1`）转发到真实供应商。**请求体、模型、参数与线上一致**，relay 只转发，不修改内容、不落盘、不回显密钥。
+- `AI_RATE_PER_MIN=200`（默认 20/分钟会在第 21 条开始 429）。
+
+```bash
+pnpm dev:api
+PROMPT_MODE=real PROMPT_MODEL=deepseek-v4.1-flash pnpm test:prompts
+```
+
+## 6. 已知边界
+
+- 仍是单轮运行，未做 3 轮重复，同 prompt 的稳定性（抖动）没有数据。
+- 延迟含本机 relay 一跳，比直连线上 Worker 多一次转发，P95 只能作数量级参考。
+- 只做技术判定（组件命中 / 字段生效 / 校验通过），**人工可接受率未评**：例如 #38 现在能改成功，但颜色好不好看没看。
+- `RESULTS.md` 保留第一轮 35/40 的完整记录作对照，见附录 A。
+
+---
+
+# 附录 A：第一轮真实模型（35/40，2026-12-15 11:55）
 
 > **修复后 mock 回归（2026-12-15 12:11）**：40 / 40 通过（100%），P95 34 ms。
 
@@ -114,6 +218,7 @@ mock 只能验证协议与映射；真实模型暴露的两个问题（modify �
 - 单轮、单次运行，未做 3 轮重复；同一 prompt 的稳定性（抖动）还没有数据。
 - 延迟是「本机 relay + 供应商」的合成值，比直连线上 Worker 少一跳，P95 只能作数量级参考。
 - 人工可接受率未评：本轮只做技术判定（组件命中 / 字段生效 / 校验通过），没有逐条看文案好坏。
+
 
 ---
 
