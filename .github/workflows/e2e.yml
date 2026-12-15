@@ -62,12 +62,23 @@ jobs:
 
       - name: 安装 Chromium（未命中缓存）
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: pnpm exec playwright install --with-deps chromium
+        # 浏览器二进制与系统库分开装：二进制走 Playwright CDN，系统库走 runner 的 apt 源。
+        # 分开之后 apt 抖动只需重试系统库这一步，不必重下浏览器。
+        run: pnpm exec playwright install chromium
 
-      - name: 安装系统依赖（命中缓存）
-        # 浏览器二进制来自缓存，但 runner 镜像的系统库仍要补齐
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: pnpm exec playwright install-deps chromium
+      - name: 安装系统依赖
+        # 浏览器二进制可能来自缓存，但 runner 镜像的系统库仍要补齐；
+        # 共享 runner 的第三方源偶发 403（如 packages.microsoft.com），按退避重试三次。
+        run: |
+          attempt=1
+          until pnpm exec playwright install-deps chromium; do
+            if [ "$attempt" -ge 3 ]; then
+              echo "系统依赖安装连续失败 3 次，放弃" >&2
+              exit 1
+            fi
+            attempt=$((attempt + 1))
+            sleep $((attempt * 20))
+          done
 
       - name: 运行 E2E
         run: pnpm test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
