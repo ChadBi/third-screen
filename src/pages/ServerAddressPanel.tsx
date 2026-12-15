@@ -104,7 +104,7 @@ export function ServerAddressPanel() {
             inputMode="url"
             autoComplete="off"
             spellCheck={false}
-            placeholder="https://your-worker.workers.dev"
+            placeholder="https://screen.example.com"
             aria-label="服务器地址"
             className="mt-1 min-h-10 w-full rounded-xl border border-[var(--surface-2)] bg-[var(--surface)] px-3 text-sm text-[var(--text)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--accent)]"
           />

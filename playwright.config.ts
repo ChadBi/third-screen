@@ -17,14 +17,24 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
-      command:
-        'pnpm exec wrangler dev --port 8787 --ip 127.0.0.1 --var AI_MOCK:1 --var ENVIRONMENT:test --var AI_RATE_PER_MIN:6',
-      url: 'http://127.0.0.1:8787/health',
+      // 单机 Node 服务：API + WebSocket 与前端同源（Vite 通过 /api、/health 代理）。
+      command: 'pnpm exec tsx server/index.ts',
+      url: 'http://127.0.0.1:8788/health',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       env: {
         CI: '1',
-        WRANGLER_SEND_METRICS: 'false',
+        PORT: '8788',
+        HOST: '127.0.0.1',
+        DATA_DIR: 'test-results/e2e-data',
+        PUBLIC_DIR: 'dist',
+        LOG_LEVEL: 'error',
+        AI_MOCK: '1',
+        ENVIRONMENT: 'test',
+        AI_RATE_PER_MIN: '6',
+        // E2E 在同一个 IP 上连续建空间，放宽按 IP 限流，避免测试互相挤占。
+        CREATE_RATE_PER_MIN: '1000',
+        JOIN_RATE_PER_MIN: '1000',
       },
     },
   ],

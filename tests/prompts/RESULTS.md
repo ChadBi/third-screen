@@ -14,7 +14,7 @@
 
 ## 2. 环境与复跑
 
-- 本机 `wrangler dev` 起 Worker（真实 `AI_API_KEY` 只写在 `.dev.vars`，跑完删除，未入仓）。
+- 本机 Node 服务（真实 `AI_API_KEY` 只写在 `.env`，跑完删除，未入仓）。
 - 本沙箱的 `workerd` 出网不走 HTTP 代理，直连供应商会 45 秒超时；因此本轮把一个本机 Node relay（`127.0.0.1:8899`）设为 `AI_BASE_URL`，由它用 `NODE_USE_ENV_PROXY=1` 转发到真实供应商。**请求体、模型、参数与线上完全一致**，relay 只做转发，不修改内容、不落盘、不回显密钥。
 - `AI_RATE_PER_MIN=200`（默认 20/分钟会在第 21 条开始 429）。
 - 复跑：
@@ -22,7 +22,7 @@
 ```bash
 # .dev.vars：ENVIRONMENT=development / AI_RATE_PER_MIN=200 /
 #           AI_BASE_URL / AI_MODEL / AI_API_KEY（真实密钥，不写 AI_MOCK）
-pnpm dev:api
+pnpm dev:server
 PROMPT_MODE=real PROMPT_MODEL=deepseek-v4.1-flash pnpm test:prompts
 ```
 
@@ -112,7 +112,7 @@ mock 只能验证协议与映射；真实模型暴露的两个问题（modify �
 # v0.4 prompt 回归历史记录（真实模型）
 
 > 运行时间：2026-12-07T15:36:14.698Z
-> 环境：本地 `wrangler dev` + 真实模型 `deepseek-v4.1-flash`
+> 环境：本地 Node 服务 + 真实模型 `deepseek-v4.1-flash`
 > 技术结果：20/20 通过（100%），P95 35051ms
 
 ## 逐条记录
