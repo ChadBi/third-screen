@@ -3,10 +3,11 @@ import {
   block,
   forceLowPower,
   idbWrite,
-  openControl,
+  openMessages,
   openDisplay,
   seedAlbumPhoto,
   seedDoc,
+  sendMessage,
   todoRows,
 } from './m1-fixtures'
 
@@ -66,10 +67,9 @@ test('低配：信息板 feed 停在同一条，不轮播', async ({ context }) 
   await openDisplay(display)
 
   const control = await context.newPage()
-  await openControl(control)
+  await openMessages(control)
   for (const text of ['第一条留言', '第二条留言']) {
-    await control.getByLabel('发到屏上').fill(text)
-    await control.getByRole('button', { name: '发到屏上' }).click()
+    await sendMessage(control, text)
   }
   await expect(block(display, 'board')).toContainText('第二条留言')
 

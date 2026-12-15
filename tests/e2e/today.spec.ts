@@ -3,37 +3,29 @@ import { nextDaytime } from './time'
 
 const SNAPSHOT_KEY = 'third-screen:snapshot:v1:dorm-301'
 
-test('首次打开即有今天的屏，切换模板保留成员与规则', async ({ context }) => {
+test('模板库可应用模板，成员与规则不丢', async ({ context }) => {
   const control = await context.newPage()
-  await control.goto('/')
+  await control.goto('/s/dorm-301')
 
-  await expect(control.getByText('先选模板')).toBeVisible()
-  await expect(control.getByRole('button', { name: /宿舍 \/ 合租/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  const membersBefore = await control.getByText(/人 ·/).first().innerText()
 
-  const membersBefore = await control.getByText(/4 人 ·/).innerText()
+  // 空间详情快捷行 → 模板库
+  await control.getByRole('button', { name: '换模板' }).click()
+  await expect(control.getByRole('heading', { name: '模板库' })).toBeVisible()
 
-  await control.getByRole('button', { name: /家庭玄关/ }).click()
-  await expect(control.getByRole('button', { name: /家庭玄关/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-  await expect(control.getByText('已切换到「家庭玄关」').first()).toBeVisible()
-
-  // 成员与规则不随模板切换丢失
-  await expect(control.getByText(/4 人 ·/)).toHaveText(membersBefore)
-
-  await control.getByRole('button', { name: '换一句话' }).click()
-  await expect(control.getByText('已换一句').first()).toBeVisible()
+  await control.getByRole('button', { name: /时钟站/ }).click()
+  await control.getByRole('button', { name: '应用到这块屏' }).click()
+  await expect(control.getByText(/已应用「时钟站」/)).toBeVisible()
 
   const display = await context.newPage()
   await display.clock.install({ time: nextDaytime() })
   await display.goto('/display?noOnboarding=1')
 
-  await expect(display.locator('[data-theme="home-warm"]')).toBeVisible({ timeout: 10_000 })
-  await expect(display.locator('[data-role="main"]')).toBeVisible()
+  await expect(display.getByText('时间在这里，慢慢来')).toBeVisible({ timeout: 10_000 })
+
+  // 成员与规则不随模板切换丢失
+  await control.goto('/s/dorm-301')
+  await expect(control.getByText(/人 ·/).first()).toHaveText(membersBefore)
 })
 
 test('8 个组件在 720×1280 与 1280×720 下都不溢出', async ({ page }) => {

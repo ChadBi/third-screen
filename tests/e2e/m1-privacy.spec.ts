@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { PNG_BASE64, block, openBlockEditor, openControl, openDisplay, seedDoc } from './m1-fixtures'
+import { PNG_BASE64, block, openBlockEditor, openControl, openDisplay, openMessages, seedDoc, sendMessage } from './m1-fixtures'
 
 /**
  * private / local 数据的边界：屏端不出现、空间快照与导出都不带原文。
@@ -28,6 +28,8 @@ async function captureExport(page: Page): Promise<void> {
 }
 
 async function readExport(page: Page): Promise<string> {
+  // 导出入口在空间设置 → 隐私与数据（v2 IA）。
+  await page.goto('/s/dorm-301/settings')
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出空间数据（JSON）' }).click()
   const file = await download
@@ -86,7 +88,7 @@ test('album：照片不在文档/导出/快照里，另一台设备为空态', a
   await openControl(control)
 
   const albumEditor = await openBlockEditor(control, '相册')
-  await albumEditor.locator('input[type="file"]').setInputFiles({
+  await albumEditor.locator('input[type="file"]').first().setInputFiles({
     name: '窗外.png',
     mimeType: 'image/png',
     buffer: Buffer.from(PNG_BASE64, 'base64'),
@@ -126,9 +128,8 @@ test('board：private 留言只在控制端，不进屏端、快照与导出', a
   const display = await device.newPage()
   await openDisplay(display)
 
-  await control.getByLabel('发到屏上').fill(PRIVATE_NOTE)
-  await control.getByRole('button', { name: '仅自己' }).click()
-  await control.getByRole('button', { name: '发到屏上' }).click()
+  await openMessages(control)
+  await sendMessage(control, PRIVATE_NOTE, { visibility: '仅自己' })
 
   await expect(control.getByText(PRIVATE_NOTE)).toBeVisible()
   await expect(control.getByText(/仅自己/).first()).toBeVisible()

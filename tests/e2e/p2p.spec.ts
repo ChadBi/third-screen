@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { nextDaytime } from './time'
+import { sendMessage } from './m1-fixtures'
 
 interface SpacePayload {
   spaceId: string
@@ -22,13 +23,13 @@ test('P2P 双端建链、断网存活与恢复无重复', async ({ browser, requ
     await expect(display.locator('[data-role="main"]')).toBeVisible()
 
     const control = await ctxA.newPage()
-    await control.goto(`/${query}`)
+    await control.goto(`/s/${space.spaceId}${query}`)
 
-    // 协商完成：控制端页脚出现「局域网」，说明 ≥1 条 P2P DataChannel 已 open。
-    await expect(control.getByText(/局域网/)).toBeVisible({ timeout: 20_000 })
+    // 协商完成：空间详情出现「局域网直连已就绪」，说明 ≥1 条 P2P DataChannel 已 open。
+    await expect(control.getByText(/局域网直连已就绪/)).toBeVisible({ timeout: 20_000 })
 
-    await control.getByLabel('发到屏上').fill('P2P 直连同步')
-    await control.getByRole('button', { name: '发到屏上' }).click()
+    await control.getByRole('button', { name: '发留言' }).click()
+    await sendMessage(control, 'P2P 直连同步')
     await expect(display.getByText('P2P 直连同步')).toBeVisible({ timeout: 10_000 })
 
     // 断两端 cloud：若 P2P DataChannel 存活则消息直达；若 WebRTC 也被离线掐断，
@@ -36,8 +37,7 @@ test('P2P 双端建链、断网存活与恢复无重复', async ({ browser, requ
     await ctxA.setOffline(true)
     await ctxB.setOffline(true)
 
-    await control.getByLabel('发到屏上').fill('断网仍同步')
-    await control.getByRole('button', { name: '发到屏上' }).click()
+    await sendMessage(control, '断网仍同步')
 
     await ctxA.setOffline(false)
     await ctxB.setOffline(false)

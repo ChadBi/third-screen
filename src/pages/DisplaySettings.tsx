@@ -13,7 +13,6 @@ import { useNightStore } from '../stores/nightStore'
 import { useShellStore } from '../stores/shellStore'
 import { useSpaceStore } from '../stores/spaceStore'
 import type { NativeShellState } from '../platform/native'
-import { ServerAddressPanel } from './ServerAddressPanel'
 
 const preferences: Array<{ value: PerfPreference; label: string; hint: string }> = [
   { value: 'auto', label: '自动', hint: '按设备能力判断' },
@@ -110,6 +109,7 @@ export function DisplaySettings({
   const link = useDisplayStore((state) => state.link)
   const leave = useDisplayStore((state) => state.leave)
   const space = useSpaceStore((state) => state.space)
+  const apiBase = useSpaceStore((state) => state.apiBase)
   const transportStatus = useSpaceStore((state) => state.status)
   const [confirmLeave, setConfirmLeave] = useState(false)
   const capabilities = useDeviceStore((state) => state.capabilities)
@@ -234,7 +234,16 @@ export function DisplaySettings({
           </>
         )}
 
-        <ServerAddressPanel />
+        <div className="mt-3 rounded-2xl bg-[var(--bg)] px-3 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm">服务器地址</span>
+            <span className="text-[12px] text-[var(--muted)]">只读</span>
+          </div>
+          <p className="mt-1 break-all text-[12px] text-[var(--text)]">{apiBase || '与页面同源'}</p>
+          <p className="mt-1 text-[12px] leading-relaxed text-[var(--muted)]">
+            在控制端「设置 → 服务器地址」修改；屏端只读。
+          </p>
+        </div>
 
         <p className="mt-4 text-xs tracking-[0.18em] text-[var(--muted)]">性能档位</p>
         <div className="mt-2 grid grid-cols-2 gap-2">

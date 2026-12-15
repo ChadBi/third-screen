@@ -2,10 +2,13 @@ import { expect, test } from '@playwright/test'
 import {
   PNG_BASE64,
   block,
+  openBlockConfig,
   openBlockEditor,
   openControl,
   openDisplay,
+  openMessages,
   seedDoc,
+  sendMessage,
 } from './m1-fixtures'
 
 /**
@@ -86,7 +89,7 @@ test('album：控制端选择照片后屏端显示图片', async ({ context }) =
   await expect(block(display, 'album')).toContainText('还没有照片')
 
   const card = await openBlockEditor(control, '相册')
-  await card.locator('input[type="file"]').setInputFiles({
+  await card.locator('input[type="file"]').first().setInputFiles({
     name: '窗外.png',
     mimeType: 'image/png',
     buffer: Buffer.from(PNG_BASE64, 'base64'),
@@ -114,9 +117,10 @@ test('文档 props 改动应立即同步到已打开的屏端', async ({ context
   await openDisplay(display)
   await expect(block(display, 'board')).toContainText('改动前的一句话')
 
-  const card = await openBlockEditor(control, '信息板')
-  await card.locator('textarea').first().fill('改动后的一句话')
-  // M2 起编辑是草稿态，需要点「应用」才写入文档。
+  await openBlockConfig(control, '信息板')
+  await control.locator('main textarea').first().fill('改动后的一句话')
+  // v2 起组件配置在独立页面，回到画布点「应用」才写入文档。
+  await control.getByRole('button', { name: '完成' }).click()
   await control.getByRole('button', { name: '应用' }).click()
 
   await expect(block(display, 'board')).toContainText('改动后的一句话', { timeout: 5_000 })
@@ -130,15 +134,13 @@ test('单机同步延迟：5 条留言的平均与 P95 都在预算内', async (
   await openDisplay(display)
 
   const control = await context.newPage()
-  await openControl(control)
-  await expect(control.getByLabel('发到屏上')).toBeVisible()
+  await openMessages(control)
 
   const samples: number[] = []
   for (let index = 0; index < 5; index += 1) {
     const text = `延迟样本 ${index + 1}`
     const started = Date.now()
-    await control.getByLabel('发到屏上').fill(text)
-    await control.getByRole('button', { name: '发到屏上' }).click()
+    await sendMessage(control, text)
     await expect(block(display, 'board')).toContainText(text, { timeout: 5_000 })
     samples.push(Date.now() - started)
   }

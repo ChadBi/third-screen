@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { nextDaytime } from './time'
+import { sendMessage } from './m1-fixtures'
 
 test('屏端可打开设置并切换低配模式', async ({ page }) => {
   await page.clock.install({ time: nextDaytime() })
@@ -26,9 +27,8 @@ test('断网后保留最后一帧，不白屏', async ({ context }) => {
   await expect(display.locator('[data-role="main"]')).toBeVisible()
 
   const control = await context.newPage()
-  await control.goto('/')
-  await control.getByLabel('发到屏上').fill('断网前的最后一帧')
-  await control.getByRole('button', { name: '发到屏上' }).click()
+  await control.goto('/s/dorm-301/messages')
+  await sendMessage(control, '断网前的最后一帧')
 
   await expect(display.getByText('断网前的最后一帧')).toBeVisible()
 
@@ -38,7 +38,6 @@ test('断网后保留最后一帧，不白屏', async ({ context }) => {
 
   // 恢复联网：保留最后一帧并继续接收新内容，不需要手动刷新。
   await context.setOffline(false)
-  await control.getByLabel('发到屏上').fill('恢复后的新留言')
-  await control.getByRole('button', { name: '发到屏上' }).click()
+  await sendMessage(control, '恢复后的新留言')
   await expect(display.getByText('恢复后的新留言')).toBeVisible()
 })

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { nextDaytime } from './time'
+import { sendMessage } from './m1-fixtures'
 
 interface SpacePayload {
   spaceId: string
@@ -32,23 +33,23 @@ test('云端双端同步、断线补发与错误令牌拒绝', async ({ context,
   await expect(display.locator('[data-role="main"]')).toBeVisible()
 
   const control = await context.newPage()
-  await control.goto(`/${query}`)
-  await control.getByLabel('发到屏上').fill('云端同步测试')
-  await control.getByRole('button', { name: '发到屏上' }).click()
+  await control.goto(`/s/${space.spaceId}/messages${query}`)
+  await sendMessage(control, '云端同步测试')
 
   await expect(display.getByText('云端同步测试')).toBeVisible({ timeout: 10_000 })
 
-  // 断线：等控制端明确进入离线态，再发一条只会进入本地队列的留言
+  // 断线：先回到空间详情确认进入离线态，再回留言页发一条只进本地队列的留言。
+  // 全程用客户端导航，离线时不做整页跳转。
+  await control.getByLabel('返回').click()
   await context.setOffline(true)
-  await expect(control.getByText('已断开')).toBeVisible({ timeout: 10_000 })
+  await expect(control.getByText(/离线/).first()).toBeVisible({ timeout: 10_000 })
 
-  await control.getByLabel('发到屏上').fill('断线补发测试')
-  await control.getByRole('button', { name: '发到屏上' }).click()
+  await control.getByRole('button', { name: '发留言' }).click()
+  await sendMessage(control, '断线补发测试')
   await expect(display.getByText('断线补发测试')).toHaveCount(0)
 
   await context.setOffline(false)
   await expect(display.getByText('断线补发测试')).toBeVisible({ timeout: 20_000 })
-  await expect(control.getByText('断线补发测试')).toHaveCount(1)
 
   // 错误令牌：拒绝且不泄露房间内容
   const denied = await request.get(`/api/rooms/${space.spaceId}/snapshot?token=wrong-token`)
