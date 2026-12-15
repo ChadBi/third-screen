@@ -47,6 +47,7 @@
 
 ### Docs
 
+- 文档同步到 v2.2 实际部署与控制端 IA v2：README、quick-start、handover、server-deploy 对齐 `/opt/third-screen`、`docker-compose.phase1.yml`、只发布 8787、Caddy 未启用、`AI_*`、`CORS_ORIGINS`、`TRUST_PROXY`、阿里云安全组 8787 与 `fitness-class` / `moment` 隔离；ARCHITECTURE 第 14 节与 DESIGN 第 8 节补 21 条路由分层、v1「今天」「投票」删除清单；新增 `docs/releases/v2.2.0.md` 草稿（未打标签）。
 - README、`docs/guides/quick-start.md`、`docs/guides/handover.md`、`docs/RELEASE.md`、`docs/ARCHITECTURE.md`、`docs/TESTING.md`、`AGENTS.md` 同步为国内服务器部署；`docs/DECISIONS.md` 新增 D095。
 
 ### Notes

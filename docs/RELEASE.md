@@ -2,7 +2,7 @@
 
 > 状态：v1.1.0 · 2026-12-09（历史快照）
 > v2.1.1（2026-12-15）、v2.1.0（2026-12-15）与 v2.0.0（2026-12-15）的交付内容、安装步骤与已知限制分别见 `docs/releases/v2.1.1.md`、`docs/releases/v2.1.0.md` 与 `docs/releases/v2.0.0.md`。
-> **v2.2 起部署与回滚已改为国内服务器单机全栈**（Node + SQLite + Caddy，`docker compose up -d`）；旧的 Cloudflare Worker / Pages 流程只作历史记录，见 [国内服务器部署指南](./guides/server-deploy.md)。
+> **v2.2 起部署与回滚已改为国内服务器单机全栈**：代码在 `/opt/third-screen`，用 `docker-compose.phase1.yml` 启动，只发布 `8787`，Caddy 未启用；旧的 Cloudflare Worker / Pages 流程只作历史记录，见 [国内服务器部署指南](./guides/server-deploy.md)。
 > 本文是封版快照与应急手册；产品范围以 `docs/PRODUCT.md` 为准。
 
 ---
@@ -12,7 +12,7 @@
 | 项 | 值 |
 |---|---|
 | 版本 | `1.1.0` |
-| 部署（v2.2 起） | 你的域名：`https://<DOMAIN>/`（Node 同源托管前端 + API + WebSocket） |
+| 部署（v2.2 起） | `http://<服务器 IP>:8787/`（Node 同源托管前端 + API + WebSocket；Caddy 未启用） |
 | 历史部署（v1.1，已停用） | 前端 `https://third-screen.pages.dev`、Worker `https://third-screen.chadbi1978.workers.dev` |
 | 健康检查 | `GET /health` → `{ status: "ok", version: "1.1.0" }` |
 | 分支 / 标签 | `main` / `v1.1.0`（v1.0.0 为封版基线，v1.0.1 为无障碍补丁） |
@@ -26,21 +26,22 @@
 ## 2. 部署步骤（v2.2 国内服务器）
 
 ```bash
+cd /opt/third-screen
 pnpm install
 pnpm lint && pnpm typecheck && pnpm test && pnpm test:server && pnpm test:e2e
 pnpm build && pnpm build:server
 
-cp .env.example .env          # 填 DOMAIN，以及 AI_*
-docker compose up -d --build
-SMOKE_URL=https://你的域名 pnpm smoke
+cp .env.example .env          # phase1 不需要 DOMAIN；AI_* 可选
+docker compose -f docker-compose.phase1.yml up -d --build
+SMOKE_URL=http://127.0.0.1:8787 pnpm smoke
 ```
 
 要求：
 
-1. 域名 A/AAAA 已解析到服务器，80/443 放行；大陆服务器需备案。
-2. `docker compose ps` 显示 `app` 为 `healthy`，`curl https://你的域名/health` 的 `version` 等于 `package.json`。
+1. 阿里云安全组放行 `8787/tcp`；不需要域名、备案与 80/443。
+2. `docker compose -f docker-compose.phase1.yml ps` 显示 `app` 为 `healthy`，`curl http://127.0.0.1:8787/health` 的 `version` 与 `package.json` 一致。
 3. `pnpm smoke` 全部 PASS；再打开控制端与屏端各发一条留言确认双向同步。
-4. 数据卷 `third-screen-data` 不要删除；升级前先按部署指南第 5 节做备份。
+4. 数据卷 `third-screen-data` 不要删除；升级前先按部署指南第 6 节做备份。
 
 ---
 
@@ -48,10 +49,10 @@ SMOKE_URL=https://你的域名 pnpm smoke
 
 | 对象 | 做法 | 说明 |
 |---|---|---|
-| 应用镜像 | `git checkout <上一个标签>` → `docker compose up -d --build` | 数据卷保留；SQLite 结构按“只加不改”维护 |
-| 容器 | `docker compose restart app` / `docker compose down && docker compose up -d` | 不删除数据卷 |
-| 版本核对 | `SMOKE_URL=https://你的域名 pnpm smoke` | 确认 `/health` 与前端版本一致 |
-| 数据 | 第 5 节备份 → `docker compose stop app` → 覆盖数据库 → 启动 | 回滚代码不会回滚数据；恢复备份才会 |
+| 应用镜像 | `git checkout <上一个标签>` → `docker compose -f docker-compose.phase1.yml up -d --build` | 数据卷保留；SQLite 结构按“只加不改”维护 |
+| 容器 | `docker compose -f docker-compose.phase1.yml restart app` / `down` + `up -d` | 不删除数据卷 |
+| 版本核对 | `SMOKE_URL=http://127.0.0.1:8787 pnpm smoke` | 确认 `/health` 与前端版本一致 |
+| 数据 | 部署指南第 6 节备份 → `stop app` → 覆盖数据库 → 启动 | 回滚代码不会回滚数据；恢复备份才会 |
 | 历史（Cloudflare） | `wrangler rollback` / Pages Deployments | 已不再维护，仅作记录 |
 
 ---

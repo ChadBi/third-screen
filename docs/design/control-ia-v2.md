@@ -1,10 +1,11 @@
 # 控制端信息架构与视觉规范 v2
 
-> 状态：**方案已拍板（D090–D094），未实施**（本文只定义 IA 与视觉规则，不改代码）
-> 日期：2026-12-15 ｜ 分支：`docs/control-ia-v2` ｜ 基线：`develop@619dfba`（v2.1.1）
+> 状态：**已拍板并已实施**（D090–D094；2026-12-15 由 `feat/control-ui-v2` / PR #37 落地，develop 已合并）
+> 日期：2026-12-15 ｜ 方案分支：`docs/control-ia-v2` ｜ 实施分支：`feat/control-ui-v2` ｜ 方案基线：`develop@619dfba`（v2.1.1）
 > 适用范围：控制端（手机浏览器 / PWA / Android 控制端）。屏端只受影响于第 2.7 节的设置边界，渲染规范仍以 `docs/DESIGN.md` 为准。
-> 相关文档：`docs/PRODUCT.md`（定位）、`docs/DESIGN.md`（屏端视觉）、`docs/ARCHITECTURE.md`（红线）、`docs/DECISIONS.md`（已拍板事项）。
+> 相关文档：`docs/PRODUCT.md`（定位）、`docs/DESIGN.md`（屏端视觉 + 控制端摘要）、`docs/ARCHITECTURE.md` 第 14 节（路由分层）、`docs/DECISIONS.md`（D090–D094）。
 > 开发交接：一页版见 `docs/design/control-ia-v2-handoff.md`（路由表 + 迁移映射 + 切口）。
+> 实现位置：`src/app/routes.ts`、`src/app/router.tsx`、`src/app/ControlApp.tsx`、`src/pages/control/`。
 
 ---
 

@@ -26,8 +26,8 @@
 - 定位：旧手机万金油平台——任何场景（宿舍、居家办公、玄关、工位等）都能用，组件覆盖相册、时钟、信息板、待办、日程、日历、记事本、聊天、语音、画板等。
 - 形态：Web PWA 为主线；控制端用手机，显示端用旧手机/旧平板；M3 增加 Android App 与鸿蒙适配。
 - 技术栈：React 19 + TypeScript + Vite + Tailwind + Zustand + Zod；后端为 Node 22 单机全栈（`ws` + `node:sqlite` WAL + Caddy），Cloudflare 版仅保留在 `legacy/cloudflare/` 作参考。
-- 当前阶段：v1.1.0 为旧定位封版基线（成果保留）；v2 定位重构进行中，M1 平台底座未开工，按 `docs/ROADMAP.md` 推进。
-- 预期命令（v0.1 建立后必须可用）：
+- 当前阶段：v2.1.1 为最近发布版；v2.2 进行中，已完成国内服务器单机后端（#35）与控制端 IA v2（#37），v2.2.0 尚未封版；真机长稳、鸿蒙编译与 HTTPS 未完成。
+- 常用命令（v0.1 建立后必须可用）：
 
 ```bash
 pnpm dev
@@ -193,7 +193,7 @@ feat(renderer): 支持四槽位布局与空态
 src/app        入口与路由
 src/core       领域模型、校验、评分、合并（纯函数）
 src/renderer   Schema 渲染
-src/widgets    8 个组件
+src/widgets    14 个主力组件 + 8 个 v1 遗留组件
 src/transport  传输抽象与实现
 src/ai         意图解析与编译
 src/stores     状态
