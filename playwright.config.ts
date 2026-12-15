@@ -1,14 +1,24 @@
 import { defineConfig, devices } from '@playwright/test'
+import { HIGH_TIER_STORAGE_STATE } from './tests/e2e/perf-tier'
 
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
   timeout: 30_000,
+  // CI 产出 HTML 报告供 artifact 下载；本地保持精简输出。
+  reporter: process.env.CI
+    ? [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]]
+    : 'list',
   use: {
     baseURL: 'http://localhost:5173',
     // 统一走 Chromium 全量包：CI 的 `playwright install chromium` 会同时装
     // chrome-headless-shell，但离线/受限环境下只有全量包，用 channel 固定可复现。
     channel: 'chromium',
+    // 只保留失败用例的 trace / 截图，避免每个用例都录一遍拖慢 CI。
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    // CI runner 只有 4 核，会被判成低端；固定高端才好断言秒级时钟与轮播。
+    storageState: HIGH_TIER_STORAGE_STATE,
   },
   webServer: [
     {

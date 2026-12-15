@@ -20,7 +20,8 @@
   - `quality`（Node 20）：`pnpm lint`、`pnpm typecheck`、`pnpm test`（前端 Vitest）；不配置任何密钥，AI 相关测试走 `AI_MOCK=1`。
   - `server`（Node 22）：`pnpm test:server`（真实 HTTP/WS + SQLite）、`pnpm build:server`、`docker build` 与容器 `/health` 冒烟；不依赖 Cloudflare 凭据。
   - `budget` / `android` 与之前一致。
-- `.github/workflows/e2e.yml`：仅定时（UTC 18:00，即北京时间次日 02:00）与手动 `workflow_dispatch` 触发；Node 22、安装 Chromium 后执行 `pnpm test:e2e`（自动拉起 `vite` 与 Node 服务，`AI_MOCK=1`），失败上传 `playwright-report` / `test-results`。不进 PR 主流程，不阻塞合并。
+- `.github/workflows/e2e.yml`：PR 与 `develop` / `main` push 触发（另保留 UTC 18:00 定时与 `workflow_dispatch`）；Node 22、缓存 `~/.cache/ms-playwright` 后安装 Chromium，按 2 个 shard 并行跑 `pnpm test:e2e --shard=n/2`（自动拉起 `vite` 5173 与 Node 服务 8788，`AI_MOCK=1`），失败按 shard 上传 `playwright-report` 与 `test-results` 里的 trace / 截图。进 PR 主流程，未通过不合并（D096）。
+- E2E 用 `tests/e2e/perf-tier.ts` 把 `perfTier` 钉在 **high**：runner 是 4 核，按 `resolvePerfTier` 会被判低端，秒级时钟、轮播与待办窗口化都会降级；低端分支仍由 `m1-low-tier.spec.ts` 的 `forceLowPower` 显式覆盖。
 - 定时任务只在 workflow 已存在于默认分支后生效；分支上的改动可用 `workflow_dispatch` 手动验证。
 - 本地等价命令与 CI 一致：`pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm test && pnpm test:server`。
 

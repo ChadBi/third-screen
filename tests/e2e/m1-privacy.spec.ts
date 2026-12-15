@@ -88,11 +88,14 @@ test('album：照片不在文档/导出/快照里，另一台设备为空态', a
   await openControl(control)
 
   const albumEditor = await openBlockEditor(control, '相册')
-  await albumEditor.locator('input[type="file"]').first().setInputFiles({
-    name: '窗外.png',
-    mimeType: 'image/png',
-    buffer: Buffer.from(PNG_BASE64, 'base64'),
-  })
+  // 排除「发送照片到屏幕」的输入，只选相册自己的上传框（Issue #36）。
+  await albumEditor
+    .locator('input[type="file"]:not([data-testid="photo-send-input"])')
+    .setInputFiles({
+      name: '窗外.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(PNG_BASE64, 'base64'),
+    })
   await expect(control.getByText('本机照片 · 1 张')).toBeVisible()
 
   const exported = await readExport(control)

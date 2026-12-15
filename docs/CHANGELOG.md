@@ -18,6 +18,7 @@
 - 新增 `pnpm dev:server`、`pnpm build:server`、`pnpm start`、`pnpm test:server`；`tests/server/` 覆盖真实 HTTP/WS、两客户端同步、断线补发、令牌失效、AI 代理与缓存、限流、静态托管、CORS。
 - 服务端 `POST /api/ai/compile` 同步 develop 的 AI modify 前后对比（`runModify` / `checkModifyProgress`）：目标字段没变不算成功，修复后仍无变化返回可读失败并保留上一版。
 - CI 新增 `server` job（Node 22）：`test:server` + 服务端打包 + Docker 镜像构建 + 容器 `/health` 冒烟，不依赖 Cloudflare 凭据。
+- CI 的 `E2E` 进 PR 与 `develop` / `main` push 必过（D096）：75 条 Playwright 拆 2 shard 并行，缓存 `~/.cache/ms-playwright`，失败按 shard 上传 `playwright-report` 与 trace；`playwright.config.ts` 增加 HTML 报告与 `trace: 'retain-on-failure'`；E2E 的 `perfTier` 固定为 high（runner 4 核会被判低端，秒级时钟/轮播/待办窗口化会降级）。
 
 ### Changed
 

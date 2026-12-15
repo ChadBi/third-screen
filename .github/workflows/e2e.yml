@@ -1,9 +1,15 @@
 name: E2E
 
-# 需要 Chromium 与 Node 服务，耗时较长，故不进主流程：只做定时与手动触发。
+# 全量 Playwright 走 PR 必过：webServer 会同时拉起 vite（5173）与 Node 服务（8788），
+# 用例按 shard 拆到多台 runner 并行，单 shard 只需跑一半用例。
 on:
+  pull_request:
+  push:
+    branches:
+      - develop
+      - main
   schedule:
-    # UTC 18:00 = 北京时间次日 02:00
+    # UTC 18:00 = 北京时间次日 02:00，兜底捕捉依赖漂移与夜间回归
     - cron: '0 18 * * *'
   workflow_dispatch:
 
@@ -14,15 +20,21 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  CI: '1'
+  # 服务端以 AI_MOCK=1 启动，CI 不配置任何模型密钥
+  AI_MOCK: '1'
+
 jobs:
   playwright:
-    name: Playwright
+    name: Playwright (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    env:
-      CI: '1'
-      # Playwright 的 webServer 以 AI_MOCK=1 启动 Node 服务，不依赖真实模型密钥
-      AI_MOCK: '1'
+    timeout-minutes: 30
+    strategy:
+      # 一个 shard 失败不影响另一个跑完，便于一次看清全部失败用例
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -40,19 +52,36 @@ jobs:
       - name: 安装依赖
         run: pnpm install --frozen-lockfile
 
-      - name: 安装 Chromium
+      - name: 缓存 Chromium
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          # 锁文件里的 @playwright/test 版本变了就换一份浏览器缓存
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: 安装 Chromium（未命中缓存）
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: 运行 E2E
-        run: pnpm test:e2e
+      - name: 安装系统依赖（命中缓存）
+        # 浏览器二进制来自缓存，但 runner 镜像的系统库仍要补齐
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
 
-      - name: 上传报告
+      - name: 运行 E2E
+        run: pnpm test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+      - name: 上传报告与 trace
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          # shard 间同名会互相覆盖，按 shard 编号区分
+          name: playwright-report-shard-${{ matrix.shard }}
           path: |
             playwright-report
-            test-results
+            test-results/**/*.zip
+            test-results/**/error-context.md
+            test-results/**/*.png
           if-no-files-found: ignore
           retention-days: 7

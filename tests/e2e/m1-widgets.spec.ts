@@ -49,10 +49,19 @@ test('clock：HH:mm:ss 秒位随中央时钟推进', async ({ page }) => {
   await openDisplay(page, DAYTIME)
 
   const clock = block(page, 'clock')
-  await expect(clock).toContainText('12:00:00')
+  await expect(clock).toContainText(/12:00:\d{2}/)
 
+  // install 之后时钟仍按真实时间走，页面加载慢几秒起点就漂几秒（CI 并行时更明显），
+  // 直接断言绝对秒数会红。先快进 1 秒并冻结，再断言 runFor(3s) 的推进量。
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
+  const readSeconds = async (): Promise<number> => {
+    const match = /(\d{2}):(\d{2}):(\d{2})/.exec((await clock.textContent()) ?? '')
+    return match ? Number(match[3]) : -1
+  }
+
+  const before = await readSeconds()
   await page.clock.runFor(3_000)
-  await expect(clock).toContainText('12:00:03')
+  await expect.poll(readSeconds).toBe((before + 3) % 60)
 })
 
 test('album：无照片时给出空态与指引', async ({ page }) => {

@@ -89,11 +89,15 @@ test('album：控制端选择照片后屏端显示图片', async ({ context }) =
   await expect(block(display, 'album')).toContainText('还没有照片')
 
   const card = await openBlockEditor(control, '相册')
-  await card.locator('input[type="file"]').first().setInputFiles({
-    name: '窗外.png',
-    mimeType: 'image/png',
-    buffer: Buffer.from(PNG_BASE64, 'base64'),
-  })
+  // 相册数据页同时挂着「发送照片到屏幕」的 file input，按 testid 排除它，
+  // 避免靠 DOM 顺序取到上屏面板的输入（Issue #36）。
+  await card
+    .locator('input[type="file"]:not([data-testid="photo-send-input"])')
+    .setInputFiles({
+      name: '窗外.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(PNG_BASE64, 'base64'),
+    })
 
   const image = block(display, 'album').locator('img')
   await expect(image).toBeVisible({ timeout: 10_000 })
