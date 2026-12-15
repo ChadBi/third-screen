@@ -1,11 +1,18 @@
-/** AI mock 回归集：≥20 条中文一句话，覆盖 M1 六类组件与 modify。 */
+/**
+ * AI prompt 回归集：40 条中文一句话，覆盖 14 个主力组件与 8 条 modify。
+ *
+ * - intent=build：必须返回合法 ScreenDoc，且 `widget`/`widgets` 全部出现在 blocks 里。
+ * - intent=modify：必须只发受限 patch；`field` 标出必须发生变化的字段（其余字段不得变）。
+ * - 用例同时供 mock 单测（tests/unit/dsl-prompt-regression.test.ts）与
+ *   真实模型回归（scripts/run-prompts.mjs）使用，两边判定口径一致。
+ */
 export const PROMPTS = [
   { id: 1, prompt: '现在几点？', expect: 'clock', intent: 'build', widget: 'clock' },
   { id: 2, prompt: '做一个大时钟，显示日期和星期', expect: 'clock', intent: 'build', widget: 'clock' },
   { id: 3, prompt: '玄关放一块大时钟', expect: 'clock', intent: 'build', widget: 'clock' },
   { id: 4, prompt: '轮播我们的照片', expect: 'album', intent: 'build', widget: 'album' },
   { id: 5, prompt: '放一张合照当相框', expect: 'album', intent: 'build', widget: 'album' },
-  { id: 6, prompt: '做个家庭照片墙', expect: 'album', intent: 'build', widget: 'album' },
+  { id: 6, prompt: '做个家庭照片墙', expect: 'photo-wall', intent: 'build', widget: 'photo-wall' },
   { id: 7, prompt: '玄关放一块家庭信息板，写一句欢迎回家', expect: 'board', intent: 'build', widget: 'board' },
   { id: 8, prompt: '把明天停水的通知放上去', expect: 'board', intent: 'build', widget: 'board' },
   { id: 9, prompt: '显示最近留言', expect: 'board', intent: 'build', widget: 'board' },
@@ -23,7 +30,83 @@ export const PROMPTS = [
   { id: 21, prompt: '做个 25 分钟专注计时', expect: 'timer', intent: 'build', widget: 'timer' },
   { id: 22, prompt: '把本周值日表放上去', expect: 'list', intent: 'build', widget: 'list' },
   { id: 23, prompt: '今天天气怎么样', expect: 'weather', intent: 'build', widget: 'weather' },
-  { id: 24, prompt: '把留言放大一点', expect: 'modify: fontScale', intent: 'modify' },
-  { id: 25, prompt: '换个配色，暖一点', expect: 'modify: theme', intent: 'modify' },
-  { id: 26, prompt: '考试周模式，东西少一点', expect: 'modify: density', intent: 'modify' },
+  { id: 24, prompt: '显示今天的日程安排，按时间排', expect: 'agenda', intent: 'build', widget: 'agenda' },
+  { id: 25, prompt: '把明天的课表放上去', expect: 'agenda', intent: 'build', widget: 'agenda' },
+  { id: 26, prompt: '每天早上显示一句正能量的话', expect: 'daily-quote', intent: 'build', widget: 'daily-quote' },
+  { id: 27, prompt: '做个家庭聊天墙，把大家的话贴上去', expect: 'chat-wall', intent: 'build', widget: 'chat-wall' },
+  { id: 28, prompt: '放一块白板，可以随手涂鸦', expect: 'drawing', intent: 'build', widget: 'drawing' },
+  { id: 29, prompt: '留一条语音给室友', expect: 'voice-note', intent: 'build', widget: 'voice-note' },
+  { id: 30, prompt: '床头放个语音便签', expect: 'voice-note', intent: 'build', widget: 'voice-note' },
+  {
+    id: 31,
+    prompt: '工位上要一个大时钟和一个番茄钟',
+    expect: 'clock + timer',
+    intent: 'build',
+    widget: 'timer',
+    widgets: ['timer', 'clock'],
+  },
+  {
+    id: 32,
+    prompt: '宿舍门口：信息板加今日天气',
+    expect: 'board + weather',
+    intent: 'build',
+    widget: 'board',
+    widgets: ['board', 'weather'],
+  },
+  {
+    id: 33,
+    prompt: '把留言放大一点',
+    expect: 'modify: fontScale',
+    intent: 'modify',
+    field: 'fontScale',
+  },
+  {
+    id: 34,
+    prompt: '换个配色，暖一点',
+    expect: 'modify: theme',
+    intent: 'modify',
+    field: 'theme',
+  },
+  {
+    id: 35,
+    prompt: '考试周模式，东西少一点',
+    expect: 'modify: density',
+    intent: 'modify',
+    field: 'density',
+  },
+  {
+    id: 36,
+    prompt: '把标题改成「欢迎回家」',
+    expect: 'modify: title',
+    intent: 'modify',
+    field: 'title',
+  },
+  {
+    id: 37,
+    prompt: '换成夜间主题',
+    expect: 'modify: theme',
+    intent: 'modify',
+    field: 'theme',
+  },
+  {
+    id: 38,
+    prompt: '强调色换成蓝色',
+    expect: 'modify: accent',
+    intent: 'modify',
+    field: 'accent',
+  },
+  {
+    id: 39,
+    prompt: '时钟改成 12 小时制',
+    expect: 'modify: clock.hour12',
+    intent: 'modify',
+    field: 'clock.hour12',
+  },
+  {
+    id: 40,
+    prompt: '把字号调到 1.2 倍',
+    expect: 'modify: fontScale',
+    intent: 'modify',
+    field: 'fontScale',
+  },
 ]

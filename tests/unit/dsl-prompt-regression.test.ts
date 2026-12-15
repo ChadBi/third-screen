@@ -4,17 +4,59 @@ import { mockCompileRaw, mockPatchRaw } from '../../src/ai/mock'
 import { buildPresetDoc } from '../../src/core/layout/presets'
 import { SCENE_TEMPLATES, SCENE_TEMPLATE_GROUPS, buildSceneDoc } from '../../src/core/dsl/scenes'
 import { formatIssue, validateDoc } from '../../src/core/spec/validate'
+import type { ScreenDoc } from '../../src/core/spec/types'
 import { PROMPTS } from '../prompts/cases.mjs'
+
+/** modify 用例必须让目标字段真的发生变化。 */
+function changed(base: ScreenDoc, next: ScreenDoc, field: string | undefined): boolean {
+  switch (field) {
+    case 'title':
+      return next.title !== base.title
+    case 'theme':
+      return next.theme.id !== base.theme.id
+    case 'accent':
+      return next.theme.accent !== base.theme.accent
+    case 'density':
+      return next.density !== base.density
+    case 'fontScale':
+      return next.fontScale !== base.fontScale
+    case 'clock.hour12': {
+      const hour12 = (doc: ScreenDoc) =>
+        doc.blocks.find((block) => block.widget === 'clock')?.props.hour12 ?? false
+      return hour12(next) !== hour12(base)
+    }
+    default:
+      return false
+  }
+}
 
 const BUILDS = PROMPTS.filter((item) => item.intent === 'build')
 const MODIFIES = PROMPTS.filter((item) => item.intent === 'modify')
-const M1_WIDGETS = ['clock', 'album', 'board', 'todo', 'calendar', 'notebook']
+/** 场景模板必须覆盖的六类基础组件。 */
+const TEMPLATE_WIDGETS = ['clock', 'album', 'board', 'todo', 'calendar', 'notebook']
+const MAIN_WIDGETS = [
+  'clock',
+  'album',
+  'board',
+  'todo',
+  'calendar',
+  'notebook',
+  'agenda',
+  'weather',
+  'timer',
+  'daily-quote',
+  'chat-wall',
+  'drawing',
+  'voice-note',
+  'photo-wall',
+]
 
 describe('AI mock prompt 回归（DSL v2）', () => {
-  it('至少 20 条中文一句话，含 modify', () => {
-    expect(PROMPTS.length).toBeGreaterThanOrEqual(20)
-    expect(BUILDS.length).toBeGreaterThanOrEqual(19)
-    expect(MODIFIES.length).toBeGreaterThanOrEqual(1)
+  it('40 条中文一句话，覆盖 14 个组件与 modify', () => {
+    expect(PROMPTS).toHaveLength(40)
+    expect(new Set(PROMPTS.map((item) => item.id)).size).toBe(40)
+    expect(BUILDS).toHaveLength(32)
+    expect(MODIFIES).toHaveLength(8)
   })
 
   it('每条 build prompt 都能编译成合法 ScreenDoc', () => {
@@ -33,15 +75,29 @@ describe('AI mock prompt 回归（DSL v2）', () => {
     }
   })
 
-  it('覆盖 M1 六类组件', () => {
+  it('覆盖 14 个主力组件', () => {
     const seen = new Set<string>()
     for (const item of BUILDS) {
       const result = compileDslText(mockCompileRaw(item.prompt), { origin: 'ai', now: 1 })
       if (result.ok) result.doc.blocks.forEach((block) => seen.add(block.widget))
     }
 
-    for (const widget of M1_WIDGETS) {
+    for (const widget of MAIN_WIDGETS) {
       expect(seen.has(widget), `缺少 ${widget}`).toBe(true)
+    }
+  })
+
+  it('组合指令同时带出第二个组件', () => {
+    for (const item of BUILDS) {
+      if (!item.widgets) continue
+      const result = compileDslText(mockCompileRaw(item.prompt), { origin: 'ai', now: 1 })
+      expect(result.ok).toBe(true)
+      if (!result.ok) continue
+
+      const seen = new Set(result.doc.blocks.map((block) => block.widget))
+      for (const widget of item.widgets) {
+        expect(seen.has(widget), `${item.prompt} 缺少 ${widget}`).toBe(true)
+      }
     }
   })
 
@@ -62,6 +118,7 @@ describe('AI mock prompt 回归（DSL v2）', () => {
         originalNote,
       )
       expect(result.doc.meta.updatedAt).toBeGreaterThan(base.meta.updatedAt)
+      expect(changed(base, result.doc, item.field), `${item.prompt} 未改动 ${item.field}`).toBe(true)
     }
   })
 
@@ -104,7 +161,7 @@ describe('10 个场景模板', () => {
       primary.add(template.primaryWidget)
     }
 
-    for (const widget of M1_WIDGETS) {
+    for (const widget of TEMPLATE_WIDGETS) {
       expect(primary.has(widget), `模板缺少 ${widget}`).toBe(true)
     }
   })

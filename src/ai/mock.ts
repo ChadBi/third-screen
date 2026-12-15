@@ -51,6 +51,16 @@ function primaryBlock(prompt: string): WidgetDraft {
       emptyText: '还没有内容',
     }, 'hero')
   }
+  if (/日程|课表|时间轴|安排/.test(prompt)) {
+    return block('agenda', 'agenda', 'main', {
+      view: 'day',
+      date: '',
+      days: 3,
+      maxItems: 8,
+      title: '今日日程',
+      emptyText: '今天没有安排',
+    }, 'hero')
+  }
   if (/待办|清单|要做|任务|出门要带/.test(prompt)) {
     return block('todo', 'todo', 'main', {
       listId: 'default',
@@ -66,6 +76,17 @@ function primaryBlock(prompt: string): WidgetDraft {
       highlightToday: true,
     }, 'hero')
   }
+  if (/照片墙|相框墙|合照墙|拼贴/.test(prompt)) {
+    return block('photo-wall', 'photo-wall', 'main', {
+      albumId: 'default',
+      maxPhotos: 4,
+      columns: 2,
+      gap: 'sm',
+      fit: 'cover',
+      mode: 'fixed',
+      emptyText: '还没有照片',
+    }, 'hero')
+  }
   if (/照片|相册|相框|合照|相册墙/.test(prompt)) {
     return block('album', 'album', 'main', {
       albumId: 'default',
@@ -74,6 +95,13 @@ function primaryBlock(prompt: string): WidgetDraft {
       showCaption: true,
       emptyText: '还没有照片',
     }, 'hero')
+  }
+  // 信息板 / 公告优先于天气：组合指令里的主组件是信息板，天气只作副组件。
+  if (/公告|通知|留言|欢迎回家|信息板/.test(prompt)) {
+    return block('board', 'board', 'main', {
+      source: 'static',
+      text: prompt.replace(/\s+/g, '').slice(0, 40),
+    })
   }
   if (/天气/.test(prompt)) {
     return block('weather', 'weather', 'main', { cityId: '' })
@@ -106,10 +134,38 @@ function primaryBlock(prompt: string): WidgetDraft {
   if (/谁在|几个人|门牌/.test(prompt)) {
     return block('presence', 'presence', 'main', { show: 'list' })
   }
-  if (/公告|通知|留言|欢迎回家|信息板/.test(prompt)) {
-    return block('board', 'board', 'main', {
-      source: 'static',
-      text: prompt.replace(/\s+/g, '').slice(0, 40),
+  if (/聊天墙|聊天记录|消息墙|大家的话/.test(prompt)) {
+    return block('chat-wall', 'chat-wall', 'main', {
+      maxMessages: 12,
+      filter: 'all',
+      showAvatar: true,
+      showTime: true,
+      emptyText: '还没有人说话',
+    }, 'hero')
+  }
+  if (/画板|白板|涂鸦|随手画/.test(prompt)) {
+    return block('drawing', 'drawing', 'main', {
+      drawingId: 'default',
+      strokeWidth: 4,
+      color: 'accent',
+      background: 'surface',
+      emptyText: '在控制端画点什么',
+    }, 'hero')
+  }
+  if (/语音|录音/.test(prompt)) {
+    return block('voice-note', 'voice-note', 'main', {
+      noteId: 'default',
+      maxDurationSec: 30,
+      showWaveform: true,
+      emptyText: '还没有语音留言',
+    })
+  }
+  if (/每日一句|正能量|座右铭/.test(prompt)) {
+    return block('daily-quote', 'daily-quote', 'main', {
+      libraryId: 'default',
+      mode: 'daily',
+      showAuthor: true,
+      emptyText: '今天还没有句子',
     })
   }
   if (/几点|时钟|时间|日期|星期/.test(prompt)) {
@@ -135,6 +191,10 @@ function draftForPrompt(prompt: string): DslDraft {
   if (widget === 'album' || widget === 'calendar') {
     secondary.push(clockBlock('footer'))
   }
+  // 组合指令（例如「信息板加今日天气」）需要把第二个组件也带上。
+  if (widget !== 'weather' && /天气/.test(prompt)) {
+    secondary.push(block('weather', 'weather', 'aside', { cityId: '' }))
+  }
 
   return {
     title: titleFor(prompt),
@@ -159,11 +219,22 @@ export function mockPatchRaw(prompt: string, doc: ScreenDoc): string {
   if (/invalid/i.test(prompt)) return '这不是 JSON patch'
 
   const firstId = doc.blocks[0]?.id
+  const clockId = doc.blocks.find((item) => item.widget === 'clock')?.id
   const ops: PatchOp[] = []
 
-  if (/暖|暖一点/.test(prompt)) {
+  if (/标题|title/i.test(prompt)) {
+    ops.push({ op: 'replace', path: '/title', value: '欢迎回家' })
+  } else if (/强调色|主色|蓝色/.test(prompt)) {
+    ops.push({ op: 'replace', path: '/theme/accent', value: '#7DD3FC' })
+  } else if (/12\s*小时|十二小时|hour12/i.test(prompt) && clockId) {
+    ops.push({ op: 'replace', path: `/blocks/${clockId}/props/hour12`, value: true })
+  } else if (/1\.2/.test(prompt)) {
+    ops.push({ op: 'replace', path: '/fontScale', value: 1.2 })
+  } else if (/宽松/.test(prompt)) {
+    ops.push({ op: 'replace', path: '/density', value: 'spacious' })
+  } else if (/暖|暖一点/.test(prompt)) {
     ops.push({ op: 'replace', path: '/theme/id', value: 'home-warm' })
-  } else if (/暗|深夜|别太亮/.test(prompt)) {
+  } else if (/暗|深夜|夜间|别太亮/.test(prompt)) {
     ops.push({ op: 'replace', path: '/theme/id', value: 'midnight' })
   } else if (/冷|工位/.test(prompt)) {
     ops.push({ op: 'replace', path: '/theme/id', value: 'desk-cool' })

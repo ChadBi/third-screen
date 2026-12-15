@@ -1,6 +1,6 @@
 # 第三块屏 · 测试策略
 
-> 状态：v1.0 · 2026-12-07（2026-12-15 加注：v2 的 M1 组件用例、26 条 AI mock DSL v2 回归与性能门禁已回填；真实模型 40 条回归按 `docs/ROADMAP.md` 在 M4 补齐）
+> 状态：v1.0 · 2026-12-07（2026-12-15 加注：v2 的组件用例、40 条 DSL v2 prompt 回归与性能门禁已回填；40 条已在 mock 下全绿，真实模型待可用密钥后复跑）
 > 目标：让"一句话造屏"和"多端同步"变成可回归的工程能力，而不是运气。
 
 ---
@@ -52,24 +52,31 @@
 
 ## 3. prompt 回归集
 
-### 3.1 M1 DSL v2 mock 回归（26 条）
+### 3.1 DSL v2 prompt 回归（40 条，mock / 真实模型共用）
 
-> 判定口径：技术通过 = 返回 200 且 `doc` 通过六层校验；同时检查主组件命中、六类组件覆盖、modify 不丢内容。
+> 判定口径（D088）：build 用例必须命中 `cases.mjs` 里声明的组件（组合指令要求多个同时命中）；modify 用例必须让 `field` 指向的字段真的变化，且块数量不变；两者都要求 HTTP 200 且 `doc` 通过六层校验。
 >
-> 运行：先 `pnpm dev:api`（`AI_MOCK=1`），再 `pnpm test:prompts`；CI 级的离线回归在 `tests/unit/dsl-prompt-regression.test.ts`。
+> 运行：先 `pnpm dev:api`，再 `PROMPT_MODE=mock pnpm test:prompts`（mock）或 `PROMPT_MODE=real pnpm test:prompts`（真实模型）；CI 级的离线回归在 `tests/unit/dsl-prompt-regression.test.ts`，与脚本共用同一份 `tests/prompts/cases.mjs`。
+>
+> 回归专用限流：默认 `AI_RATE_PER_MIN=20` 会在第 21 条开始返回 429，跑 40 条前把 `AI_RATE_PER_MIN` 调到 ≥40（只影响本地回归，生产保持默认）。
 
 | 类别 | 条数 | 覆盖 |
 |---|---|---|
-| 时钟 / 相册 / 信息板 | 3 + 3 + 3 | `clock` / `album` / `board` |
-| 待办 / 月历 / 记事本 | 3 + 3 + 3 | `todo` / `calendar` / `notebook` |
-| 回归组件 | 5 | `vote` / `countdown` / `timer` / `list` / `weather` |
-| modify | 3 | 字号、主题、密度 patch，保留原有块与文案 |
+| 时钟 / 相册 / 照片墙 | 3 + 2 + 1 | `clock` / `album` / `photo-wall` |
+| 信息板 / 待办 / 月历 / 记事本 | 3 + 3 + 3 + 3 | `board` / `todo` / `calendar` / `notebook` |
+| 日程 / 天气 / 计时 / 每日一句 | 2 + 1 + 1 + 1 | `agenda` / `weather` / `timer` / `daily-quote` |
+| 聊天墙 / 画板 / 语音便签 | 1 + 1 + 2 | `chat-wall` / `drawing` / `voice-note` |
+| v1 回归组件 | 3 | `vote` / `countdown` / `list` |
+| 组合指令 | 2 | 时钟 + 计时、信息板 + 天气 |
+| modify | 8 | 字号 ×2、主题 ×2、密度、标题、强调色、`clock.hour12` |
 
-结果：26/26 通过（100%），P95 35 ms；原始数据见 `tests/prompts/results.json`，人工判定见 `tests/prompts/RESULTS.md`。
+结果：mock 40/40 通过（100%），P95 35 ms；原始数据见 `tests/prompts/results.json`（`mode: "mock"`），逐条记录见 `tests/prompts/RESULTS.md`。
+
+**真实模型这一轮没有数据**：供应商对当前 key 返回 `403 group_access_denied`（「此 API 密钥无权使用当前分组」），换模型名与换路径都一样，属于令牌分组权限问题，不是代码问题。补齐可用密钥后按上面的 `PROMPT_MODE=real` 复跑，结论写回同一份 `RESULTS.md`。
 
 ### 3.2 v0.4 真实模型历史记录（20 条）
 
-> 以下是 v0.4 的真实模型回归，保留作对照；M1 DSL v2 的真实模型 40 条回归顺延 M4。
+> 以下是 v0.4 的真实模型回归，保留作对照；v2 的 40 条真实模型回归需要可用密钥后才能补。
 
 > 每次改动 AI 链路或 Schema 都必须全量跑。判定：✅ 可直接用 / ⚠️ 需微调 / ⛔ 应拒绝。
 >
@@ -189,7 +196,7 @@
 | 同步 | 3 端连续 100 条事件 | 无丢失、无重复，P95 ≤ 500ms |
 | 长稳 | 显示端连续 2 小时 | 无崩溃、无内存持续增长、不熄屏 |
 | 降级 | 连续 3 次心跳失败 | 5 秒内进入降级态 |
-| AI | 26 条 mock DSL v2 prompt（六类组件 + modify）；真实模型 40 条顺延 M4 | 通过率与可接受率达标 |
+| AI | 40 条 DSL v2 prompt（14 组件 + 组合指令 + 8 条 modify）；mock 已全绿，真实模型待可用密钥复跑 | 技术通过率 100%（mock）/ 真实模型 ≥ 90% 且 P95 记录在案 |
 
 > v0.7 实测：应用壳 gzip 125.47 KB（预算 ≤ 200 KB）；单测 72 条、E2E 20 条全绿；生产 `pnpm smoke` 6 项通过（`/health` 1.0.1 / 控制端 / 屏端 / Service Worker / Manifest / robots.txt）。
 >
