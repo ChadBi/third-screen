@@ -1,4 +1,4 @@
-import type { ChatMessage } from '../src/ai/types'
+import type { ChatMessage } from '../../src/ai/types'
 import type { Env } from './env'
 
 /**

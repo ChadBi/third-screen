@@ -39,7 +39,11 @@ test-results/
 # 性能实测数据由 pnpm test:perf 生成，只入库脚本与门槛
 tests/perf/results/
 
-# Cloudflare
+# 单机服务端 SQLite 与本地数据卷
+data/
+server/data/
+
+# 旧 Cloudflare 部署产物
 .wrangler/
 
 # 工具产物

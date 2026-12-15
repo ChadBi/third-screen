@@ -22,5 +22,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["tests", "playwright.config.ts", "playwright.perf.config.ts"]
+  "include": ["tests", "playwright.config.ts", "playwright.perf.config.ts"],
+  "exclude": ["tests/server"]
 }

@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:api": "wrangler dev --port 8787",
+    "dev:server": "tsx watch server/index.ts",
     "build": "tsc -b && vite build",
+    "build:server": "node scripts/build-server.mjs",
+    "start": "node server/dist/index.js",
     "preview": "vite preview",
     "lint": "oxlint",
     "typecheck": "tsc -b",
     "test": "vitest run",
+    "test:server": "vitest run --config vitest.server.config.ts",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:perf": "playwright test --config=playwright.perf.config.ts",
@@ -21,21 +24,19 @@
     "build:android:debug": "node scripts/build-android.mjs --debug",
     "check:harmony": "node scripts/check-harmony-packaging.mjs",
     "build:harmony": "node scripts/build-harmony.mjs",
-    "deploy:api": "wrangler deploy",
-    "deploy:web": "pnpm build && wrangler pages deploy dist --project-name third-screen --branch main",
     "smoke": "node scripts/smoke.mjs",
     "format": "prettier --write ."
   },
   "pnpm": {
     "onlyBuiltDependencies": [
-      "esbuild",
-      "workerd"
+      "esbuild"
     ]
   },
   "dependencies": {
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "ws": "^8.18.3",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
@@ -43,19 +44,20 @@
     "@capacitor/android": "8.7.1",
     "@capacitor/cli": "8.7.1",
     "@capacitor/core": "8.7.1",
-    "@cloudflare/workers-types": "^5.20261203.1",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.1",
     "@vitejs/plugin-react": "^6.3.0",
+    "esbuild": "^0.25.12",
     "oxlint": "^1.94.0",
     "prettier": "^3.10.2",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.20.6",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.171.1"
+    "vitest": "^5.1.2"
   }
 }

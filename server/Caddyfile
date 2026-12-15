@@ -1,0 +1,7 @@
+# Caddy 负责自动 HTTPS、HTTP→HTTPS 跳转与反向代理。
+# DOMAIN 由 docker-compose 从 .env 注入；写域名（screen.example.com），
+# 需要非标端口时写成 screen.example.com:8443。
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:8788
+}

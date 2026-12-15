@@ -1,5 +1,5 @@
-import { buildOpenMeteoUrl, cityById, parseOpenMeteo } from '../src/core/weather'
-import type { WeatherPayload } from '../src/core/weather'
+import { buildOpenMeteoUrl, cityById, parseOpenMeteo } from '../../src/core/weather'
+import type { WeatherPayload } from '../../src/core/weather'
 import { CORS_HEADERS, json } from './http'
 
 /**

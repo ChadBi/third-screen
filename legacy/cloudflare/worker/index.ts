@@ -1,17 +1,17 @@
-import { classifyIntent } from '../src/ai/intent'
-import { compileDslText, patchDslText } from '../src/ai/compiler'
-import { mockCompileRaw, mockPatchRaw } from '../src/ai/mock'
+import { classifyIntent } from '../../src/ai/intent'
+import { compileDslText, patchDslText } from '../../src/ai/compiler'
+import { mockCompileRaw, mockPatchRaw } from '../../src/ai/mock'
 import {
   AI_CATALOG_HASH,
   buildCompileMessages,
   buildPatchMessages,
   buildPatchRepairMessages,
   buildRepairMessages,
-} from '../src/ai/prompt'
-import { AI_WHITELIST_VERSION } from '../src/ai/types'
-import type { ScreenDoc } from '../src/core/spec/types'
-import type { ValidationIssue } from '../src/core/spec/validate'
-import { formatIssues, validateDoc } from '../src/core/spec/validate'
+} from '../../src/ai/prompt'
+import { AI_WHITELIST_VERSION } from '../../src/ai/types'
+import type { ScreenDoc } from '../../src/core/spec/types'
+import type { ValidationIssue } from '../../src/core/spec/validate'
+import { formatIssues, validateDoc } from '../../src/core/spec/validate'
 import { requestCompletion } from './ai'
 import { randomHex } from './crypto'
 import type { Env } from './env'
