@@ -160,8 +160,8 @@ Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.1
 |---|---|---|---|
 | 1 | **正式签名的 keystore** | 现在附件是 debug 签名，只适合侧载试用；换正式签名后无法覆盖安装，必须卸载重装，App 本机数据会丢 | `.jks` / `.keystore` 文件、alias、store password、key password；按 `ANDROID_KEYSTORE_PATH` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` 注入（只进 secret，不入库）。另需确认包名继续用 `com.chadbi.thirdscreen`，还是换正式包名 |
 | 2 | **真实旧手机与鸿蒙设备** | 目前只有构建、单测与 mock 端到端；帧率、内存、耗电、弱网、长稳都没有真机数据 | Android 8 / 10 / 14 各至少一台（能充电常亮 72 小时、可装 debug 包），以及一台能跑 DevEco 的鸿蒙设备；需要记录机型、系统版本、ABI、启动耗时、帧率、内存、耗电与崩溃 / 白屏 / 自动重载次数 |
-| 3 | **可用的模型 API Key** | 回归集已补到 40 条并在 mock 下全绿；但本次给的 key 被供应商拒绝（`403 group_access_denied`），真实模型的生成质量、拒绝率与时延仍然没有基线 | 一个有模型权限的 `AI_API_KEY`（或在供应商控制台把现有令牌换到有权限的分组），只放 `.dev.vars` 或 `wrangler secret`；拿到后跑 `PROMPT_MODE=real pnpm test:prompts` 并回填 `tests/prompts/RESULTS.md` |
-| 4 | **Cloudflare 部署授权** | 执行环境 `wrangler` 未登录、也没有 `CLOUDFLARE_API_TOKEN`，所以 Worker 与 Pages 都没有真正部署；线上地址目前为空 | 走一次 `wrangler login`，或提供 API Token（Workers Scripts:Edit / Workers Pages:Edit / Account Settings:Read）；Worker 名 `third-screen`、Pages 项目名 `third-screen`；若要绑自有域名，还需域名与 DNS 权限。凭据只放本地或 GitHub Secrets |
+| 3 | ~~可用的模型 API Key~~ **已解决（2026-12-15）** | 令牌换到有模型权限的分组后真实模型可用；40 条回归 35/40（87.5%），P95 2387 ms | 后续只需在换 key / 换模型后跑 `PROMPT_MODE=real pnpm test:prompts`，结果回填 `tests/prompts/RESULTS.md` |
+| 4 | ~~Cloudflare 部署授权~~ **已解决（2026-12-15）** | Worker 与 Pages 已上线：`https://third-screen.chadbi1978.workers.dev`、`https://third-screen.pages.dev` | 后续重新部署仍需 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`（不入仓）；若要绑自有域名，另需域名与 DNS 权限 |
 
 ---
 
@@ -198,29 +198,36 @@ Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.1.1
 
 ### 7.1 结论先说
 
-| 目标 | 结果 | 卡在哪 |
+| 目标 | 结果 | 证据 |
 |---|---|---|
-| Worker + Pages 部署 | **未完成** | `wrangler whoami` 返回 `You are not authenticated`，环境里也没有 `CLOUDFLARE_API_TOKEN`；没有可复用的 `third-screen` 线上资源 |
-| 配 `AI_API_KEY` secret 与 AI 变量 | **未完成** | 依赖上一步的 Worker 授权（变量已写在 `wrangler.jsonc`，密钥命令已写进 4.4） |
-| `/health` 返回 2.1.1 | 仅本机 `wrangler dev` 验证通过 | 线上未部署，无线上地址 |
-| 真实模型 40 条回归 | **未完成** | 供应商对 key 返回 `403 group_access_denied`（「此 API 密钥无权使用当前分组」），换模型名与路径一致；另外本机 `workerd` 出网未走代理，本地 Worker 调外部 API 一律 45 秒超时 |
-| 一句话造屏 → 预览 → 上屏 | 本机跑通（模型为 mock） | 真实模型被上面的 403 阻断 |
-| 控制端建空间 → 屏端 6 位码加入 → 造屏到屏端 | **本机跑通** | — |
+| Worker 部署（含 DO 迁移） | **完成** | `https://third-screen.chadbi1978.workers.dev`，Version ID `c03b8b39-7b3e-4e8d-bf13-32b60e58dae8`（100% 流量，11:59 CST） |
+| `AI_API_KEY` secret 与 AI 变量 | **完成** | `wrangler secret list` 只有 `AI_API_KEY`（`secret_text`）；`AI_BASE_URL` / `AI_MODEL` / `ENVIRONMENT` 走 `wrangler.jsonc` 的 vars |
+| Pages 部署 | **完成** | 项目 `third-screen`，部署 ID `249ba59d-8939-4385-886a-7365f3c258e6`，生产分支 `main`，域名 `https://third-screen.pages.dev` |
+| 真实模型 40 条回归 | **完成，35/40（87.5%）** | P95 2387 ms；5 条失败集中在 modify 与 1 条组件歧义，明细见 [tests/prompts/RESULTS.md](../../tests/prompts/RESULTS.md) |
+| 一句话造屏 → 预览 → 上屏 | **完成（真实模型）** | 生成预览 2371 ms，上屏同步 58 ms |
+| 控制端建空间 → 屏端 6 位码加入 | **完成** | 498 ms / 909 ms，截图在 `docs/reports/e2e-local-real/` |
+| 线上 `/health` 现场验证 | **未取得** | 沙箱到 `*.workers.dev` 的 TLS 被断开（`curl` 返回 `000`，`TLS ... unexpected eof while reading`）。这是执行环境的网络限制，**不等于线上故障**；上线成功以 `wrangler deployments list` 与 Pages 部署记录为准 |
 
-### 7.2 本机实测数据
+### 7.2 实测数据
 
-| 环节 | 耗时 | 说明 |
+| 环节 | mock（上午） | 真实模型（本轮） |
 |---|---|---|
-| 控制端创建云端空间（出 6 位配对码） | 509 ms | 本机 `wrangler dev`，含 DO 初始化与配对码签发 |
-| 屏端用 6 位码加入并出首帧 | 872 ms | `/display?code=XXXXXX`，含整页重载重建传输 |
-| 一句话造屏（生成预览） | 97 ms | **mock 模型**，真实模型无数据 |
-| 点「应用这块屏」到屏端收到新屏 | 63 ms | 云端 WebSocket 单跳 |
-| 40 条 prompt 回归 | 40/40，P95 35 ms | **mock**；真实模型无数据 |
+| 控制端创建云端空间 | 509 ms | 498 ms |
+| 屏端 6 位码加入并出首帧 | 872 ms | 909 ms |
+| 一句话造屏（生成预览） | 97 ms | **2371 ms** |
+| 点「应用这块屏」到屏端收到新屏 | 63 ms | 58 ms |
+| 40 条 prompt 回归 | 40/40，P95 35 ms | **35/40，P95 2387 ms** |
 
-截图：`docs/reports/e2e-local/`（`01-control-space-created.png` 建空间与配对码、`02-display-joined.png` 屏端加入、`03-ai-preview.png` 预览、`04-display-applied.png` 上屏后的屏端、`05-control-applied.png` 应用后的控制端）。
+截图：`docs/reports/e2e-local-real/`（建空间、屏端加入、预览、上屏后的屏端、应用后的控制端）。
 
-### 7.3 恢复执行需要什么
+### 7.3 真实模型暴露的问题（未修，另开分支）
 
-1. Cloudflare：`pnpm exec wrangler login`（或给 `CLOUDFLARE_API_TOKEN`），然后按 `docs/guides/quick-start.md` 4.4 跑 `pnpm deploy:api` → `wrangler secret put AI_API_KEY` → `pnpm deploy:web`。
-2. 模型：把令牌换到有模型权限的分组，或换一个有额度的 key；拿到后 `PROMPT_MODE=real pnpm test:prompts`，把通过率与 P95 回填 `tests/prompts/RESULTS.md`。
-3. 代码不需要改：地址、变量、迁移、secret 位置都已在仓库里定好（D087）。
+1. **modify 静默不改**（#33 字号 / #37 夜间主题 / #39 12 小时制）：patch 通过校验但目标字段没变时，链路当成成功返回，不会触发修复轮。
+2. **候选色没给模型**（#38）：patch 的 system prompt 只说「accent 必须是候选色」，没有列出候选色，模型给了自定义蓝被 422 拦截（拦截本身是对的）。
+3. **用例口径存疑**（#9「显示最近留言」）：模型选 `chat-wall`，与 `chat-wall` 的 `ai.when` 描述一致，是期望值需要重新定义，不是模型错。
+
+### 7.4 运维须知
+
+- 重新部署：`pnpm deploy:api`；前端 `VITE_API_BASE=https://third-screen.chadbi1978.workers.dev pnpm deploy:web`。两条命令都要求 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`，令牌不入仓。
+- 换模型：改 `wrangler.jsonc` 的 `AI_MODEL` 后重新 `deploy`；换密钥用 `wrangler secret put AI_API_KEY`（从 stdin 输入，不回显）。
+- 线上故障判断顺序：`wrangler deployments list` 看版本 → Cloudflare 控制台看 Worker 日志与 Pages 部署 → 再用普通网络设备访问 `/health`。不要用受限网络里的 `000` 判故障。
