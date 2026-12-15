@@ -1,13 +1,44 @@
 {
   "base": "http://127.0.0.1:8787",
-  "mode": "mock",
-  "model": null,
-  "ranAt": "2026-12-15T02:37:30.321Z",
+  "mode": "real",
+  "model": "deepseek-v4.1-flash",
+  "ranAt": "2026-12-15T03:55:13.026Z",
   "total": 40,
-  "passed": 40,
-  "passRate": 1,
-  "p95": 35,
-  "failures": [],
+  "passed": 35,
+  "passRate": 0.875,
+  "p95": 2387,
+  "failures": [
+    {
+      "id": 9,
+      "prompt": "显示最近留言",
+      "status": 200,
+      "reason": "缺少组件 board"
+    },
+    {
+      "id": 33,
+      "prompt": "把留言放大一点",
+      "status": 200,
+      "reason": "字段 fontScale 未变化"
+    },
+    {
+      "id": 37,
+      "prompt": "换成夜间主题",
+      "status": 200,
+      "reason": "字段 theme 未变化"
+    },
+    {
+      "id": 38,
+      "prompt": "强调色换成蓝色",
+      "status": 422,
+      "reason": "模型返回的屏不合法：AI 策略 · theme.accent: AI 的强调色必须来自主题候选色"
+    },
+    {
+      "id": 39,
+      "prompt": "时钟改成 12 小时制",
+      "status": 200,
+      "reason": "字段 clock.hour12 未变化"
+    }
+  ],
   "results": [
     {
       "id": 1,
@@ -17,7 +48,7 @@
       "widget": "clock",
       "status": 200,
       "pass": true,
-      "latency": 33,
+      "latency": 1018,
       "spec": {
         "title": "现在几点",
         "theme": "dorm-night",
@@ -37,11 +68,11 @@
       "widget": "clock",
       "status": 200,
       "pass": true,
-      "latency": 22,
+      "latency": 1009,
       "spec": {
-        "title": "做一个大时钟显示日期和星期",
-        "theme": "dorm-night",
-        "density": "comfortable",
+        "title": "大时钟",
+        "theme": "midnight",
+        "density": "spacious",
         "counts": {
           "clock": 1
         }
@@ -57,11 +88,11 @@
       "widget": "clock",
       "status": 200,
       "pass": true,
-      "latency": 23,
+      "latency": 934,
       "spec": {
-        "title": "玄关放一块大时钟",
+        "title": "玄关大时钟",
         "theme": "home-warm",
-        "density": "comfortable",
+        "density": "spacious",
         "counts": {
           "clock": 1
         }
@@ -77,14 +108,13 @@
       "widget": "album",
       "status": 200,
       "pass": true,
-      "latency": 39,
+      "latency": 1156,
       "spec": {
-        "title": "轮播我们的照片",
-        "theme": "paper",
+        "title": "我们的照片",
+        "theme": "home-warm",
         "density": "comfortable",
         "counts": {
-          "album": 1,
-          "clock": 1
+          "album": 1
         }
       },
       "error": null,
@@ -98,14 +128,13 @@
       "widget": "album",
       "status": 200,
       "pass": true,
-      "latency": 22,
+      "latency": 1215,
       "spec": {
-        "title": "放一张合照当相框",
-        "theme": "dorm-night",
+        "title": "合照相框",
+        "theme": "home-warm",
         "density": "comfortable",
         "counts": {
-          "album": 1,
-          "clock": 1
+          "album": 1
         }
       },
       "error": null,
@@ -119,14 +148,13 @@
       "widget": "photo-wall",
       "status": 200,
       "pass": true,
-      "latency": 23,
+      "latency": 5819,
       "spec": {
-        "title": "做个家庭照片墙",
+        "title": "家庭照片墙",
         "theme": "home-warm",
         "density": "comfortable",
         "counts": {
-          "photo-wall": 1,
-          "clock": 1
+          "photo-wall": 1
         }
       },
       "error": null,
@@ -140,14 +168,14 @@
       "widget": "board",
       "status": 200,
       "pass": true,
-      "latency": 32,
+      "latency": 1379,
       "spec": {
-        "title": "玄关放一块家庭信息板写一句欢迎回家",
+        "title": "玄关家庭信息板",
         "theme": "home-warm",
         "density": "comfortable",
         "counts": {
-          "board": 1,
-          "clock": 1
+          "note": 1,
+          "board": 1
         }
       },
       "error": null,
@@ -161,14 +189,13 @@
       "widget": "board",
       "status": 200,
       "pass": true,
-      "latency": 24,
+      "latency": 1235,
       "spec": {
-        "title": "把明天停水的通知放上去",
+        "title": "明天停水通知",
         "theme": "dorm-night",
         "density": "comfortable",
         "counts": {
-          "board": 1,
-          "clock": 1
+          "board": 1
         }
       },
       "error": null,
@@ -181,19 +208,18 @@
       "intent": "build",
       "widget": "board",
       "status": 200,
-      "pass": true,
-      "latency": 29,
+      "pass": false,
+      "latency": 1114,
       "spec": {
-        "title": "显示最近留言",
+        "title": "最近留言",
         "theme": "dorm-night",
         "density": "comfortable",
         "counts": {
-          "board": 1,
-          "clock": 1
+          "chat-wall": 1
         }
       },
       "error": null,
-      "reason": ""
+      "reason": "缺少组件 board"
     },
     {
       "id": 10,
@@ -203,14 +229,13 @@
       "widget": "todo",
       "status": 200,
       "pass": true,
-      "latency": 21,
+      "latency": 1059,
       "spec": {
-        "title": "把今天要做的事放上去",
+        "title": "今天要做的事",
         "theme": "dorm-night",
         "density": "comfortable",
         "counts": {
-          "todo": 1,
-          "clock": 1
+          "todo": 1
         }
       },
       "error": null,
@@ -224,14 +249,13 @@
       "widget": "todo",
       "status": 200,
       "pass": true,
-      "latency": 21,
+      "latency": 1200,
       "spec": {
-        "title": "显示待办清单完成的打勾",
+        "title": "今日待办清单",
         "theme": "dorm-night",
         "density": "comfortable",
         "counts": {
-          "todo": 1,
-          "clock": 1
+          "todo": 1
         }
       },
       "error": null,
@@ -245,14 +269,13 @@
       "widget": "todo",
       "status": 200,
       "pass": true,
-      "latency": 20,
+      "latency": 1122,
       "spec": {
-        "title": "列一下出门要带的东西",
-        "theme": "dorm-night",
+        "title": "出门要带的东西",
+        "theme": "home-warm",
         "density": "comfortable",
         "counts": {
-          "todo": 1,
-          "clock": 1
+          "todo": 1
         }
       },
       "error": null,
@@ -266,14 +289,13 @@
       "widget": "calendar",
       "status": 200,
       "pass": true,
-      "latency": 22,
+      "latency": 1162,
       "spec": {
-        "title": "显示这个月的日历",
+        "title": "本月日历",
         "theme": "paper",
         "density": "comfortable",
         "counts": {
-          "calendar": 1,
-          "clock": 1
+          "calendar": 1
         }
       },
       "error": null,
@@ -287,14 +309,13 @@
       "widget": "calendar",
       "status": 200,
       "pass": true,
-      "latency": 27,
+      "latency": 1314,
       "spec": {
-        "title": "玄关放个月历",
+        "title": "玄关月历",
         "theme": "home-warm",
         "density": "comfortable",
         "counts": {
-          "calendar": 1,
-          "clock": 1
+          "calendar": 1
         }
       },
       "error": null,
@@ -308,14 +329,13 @@
       "widget": "calendar",
       "status": 200,
       "pass": true,
-      "latency": 23,
+      "latency": 1152,
       "spec": {
-        "title": "把考试日期标出来",
-        "theme": "desk-cool",
-        "density": "compact",
+        "title": "考试日历",
+        "theme": "paper",
+        "density": "comfortable",
         "counts": {
-          "calendar": 1,
-          "clock": 1
+          "calendar": 1
         }
       },
       "error": null,
@@ -329,9 +349,9 @@
       "widget": "notebook",
       "status": 200,
       "pass": true,
-      "latency": 23,
+      "latency": 1143,
       "spec": {
-        "title": "放一个记事本",
+        "title": "记事本",
         "theme": "paper",
         "density": "comfortable",
         "counts": {
@@ -349,10 +369,10 @@
       "widget": "notebook",
       "status": 200,
       "pass": true,
-      "latency": 20,
+      "latency": 1063,
       "spec": {
-        "title": "做一个留言本",
-        "theme": "dorm-night",
+        "title": "留言本",
+        "theme": "paper",
         "density": "comfortable",
         "counts": {
           "notebook": 1
@@ -369,10 +389,10 @@
       "widget": "notebook",
       "status": 200,
       "pass": true,
-      "latency": 21,
+      "latency": 1015,
       "spec": {
-        "title": "显示我写的那页",
-        "theme": "dorm-night",
+        "title": "我写的那页",
+        "theme": "paper",
         "density": "comfortable",
         "counts": {
           "notebook": 1
@@ -389,14 +409,13 @@
       "widget": "vote",
       "status": 200,
       "pass": true,
-      "latency": 27,
+      "latency": 1214,
       "spec": {
-        "title": "晚饭吃什么投个票",
-        "theme": "dorm-night",
+        "title": "晚饭吃什么",
+        "theme": "home-warm",
         "density": "comfortable",
         "counts": {
-          "vote": 1,
-          "clock": 1
+          "vote": 1
         }
       },
       "error": null,
@@ -410,14 +429,14 @@
       "widget": "countdown",
       "status": 200,
       "pass": true,
-      "latency": 35,
+      "latency": 1085,
       "spec": {
-        "title": "距离考研还有多少天",
+        "title": "考研倒计时",
         "theme": "dorm-night",
         "density": "comfortable",
         "counts": {
           "countdown": 1,
-          "clock": 1
+          "note": 1
         }
       },
       "error": null,
@@ -431,14 +450,13 @@
       "widget": "timer",
       "status": 200,
       "pass": true,
-      "latency": 27,
+      "latency": 1136,
       "spec": {
-        "title": "做个25分钟专注计时",
+        "title": "25分钟专注计时",
         "theme": "desk-cool",
         "density": "comfortable",
         "counts": {
-          "timer": 1,
-          "clock": 1
+          "timer": 1
         }
       },
       "error": null,
@@ -452,14 +470,14 @@
       "widget": "list",
       "status": 200,
       "pass": true,
-      "latency": 27,
+      "latency": 2387,
       "spec": {
-        "title": "把本周值日表放上去",
+        "title": "本周值日表",
         "theme": "dorm-night",
         "density": "comfortable",
         "counts": {
-          "list": 1,
-          "clock": 1
+          "note": 1,
+          "list": 1
         }
       },
       "error": null,
@@ -473,14 +491,14 @@
       "widget": "weather",
       "status": 200,
       "pass": true,
-      "latency": 20,
+      "latency": 2300,
       "spec": {
-        "title": "今天天气怎么样",
+        "title": "今天天气",
         "theme": "dorm-night",
         "density": "comfortable",
         "counts": {
           "weather": 1,
-          "clock": 1
+          "note": 1
         }
       },
       "error": null,
@@ -494,14 +512,14 @@
       "widget": "agenda",
       "status": 200,
       "pass": true,
-      "latency": 19,
+      "latency": 1410,
       "spec": {
-        "title": "显示今天的日程安排按时间排",
+        "title": "今日日程",
         "theme": "dorm-night",
         "density": "comfortable",
         "counts": {
-          "agenda": 1,
-          "clock": 1
+          "clock": 1,
+          "agenda": 1
         }
       },
       "error": null,
@@ -515,14 +533,14 @@
       "widget": "agenda",
       "status": 200,
       "pass": true,
-      "latency": 19,
+      "latency": 1463,
       "spec": {
-        "title": "把明天的课表放上去",
-        "theme": "dorm-night",
+        "title": "明日课表",
+        "theme": "desk-cool",
         "density": "comfortable",
         "counts": {
-          "agenda": 1,
-          "clock": 1
+          "clock": 1,
+          "agenda": 1
         }
       },
       "error": null,
@@ -536,14 +554,13 @@
       "widget": "daily-quote",
       "status": 200,
       "pass": true,
-      "latency": 22,
+      "latency": 1207,
       "spec": {
-        "title": "每天早上显示一句正能量的话",
-        "theme": "dorm-night",
+        "title": "每日正能量",
+        "theme": "home-warm",
         "density": "comfortable",
         "counts": {
-          "daily-quote": 1,
-          "clock": 1
+          "daily-quote": 1
         }
       },
       "error": null,
@@ -557,14 +574,14 @@
       "widget": "chat-wall",
       "status": 200,
       "pass": true,
-      "latency": 20,
+      "latency": 3103,
       "spec": {
-        "title": "做个家庭聊天墙把大家的话贴上去",
+        "title": "家庭聊天墙",
         "theme": "home-warm",
         "density": "comfortable",
         "counts": {
-          "chat-wall": 1,
-          "clock": 1
+          "board": 1,
+          "chat-wall": 1
         }
       },
       "error": null,
@@ -578,14 +595,13 @@
       "widget": "drawing",
       "status": 200,
       "pass": true,
-      "latency": 21,
+      "latency": 1092,
       "spec": {
-        "title": "放一块白板可以随手涂鸦",
-        "theme": "dorm-night",
+        "title": "随手涂鸦白板",
+        "theme": "paper",
         "density": "comfortable",
         "counts": {
-          "drawing": 1,
-          "clock": 1
+          "drawing": 1
         }
       },
       "error": null,
@@ -599,14 +615,13 @@
       "widget": "voice-note",
       "status": 200,
       "pass": true,
-      "latency": 24,
+      "latency": 1127,
       "spec": {
-        "title": "留一条语音给室友",
+        "title": "给室友的语音",
         "theme": "dorm-night",
         "density": "comfortable",
         "counts": {
-          "voice-note": 1,
-          "clock": 1
+          "voice-note": 1
         }
       },
       "error": null,
@@ -620,14 +635,13 @@
       "widget": "voice-note",
       "status": 200,
       "pass": true,
-      "latency": 19,
+      "latency": 1260,
       "spec": {
-        "title": "床头放个语音便签",
+        "title": "床头语音便签",
         "theme": "dorm-night",
         "density": "comfortable",
         "counts": {
-          "voice-note": 1,
-          "clock": 1
+          "voice-note": 1
         }
       },
       "error": null,
@@ -645,14 +659,14 @@
       ],
       "status": 200,
       "pass": true,
-      "latency": 20,
+      "latency": 1295,
       "spec": {
-        "title": "工位上要一个大时钟和一个番茄钟",
+        "title": "工位大时钟与番茄钟",
         "theme": "desk-cool",
         "density": "comfortable",
         "counts": {
-          "timer": 1,
-          "clock": 1
+          "clock": 1,
+          "timer": 1
         }
       },
       "error": null,
@@ -670,14 +684,13 @@
       ],
       "status": 200,
       "pass": true,
-      "latency": 21,
+      "latency": 1515,
       "spec": {
-        "title": "宿舍门口信息板加今日天气",
+        "title": "宿舍门口信息板",
         "theme": "dorm-night",
         "density": "comfortable",
         "counts": {
           "board": 1,
-          "clock": 1,
           "weather": 1
         }
       },
@@ -691,8 +704,8 @@
       "intent": "modify",
       "field": "fontScale",
       "status": 200,
-      "pass": true,
-      "latency": 37,
+      "pass": false,
+      "latency": 938,
       "spec": {
         "title": "回归基线",
         "theme": "dorm-night",
@@ -703,7 +716,7 @@
         }
       },
       "error": null,
-      "reason": ""
+      "reason": "字段 fontScale 未变化"
     },
     {
       "id": 34,
@@ -713,7 +726,7 @@
       "field": "theme",
       "status": 200,
       "pass": true,
-      "latency": 21,
+      "latency": 839,
       "spec": {
         "title": "回归基线",
         "theme": "home-warm",
@@ -734,7 +747,7 @@
       "field": "density",
       "status": 200,
       "pass": true,
-      "latency": 34,
+      "latency": 1804,
       "spec": {
         "title": "回归基线",
         "theme": "dorm-night",
@@ -755,7 +768,7 @@
       "field": "title",
       "status": 200,
       "pass": true,
-      "latency": 23,
+      "latency": 834,
       "spec": {
         "title": "欢迎回家",
         "theme": "dorm-night",
@@ -775,29 +788,8 @@
       "intent": "modify",
       "field": "theme",
       "status": 200,
-      "pass": true,
-      "latency": 34,
-      "spec": {
-        "title": "回归基线",
-        "theme": "midnight",
-        "density": "comfortable",
-        "counts": {
-          "clock": 1,
-          "note": 1
-        }
-      },
-      "error": null,
-      "reason": ""
-    },
-    {
-      "id": 38,
-      "prompt": "强调色换成蓝色",
-      "expect": "modify: accent",
-      "intent": "modify",
-      "field": "accent",
-      "status": 200,
-      "pass": true,
-      "latency": 28,
+      "pass": false,
+      "latency": 857,
       "spec": {
         "title": "回归基线",
         "theme": "dorm-night",
@@ -808,7 +800,20 @@
         }
       },
       "error": null,
-      "reason": ""
+      "reason": "字段 theme 未变化"
+    },
+    {
+      "id": 38,
+      "prompt": "强调色换成蓝色",
+      "expect": "modify: accent",
+      "intent": null,
+      "field": "accent",
+      "status": 422,
+      "pass": false,
+      "latency": 1860,
+      "spec": null,
+      "error": "模型返回的屏不合法：AI 策略 · theme.accent: AI 的强调色必须来自主题候选色",
+      "reason": "模型返回的屏不合法：AI 策略 · theme.accent: AI 的强调色必须来自主题候选色"
     },
     {
       "id": 39,
@@ -817,8 +822,8 @@
       "intent": "modify",
       "field": "clock.hour12",
       "status": 200,
-      "pass": true,
-      "latency": 22,
+      "pass": false,
+      "latency": 1737,
       "spec": {
         "title": "回归基线",
         "theme": "dorm-night",
@@ -829,7 +834,7 @@
         }
       },
       "error": null,
-      "reason": ""
+      "reason": "字段 clock.hour12 未变化"
     },
     {
       "id": 40,
@@ -839,7 +844,7 @@
       "field": "fontScale",
       "status": 200,
       "pass": true,
-      "latency": 22,
+      "latency": 743,
       "spec": {
         "title": "回归基线",
         "theme": "dorm-night",

@@ -72,7 +72,7 @@
 
 结果：mock 40/40 通过（100%），P95 35 ms；原始数据见 `tests/prompts/results.json`（`mode: "mock"`），逐条记录见 `tests/prompts/RESULTS.md`。
 
-**真实模型这一轮没有数据**：供应商对当前 key 返回 `403 group_access_denied`（「此 API 密钥无权使用当前分组」），换模型名与换路径都一样，属于令牌分组权限问题，不是代码问题。补齐可用密钥后按上面的 `PROMPT_MODE=real` 复跑，结论写回同一份 `RESULTS.md`。
+**真实模型（2026-12-15，`deepseek-v4.1-flash`）：35/40（87.5%），P95 2387 ms。** 5 条失败全部有定位：3 条 modify「patch 通过校验但目标字段没变」（#33/#37/#39）、1 条强调色不在候选色被 422 拦截（#38）、1 条组件歧义（#9「最近留言」被映射成 `chat-wall`）。逐条与根因见 `tests/prompts/RESULTS.md`。低于 90% 门禁，说明「按我说的改」这条链路还需要一轮修复重试。
 
 ### 3.2 v0.4 真实模型历史记录（20 条）
 
