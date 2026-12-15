@@ -5,7 +5,7 @@ import { PROMPTS } from '../tests/prompts/cases.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const OUTPUT = resolve(HERE, '../tests/prompts/results.json')
-const BASE = (process.env.API_BASE ?? 'http://127.0.0.1:8787').replace(/\/+$/, '')
+const BASE = (process.env.API_BASE ?? 'http://127.0.0.1:8788').replace(/\/+$/, '')
 const THRESHOLD = 0.9
 
 function sleep(ms) {

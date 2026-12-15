@@ -35,8 +35,6 @@ jobs:
 
       - name: 安装 pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - name: 安装 Node 20
         uses: actions/setup-node@v4
@@ -68,8 +66,6 @@ jobs:
 
       - name: 安装 pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - name: 安装 Node 20
         uses: actions/setup-node@v4
@@ -86,6 +82,56 @@ jobs:
       - name: 预算检查
         run: pnpm check:budget
 
+  server:
+    name: server test / docker build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: '1'
+      AI_MOCK: '1'
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: 安装 Node 22
+        uses: actions/setup-node@v4
+        with:
+          # 服务端用 node:sqlite（Node 22 内置），不依赖 Cloudflare
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 服务端单测与集成测试
+        run: pnpm test:server
+
+      - name: 构建服务端单文件
+        run: pnpm build:server
+
+      - name: 构建镜像
+        run: docker build -f server/Dockerfile -t third-screen:ci .
+
+      - name: 镜像冒烟（真实 /health）
+        run: |
+          set -euo pipefail
+          docker run -d --name third-screen-ci -p 18788:8788 \
+            -e AI_MOCK=0 -e ENVIRONMENT=production third-screen:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18788/health; then
+              echo
+              docker image ls third-screen:ci --format '镜像大小：{{.Size}}'
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "镜像 /health 未在 60 秒内就绪" >&2
+          docker logs third-screen-ci
+          exit 1
+
   android:
     name: android debug apk
     runs-on: ubuntu-latest
@@ -98,8 +144,6 @@ jobs:
 
       - name: 安装 pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - name: 安装 Node 22
         uses: actions/setup-node@v4

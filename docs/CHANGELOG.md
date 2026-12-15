@@ -2,7 +2,22 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
-## [Unreleased]
+## [Unreleased] - 2026-12-15
+
+> 后端切换：彻底移除 Cloudflare 默认链路，改为单机全栈（Node 22 + SQLite + Caddy），同源托管前端、API 与 WebSocket；协议保持兼容。决策见 D095。
+
+### Added
+
+- 新增 `server/`：Node 22 + TypeScript，HTTP + WebSocket（`ws`）+ SQLite（`node:sqlite`，WAL），单进程可承载多空间。
+  - 接口对齐现有前端：`/health`、`POST /api/spaces`、`POST /api/spaces/join`、`POST /api/ai/compile`（同义别名 `/api/ai/complete`）、`GET /api/v2/weather`、`GET /api/rooms/:id/snapshot`、`POST /api/rooms/:id/code`、`WS /api/rooms/:id/ws`。
+  - WS 帧与前端逐字段一致：`hello` / `peers` / `peer-join` / `peer-leave` / `snapshot` / `event` / `ops` / `signal` / `ping` / `pong` / `error`；事件按 id 去重、doc op 过 `validateDoc`、`private` 事件拒绝下发。
+  - 令牌只存 SHA-256；6 位配对码 10 分钟过期，每次加入签发独立令牌；请求体上限、按 IP 限流、按空间 AI 配额、CORS 白名单、JSON 日志脱敏。
+  - 同源托管 `dist`：静态资源 + SPA 回退；`/assets/*` 长缓存，`index.html` no-cache。
+- 新增 `server/Dockerfile`、`docker-compose.yml`（app + Caddy 自动 HTTPS + `third-screen-data` 持久卷）、`server/Caddyfile`、`.env.example`、`.dockerignore`。
+- 新增 `docs/guides/server-deploy.md`：域名解析、备案与端口、证书、备份（在线 backup API）、升级回滚、健康检查与排障。
+- 新增 `pnpm dev:server`、`pnpm build:server`、`pnpm start`、`pnpm test:server`；`tests/server/` 覆盖真实 HTTP/WS、两客户端同步、断线补发、令牌失效、AI 代理与缓存、限流、静态托管、CORS。
+- 服务端 `POST /api/ai/compile` 同步 develop 的 AI modify 前后对比（`runModify` / `checkModifyProgress`）：目标字段没变不算成功，修复后仍无变化返回可读失败并保留上一版。
+- CI 新增 `server` job（Node 22）：`test:server` + 服务端打包 + Docker 镜像构建 + 容器 `/health` 冒烟，不依赖 Cloudflare 凭据。
 
 ### Fixed
 
@@ -10,6 +25,28 @@
 - patch prompt 列出主题 id、各主题 accent 候选色与取值范围；被校验拦下时修复轮按错误字段附候选值提示，避免模型给出自定义蓝（#38）。
 - prompt 回归 #9 改为 `anyOf: board | chat-wall`：`chat-wall` 的 `ai.when` 与「显示最近留言」一致，修正过窄的用例口径而不是硬改模型。
 - 新增 `tests/unit/ai-modify.test.ts`，覆盖同值 patch 失败、修复轮触发、候选色提示与修复后成功；mock 40 条回归 40/40。
+
+### Changed
+
+- 前端默认 API 地址改为**同源**；删除 App 端 `workers.dev` 兜底，「高级：服务器地址」与 `VITE_API_BASE` 仅作为可选覆盖。
+- `pnpm dev:api` / `pnpm deploy:api` / `pnpm deploy:web` 移除；开发态 Node 服务端口统一为 `8788`，Vite 通过 `/api`、`/health` 代理。
+- Playwright 的第二个 `webServer` 从 `wrangler dev` 改为 `tsx server/index.ts`；`pnpm test` 仍只跑前端单测。
+
+### Removed
+
+- `wrangler`、`@cloudflare/workers-types` 依赖与 `tsconfig.worker.json`；`worker/`、`wrangler.jsonc`、`.dev.vars.example` 移到 `legacy/cloudflare/`（仅参考，不参与构建）。
+
+### Docs
+
+- README、`docs/guides/quick-start.md`、`docs/guides/handover.md`、`docs/RELEASE.md`、`docs/ARCHITECTURE.md`、`docs/TESTING.md`、`AGENTS.md` 同步为国内服务器部署；`docs/DECISIONS.md` 新增 D095。
+
+### Notes
+
+- 测试：前端单测 509 个通过；服务端 39 个测试通过；`cloud.spec.ts`、`display-join.spec.ts` 在 Node 服务上通过。
+- E2E 全量：58 通过、2 失败；失败的两个相册用例（`m1-data-sync.spec.ts:77`、`m1-privacy.spec.ts:81`）在 `origin/develop` 基线上同样失败，原因是 `input[type=file]` 选择器同时命中相册上传与「照片上屏」两个输入，与本次后端切换无关，未在本分支改动该用例。
+- 本机浏览器端到端（Node 托管构建产物，Chromium）：建空间 424 ms、6 位码加入到首帧 886 ms、编辑器「应用」到屏端多出组件 75 ms。
+- 本机性能（20 个空间、40 条在线连接，单进程）：创建空间 p95 33.1 ms；快照读取 p95 1.1 ms；AI mock 编译 p95 21.1 ms；WS 广播 p95 3.7 ms；投递失败 0。目标为 API P95 < 100 ms、广播 < 50 ms。
+- Docker：本机无 Docker，改由 CI `docker build` 实测；镜像 **244 MB**（`node:22-alpine` + 前端 `dist` 约 856 KB + 服务端单文件约 1.1 MB），容器 `/health` 冒烟通过。
 
 ## [2.1.1] - 2026-12-15
 

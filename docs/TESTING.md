@@ -16,10 +16,13 @@
 
 ### CI 基线（2026-12-15）
 
-- `.github/workflows/ci.yml`：push 与 PR 触发；ubuntu-latest + Node 20 + pnpm 10，依次执行 `pnpm lint`、`pnpm typecheck`、`pnpm test`（Vitest）。不配置任何密钥，AI 相关测试走 `AI_MOCK=1`。
-- `.github/workflows/e2e.yml`：仅定时（UTC 18:00，即北京时间次日 02:00）与手动 `workflow_dispatch` 触发；Node 22（wrangler 4 要求 ≥ 22.12）、安装 Chromium 后执行 `pnpm test:e2e`（自动拉起 `vite` 与 `wrangler dev --var AI_MOCK:1`），失败上传 `playwright-report` / `test-results`。不进 PR 主流程，不阻塞合并。
+- `.github/workflows/ci.yml`：push 与 PR 触发；ubuntu-latest + pnpm 10。
+  - `quality`（Node 20）：`pnpm lint`、`pnpm typecheck`、`pnpm test`（前端 Vitest）；不配置任何密钥，AI 相关测试走 `AI_MOCK=1`。
+  - `server`（Node 22）：`pnpm test:server`（真实 HTTP/WS + SQLite）、`pnpm build:server`、`docker build` 与容器 `/health` 冒烟；不依赖 Cloudflare 凭据。
+  - `budget` / `android` 与之前一致。
+- `.github/workflows/e2e.yml`：仅定时（UTC 18:00，即北京时间次日 02:00）与手动 `workflow_dispatch` 触发；Node 22、安装 Chromium 后执行 `pnpm test:e2e`（自动拉起 `vite` 与 Node 服务，`AI_MOCK=1`），失败上传 `playwright-report` / `test-results`。不进 PR 主流程，不阻塞合并。
 - 定时任务只在 workflow 已存在于默认分支后生效；分支上的改动可用 `workflow_dispatch` 手动验证。
-- 本地等价命令与 CI 一致：`pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm test`。
+- 本地等价命令与 CI 一致：`pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm test && pnpm test:server`。
 
 ---
 
@@ -56,7 +59,7 @@
 
 > 判定口径（D088 / D089）：build 用例必须命中 `cases.mjs` 里声明的组件（组合指令要求多个同时命中，`anyOf` 允许语义等价的组件）；modify 用例必须让 `field` 指向的字段真的变化，且块数量不变；两者都要求 HTTP 200 且 `doc` 通过六层校验。
 >
-> 运行：先 `pnpm dev:api`，再 `PROMPT_MODE=mock pnpm test:prompts`（mock）或 `PROMPT_MODE=real pnpm test:prompts`（真实模型）；CI 级的离线回归在 `tests/unit/dsl-prompt-regression.test.ts`，与脚本共用同一份 `tests/prompts/cases.mjs`。
+> 运行：先 `pnpm dev:server`，再 `PROMPT_MODE=mock pnpm test:prompts`（mock）或 `PROMPT_MODE=real pnpm test:prompts`（真实模型）；CI 级的离线回归在 `tests/unit/dsl-prompt-regression.test.ts`，与脚本共用同一份 `tests/prompts/cases.mjs`。
 >
 > 回归专用限流：默认 `AI_RATE_PER_MIN=20` 会在第 21 条开始返回 429，跑 40 条前把 `AI_RATE_PER_MIN` 调到 ≥40（只影响本地回归，生产保持默认）。
 
@@ -80,7 +83,7 @@
 
 > 每次改动 AI 链路或 Schema 都必须全量跑。判定：✅ 可直接用 / ⚠️ 需微调 / ⛔ 应拒绝。
 >
-> 本地运行：先 `pnpm dev:api`，再 `pnpm test:prompts`。技术结果写入 `tests/prompts/results.json`，人工判定汇总到 `tests/prompts/RESULTS.md`。
+> 本地运行：先 `pnpm dev:server`，再 `pnpm test:prompts`。技术结果写入 `tests/prompts/results.json`，人工判定汇总到 `tests/prompts/RESULTS.md`。
 > 供应商实测单次 6–45 秒；控制端 5 秒后显示“模型仍在生成”，服务端 45 秒超时后回退上一版（D026）。
 
 | # | Prompt | 期望 | 风险点 |
@@ -143,7 +146,7 @@
 9. **多端布局**：360px / 1280px 控制端不横向溢出；1024×768 屏端四槽可见；Manifest 可解析（v0.8）。
 10. **导出**：控制端导出 JSON 文件名正确，内容含 space / events 且不含 private 留言（v0.9）。
 
-> v0.2 已自动化 2 与 3：`tests/e2e/cloud.spec.ts` 通过真实 Worker + Durable Object 创建空间、双页面同步、断线补发、错误令牌 401。运行 `pnpm test:e2e` 会自动启动 `wrangler dev`。
+> v0.2 已自动化 2 与 3：`tests/e2e/cloud.spec.ts` 通过真实 Node 服务（HTTP + WebSocket + SQLite）创建空间、双页面同步、断线补发、错误令牌 401。运行 `pnpm test:e2e` 会自动启动 Node 服务。服务端协议级集成测试见 `tests/server/`（`pnpm test:server`），覆盖两客户端同步、断线补发、令牌失效、AI 代理 mock、静态托管与限流。
 >
 > v0.3 新增 `tests/e2e/governance.spec.ts`：3 个客户端并发 30 条事件无丢失无重复、private 事件被拒绝、23:30 静默视图与紧急排队/叫醒突破。
 >
@@ -170,7 +173,7 @@
 >
 > 共享夹具在 `tests/e2e/m1-fixtures.ts`（写 ScreenDoc、写 IndexedDB、假时钟、左滑手势）。
 >
-> v2.0.x（2026-12-15）新增 `tests/e2e/display-join.spec.ts`：模拟 Android 壳首次打开二选一；错误配对码给出提示与「重试」；用 mock registry（真实本地 Worker 建空间，只替换「码 → 空间」）以 6 位码加入；控制端编辑器添加组件并「应用」后，屏端文档投影出现新组件；退出空间回到单机。另含 Web `/display?code=` 直接加入的用例。单测见 `tests/unit/display-join.test.ts`。
+> v2.0.x（2026-12-15）新增 `tests/e2e/display-join.spec.ts`：模拟 Android 壳首次打开二选一；错误配对码给出提示与「重试」；用 mock registry（真实本地服务建空间，只替换「码 → 空间」）以 6 位码加入；控制端编辑器添加组件并「应用」后，屏端文档投影出现新组件；退出空间回到单机。另含 Web `/display?code=` 直接加入的用例。单测见 `tests/unit/display-join.test.ts`。
 >
 > 核心场景「照片上屏」（D084）新增 `tests/e2e/photo-to-screen.spec.ts`：控制端与屏端各一个 context 加入同一空间，等 P2P 直连就绪后在相册配置里选一张噪声 PNG（压缩后多块）并点「发送照片到屏幕」；屏端相册即时出现该图、`photoReceipts` 计数为 1，再发一次同一张仍为 1。第二条用例覆盖「屏端当前不是相册」时的一次性轻提示。单测见 `tests/unit/photo-transfer.test.ts`（分块帧编解码、meta 校验、乱序重组、篡改检测、缺块补发、取消、屏端 NACK 补块与去重）。
 > 已知缺口一律用 `test.fail(...)` 标注并写明 BUG 编号：缺陷修复后该用例会转为失败，提醒移除标记而不是偷偷变绿。

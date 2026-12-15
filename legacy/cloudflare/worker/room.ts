@@ -1,18 +1,18 @@
-import type { RoomSnapshot } from '../src/core/room'
-import { createPresetMode, isShareableEvent, normalizeMode, reduceRoom } from '../src/core/room'
-import type { SpaceEvent } from '../src/core/model'
-import { parseClientFrame } from '../src/core/protocol'
-import { safeValidateScreenSpec, spaceEventSchema } from '../src/core/schema'
-import { formatIssues, validateDoc } from '../src/core/spec/validate'
+import type { RoomSnapshot } from '../../src/core/room'
+import { createPresetMode, isShareableEvent, normalizeMode, reduceRoom } from '../../src/core/room'
+import type { SpaceEvent } from '../../src/core/model'
+import { parseClientFrame } from '../../src/core/protocol'
+import { safeValidateScreenSpec, spaceEventSchema } from '../../src/core/schema'
+import { formatIssues, validateDoc } from '../../src/core/spec/validate'
 import {
   applySyncOps,
   emptySyncState,
   normalizeSyncState,
   parseSyncOps,
-} from '../src/core/sync'
-import { safeParseAiSpec } from '../src/ai/validate'
-import { checkQuota, parseAiLimits } from '../src/ai/limits'
-import { createSeedEvents, createSeedSpace, createSeedSpec } from '../src/data/seed'
+} from '../../src/core/sync'
+import { safeParseAiSpec } from '../../src/ai/validate'
+import { checkQuota, parseAiLimits } from '../../src/ai/limits'
+import { createSeedEvents, createSeedSpace, createSeedSpec } from '../../src/data/seed'
 import { safeEqual } from './crypto'
 import type { Env } from './env'
 import { empty, json, readJson, unauthorized } from './http'

@@ -1,14 +1,7 @@
 import { API_BASE_TIMEOUT_MS, normalizeApiBase, readHealthPayload } from '../core/api-base'
 import type { ApiBaseProbe } from '../core/api-base'
-import { isNativeShell } from '../platform/native'
 
 const OVERRIDE_KEY = 'third-screen:api-base:v1'
-
-/**
- * App 的 WebView 同源是 https://localhost，没有 Worker；
- * 未注入 VITE_API_BASE 时回落线上 Worker，否则安装包永远只能单机。
- */
-const NATIVE_DEFAULT_API_BASE = 'https://third-screen.chadbi1978.workers.dev'
 
 /** 只依赖最小存储接口，Node 单测可以传内存实现。 */
 export interface KeyValueStore {
@@ -67,7 +60,7 @@ export function writeApiBaseOverride(
   }
 }
 
-/** 打包时注入的地址；Web 开发态为空，由 Vite 代理转发。 */
+/** 打包时注入的地址；Web 构建留空，默认与页面同源。 */
 export function buildTimeApiBase(): string {
   const configured: unknown = import.meta.env.VITE_API_BASE
   if (typeof configured === 'string' && configured.trim()) {
@@ -76,30 +69,21 @@ export function buildTimeApiBase(): string {
   return ''
 }
 
-/** App 打包后的兜底地址；Web 没有这个兜底，保持同源。 */
-export function nativeFallbackApiBase(): string {
-  return !import.meta.env.DEV && isNativeShell() ? NATIVE_DEFAULT_API_BASE : ''
-}
-
-/** 优先级：本机设置 > 打包注入 > App 兜底 > 同源。 */
-export function resolveApiBase(
-  override: string | null,
-  buildBase: string,
-  nativeBase: string,
-): string {
-  return override ?? (buildBase || nativeBase)
+/** 优先级：本机设置 > 打包注入 > 同源。 */
+export function resolveApiBase(override: string | null, buildBase: string): string {
+  return override ?? buildBase
 }
 
 export function getApiBaseUrl(): string {
-  return resolveApiBase(readApiBaseOverride(), buildTimeApiBase(), nativeFallbackApiBase())
+  return resolveApiBase(readApiBaseOverride(), buildTimeApiBase())
 }
 
 /** 设置页要如实说明「默认」到底指向哪里。 */
 export function defaultApiBaseLabel(): string {
-  return buildTimeApiBase() || nativeFallbackApiBase() || '与页面同源'
+  return buildTimeApiBase() || '与页面同源'
 }
 
-/** 保存前探测 /health：区分可达、超时、HTTP 错误与「不是这个 Worker」。 */
+/** 保存前探测 /health：区分可达、超时、HTTP 错误与「不是这个服务器」。 */
 export async function probeApiBase(
   base: string,
   options: ProbeOptions = {},

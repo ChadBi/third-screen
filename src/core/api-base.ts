@@ -1,5 +1,5 @@
 /**
- * 自定义 Worker 地址的校验与文案（纯函数）。
+ * 自定义服务器地址的校验与文案（纯函数）。
  * 地址只存本机设置，不进 ScreenDoc、不同步、不导出（D086）。
  */
 
@@ -51,7 +51,7 @@ export function normalizeApiBase(raw: string): ApiBaseCheck {
   try {
     url = new URL(value)
   } catch {
-    return invalid('invalid_url', '地址格式不对，示例：https://your-worker.workers.dev')
+    return invalid('invalid_url', '地址格式不对，示例：https://screen.example.com')
   }
 
   if (url.username || url.password) {
@@ -87,10 +87,10 @@ export function readHealthPayload(value: unknown): HealthInfo | null {
 export function probeMessage(probe: ApiBaseProbe): string {
   if (probe.kind === 'ok') return `可达 · 版本 ${probe.version} · ${probe.latencyMs}ms`
   if (probe.kind === 'unhealthy') return `服务器在线但不健康（状态 ${probe.status}，版本 ${probe.version}）`
-  if (probe.kind === 'http') return `服务器返回 HTTP ${probe.status}，请确认这是第三块屏的 Worker 地址`
-  if (probe.kind === 'invalid_response') return '这个地址不是第三块屏 Worker：/health 返回内容不合法'
+  if (probe.kind === 'http') return `服务器返回 HTTP ${probe.status}，请确认这是第三块屏服务器地址`
+  if (probe.kind === 'invalid_response') return '这个地址不是第三块屏服务器：/health 返回内容不合法'
   if (probe.kind === 'timeout') return `连接超时：${API_BASE_TIMEOUT_MS / 1000} 秒内没有响应`
-  return '无法连接：请确认地址正确、Worker 已部署且网络可达'
+  return '无法连接：请确认地址正确、服务器已部署且网络可达'
 }
 
 /** 切换地址后令牌校验的结论：只有 invalid / missing 需要重新配对。 */
@@ -112,7 +112,7 @@ export function describeSessionSwitch(link: SessionProbeLink): {
     }
   }
   if (link === 'offline') {
-    return { rejoin: false, message: '服务器地址已保存，但暂时连不上；请检查地址、网络与 Worker 部署后重试。' }
+    return { rejoin: false, message: '服务器地址已保存，但暂时连不上；请检查地址、网络与服务器部署后重试。' }
   }
-  return { rejoin: false, message: '服务器地址已保存，但服务暂不可用；请确认 Worker 已部署且前后端版本一致。' }
+  return { rejoin: false, message: '服务器地址已保存，但服务暂不可用；请确认服务器已部署且前后端版本一致。' }
 }

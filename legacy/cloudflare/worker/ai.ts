@@ -1,4 +1,4 @@
-import type { AiCallError, ChatMessage } from '../src/ai/types'
+import type { AiCallError, ChatMessage } from '../../src/ai/types'
 import type { Env } from './env'
 
 /**

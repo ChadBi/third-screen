@@ -25,17 +25,19 @@
 - 一句话：把一句话，编译成一块属于这个空间的屏。
 - 定位：旧手机万金油平台——任何场景（宿舍、居家办公、玄关、工位等）都能用，组件覆盖相册、时钟、信息板、待办、日程、日历、记事本、聊天、语音、画板等。
 - 形态：Web PWA 为主线；控制端用手机，显示端用旧手机/旧平板；M3 增加 Android App 与鸿蒙适配。
-- 技术栈：React 19 + TypeScript + Vite + Tailwind；Cloudflare Workers + Durable Objects。
+- 技术栈：React 19 + TypeScript + Vite + Tailwind + Zustand + Zod；后端为 Node 22 单机全栈（`ws` + `node:sqlite` WAL + Caddy），Cloudflare 版仅保留在 `legacy/cloudflare/` 作参考。
 - 当前阶段：v1.1.0 为旧定位封版基线（成果保留）；v2 定位重构进行中，M1 平台底座未开工，按 `docs/ROADMAP.md` 推进。
 - 预期命令（v0.1 建立后必须可用）：
 
 ```bash
 pnpm dev
-pnpm dev:api
+pnpm dev:server
 pnpm build
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm build:server
+pnpm test:server
 pnpm test:e2e
 ```
 
@@ -196,7 +198,8 @@ src/transport  传输抽象与实现
 src/ai         意图解析与编译
 src/stores     状态
 src/styles     令牌
-worker/        Worker 与 Durable Object
+server/        Node 服务端：HTTP + WebSocket + SQLite + 静态托管
+legacy/cloudflare/  旧 Worker 与 wrangler 配置（仅参考，不参与构建）
 tests/         单测、E2E、prompt 回归集
 docs/          产品、架构、设计、测试、决策
 ```

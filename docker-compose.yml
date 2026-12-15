@@ -1,0 +1,42 @@
+name: third-screen
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORT: '8788'
+      HOST: 0.0.0.0
+      DATA_DIR: /data
+      PUBLIC_DIR: /app/dist
+      # 只在 Caddy 之后运行：按 X-Forwarded-For 取真实 IP 做限流。
+      TRUST_PROXY: '1'
+    volumes:
+      - third-screen-data:/data
+    expose:
+      - '8788'
+
+  caddy:
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN:?请在 .env 里填写 DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./server/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  third-screen-data:
+  caddy-data:
+  caddy-config:

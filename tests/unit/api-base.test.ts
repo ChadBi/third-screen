@@ -183,15 +183,13 @@ describe('地址持久化与默认回退', () => {
     expect(store.size).toBe(0)
   })
 
-  it('优先本机设置，其次打包地址，最后 App 兜底', () => {
-    expect(resolveApiBase('https://self.example.com', 'https://build.example.com', 'https://native.example.com')).toBe(
+  it('优先本机设置，其次打包地址，最后同源', () => {
+    expect(resolveApiBase('https://self.example.com', 'https://build.example.com')).toBe(
       'https://self.example.com',
     )
-    expect(resolveApiBase(null, 'https://build.example.com', 'https://native.example.com')).toBe(
-      'https://build.example.com',
-    )
-    expect(resolveApiBase(null, '', 'https://native.example.com')).toBe('https://native.example.com')
-    expect(resolveApiBase(null, '', '')).toBe('')
+    expect(resolveApiBase(null, 'https://build.example.com')).toBe('https://build.example.com')
+    // 都为空时返回空串，调用方按「与页面同源」拼相对路径。
+    expect(resolveApiBase(null, '')).toBe('')
   })
 
   it('Web 与 App 共用同一份本机设置', () => {

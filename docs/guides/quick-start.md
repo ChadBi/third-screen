@@ -4,6 +4,8 @@
 > 读者：第一次把闲置旧手机变成一块屏的人
 > 写法约定：只写当前代码与发布说明能确认的行为；没在真机上验证过的，明确标「待真机验证」；没实现的，直接写「当前不支持」。
 > 交付状态、需要你确认的材料与 v2.2 建议见 [交付说明](./handover.md)。
+>
+> **部署方式已更新（v2.2）**：不再使用 Cloudflare Workers / Pages，改为单机 Node 服务同源托管前端、API 与 WebSocket，一条 `docker compose up -d` 即可上线。本文中「云端 / Worker」均指你自己部署的服务器；完整步骤见 [国内服务器部署指南](./server-deploy.md)。
 
 ---
 
@@ -142,7 +144,7 @@ App 第一次启动会停在选择页，两种用法二选一：
 
 ### 3.3 路线 B：云端配对（跨设备）
 
-前置条件：控制端能访问已部署的 Worker（自建可以在构建时注入 `VITE_API_BASE`，或在「高级：服务器地址」里直接填自己的 Worker 地址），并且两台设备都有网络。**线上 Worker 当前健康检查无法确认（HTTP 000），见 4.3。**
+前置条件：控制端能访问你部署的服务器（默认同源，不需要填地址；分开部署时可在「高级：服务器地址」里填服务器域名），并且两台设备都有网络。服务器部署见 [部署指南](./server-deploy.md)。
 
 1. 控制端找到「云端空间」，点「创建云端空间」。
 2. 创建后，面板会显示：
@@ -171,9 +173,9 @@ App 第一次启动会停在选择页，两种用法二选一：
 ### 4.1 前置条件
 
 - 控制端已经创建「云端空间」，并拿到 **6 位配对码**（10 分钟内有效，换码后旧码立即失效）。
-- 屏端与控制端都能访问**同一个 Worker**。
-- 服务器地址默认取打包时注入的 `VITE_API_BASE`（App 未注入时回落线上 Worker）。自建或地址不对时，在加入页展开「高级：服务器地址」填你的 HTTPS 地址，保存前会探测 `/health` 并显示版本；地址只存本机，不进屏幕内容、不同步、不导出。
-- **重要：线上 Worker 的健康检查当前无法确认**。本次检查 `https://third-screen.chadbi1978.workers.dev/health` 返回 HTTP 000（不可达），所以线上 Worker 是否在线、是否已升到 `2.1.1` 都没有确认；「加入空间」失败时请先按 4.3 排查 Worker，不要先怀疑屏端。
+- 屏端与控制端都能访问**同一个服务器**。
+- Web 端默认与页面同源，不用填地址；APK/鸿蒙壳或前端单独部署时，在加入页展开「高级：服务器地址」填你的 HTTPS 域名，保存前会探测 `/health` 并显示版本；地址只存本机，不进屏幕内容、不同步、不导出。
+- **重要：「加入空间」失败时先按 4.3 排查服务器**，不要先怀疑屏端。
 
 ### 4.2 步骤
 
@@ -196,16 +198,16 @@ App 第一次启动会停在选择页，两种用法二选一：
 
 按顺序查，前两步最常见：
 
-1. **服务器地址对不对**：在「云端空间」或屏端「加入空间」页展开「高级：服务器地址」，确认当前地址就是你的 Worker。保存时会探测 `/health` 并显示版本；非 HTTPS、填错或不可达会直接拒绝保存，留空即恢复默认。地址不对时，配对码再对也加不进去。
-2. **Worker 是否在跑**：在能上网的电脑上执行
+1. **服务器地址对不对**：Web 端默认同源；如果你填过「高级：服务器地址」，确认它指向你的域名。保存时会探测 `/health` 并显示版本；非 HTTPS、填错或不可达会直接拒绝保存，留空即恢复默认。地址不对时，配对码再对也加不进去。
+2. **服务器是否在跑**：在能上网的电脑上执行
 
    ```bash
-   curl -s https://<你的-worker 域名>/health
+   curl -s https://<你的域名>/health
    ```
 
-   正常应返回类似 `{"status":"ok","version":"2.1.1","time":"..."}`。返回 HTTP 000、超时、404 或一段 HTML，说明 Worker 没部署、域名不对或已被删除。线上 Worker 当前就是 HTTP 000，无法确认；要稳定使用请按 4.4 自建。
-3. **Web 站点是否注入了 `VITE_API_BASE`**：没有注入时，前端会把 `/api/...` 发到站点自己的域名，Pages 上通常直接 404，表现就是「一直连不上」。用 `VITE_API_BASE=https://<worker> pnpm build` 重新构建后再部署，或直接在「高级：服务器地址」里填自建 Worker。
-4. **APK 是否注入了自己的 Worker**：未注入时 App 会回落线上 `https://third-screen.chadbi1978.workers.dev`；自建部署可以注入后重新打包（`VITE_API_BASE=https://<worker> pnpm build:android`），也可以装好后在 App 内「高级：服务器地址」里填。
+   正常应返回类似 `{"status":"ok","version":"2.1.1","time":"..."}`。返回 502、超时、404 或一段 HTML，说明容器没起来、域名不对或反向代理没配好，按 [部署指南第 9 节](./server-deploy.md) 排查。
+3. **Web 站点是否与 API 同源**：用本仓库的 Docker 部署时前端由同一个 Node 服务托管，`/api/...` 自然同源。若你把 `dist` 单独放到别的静态托管，需要在该站点构建时注入 `VITE_API_BASE=https://<你的域名>`，或让用户填服务器地址。
+4. **APK 指向哪里**：App 默认没有内置服务器地址；装好后在「高级：服务器地址」填域名，或在打包时注入（`VITE_API_BASE=https://<你的域名> pnpm build:android`）。服务端要在 `CORS_ORIGINS` 放行 `https://localhost`。
 5. **配对码是否过期**：超过 10 分钟或被「换一个配对码」作废，回控制端重新取码。
 6. **是否同一个空间**：控制端当前空间要和屏端链接/令牌一致；换过空间要重新加入。刚换过服务器地址时，旧令牌对新服务器一定无效，需要重新配对。
 
@@ -213,33 +215,21 @@ App 第一次启动会停在选择页，两种用法二选一：
 
 - **配对码无效 / 已过期**：换码后重试。
 - **空间令牌已失效 / 空间不存在**：点「重新加入」，用新码再配一次；刚换过服务器地址也会走到这里。
-- **连不上云端**：先按上面 1–4 查服务器地址、Worker 与 `VITE_API_BASE`；屏端会保留最后一帧，恢复后自动重连，也可以点提示里的「重试」。
+- **连不上云端**：先按上面 1–4 查服务器地址与 `/health`；屏端会保留最后一帧，恢复后自动重连，也可以点提示里的「重试」。
 
-### 4.4 最短自建部署
+### 4.4 最短自建部署（Docker）
 
-前置：Cloudflare 账号，令牌至少有 **Workers Scripts:Edit、Workers Pages:Edit、Account Settings:Read** 权限。用 `pnpm exec wrangler login` 走浏览器授权，或设置 `CLOUDFLARE_API_TOKEN` 后全程无交互。
+前置：一台 Linux 服务器、一个已解析到它的域名、放行 80/443；大陆服务器还需要备案。Docker 24+ 与 Compose v2。
 
 ```bash
-pnpm install
-pnpm exec wrangler whoami          # 必须能看到账号与上面三项权限
+git clone https://github.com/ChadBi/third-screen.git && cd third-screen
 
-# 1) Worker（含 Room / Registry 两个 Durable Object，migrations v1 随部署自动应用）
-pnpm deploy:api
-curl https://third-screen.<subdomain>.workers.dev/health    # 应返回 {"status":"ok","version":"2.1.1"}
+cp .env.example .env
+# 必填 DOMAIN；要 AI 造屏再填 AI_BASE_URL / AI_MODEL / AI_API_KEY
+$EDITOR .env
 
-# 2) 模型密钥与变量：key 只进加密 secret，绝不写进仓库
-pnpm exec wrangler secret put AI_API_KEY                    # 粘贴 key，回车
-pnpm exec wrangler secret list                              # 只应看到名字，不应看到值
-
-# AI_BASE_URL / AI_MODEL / ENVIRONMENT 已在 wrangler.jsonc 的 vars 里，无需再设
-# 需要换模型时改 wrangler.jsonc 后重新 deploy，不要用命令行覆盖
-
-# 3) Pages（首次要先建项目；已存在则跳过）
-pnpm exec wrangler pages project create third-screen --production-branch main
-VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm deploy:web
-
-# 4) 可选：把 APK 也指向自己的 Worker
-VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm build:android:debug
+docker compose up -d --build
+curl https://<你的域名>/health      # 应返回 {"status":"ok","version":"2.1.1"}
 ```
 
 部署后逐项核对：
@@ -249,37 +239,23 @@ VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm build:android:de
 | `GET /health` | `{"status":"ok","version":"2.1.1",...}` |
 | `GET /` | 控制端页面 |
 | `GET /display` | 屏端页面（首次是「单机 / 加入空间」二选一） |
-| `GET /control` | 与控制端同一份页面 |
 | 控制端点「创建云端空间」 | 出现 6 位配对码与二维码 |
 | 屏端 `/display?code=XXXXXX` | 加入后在 1 秒内出现首帧 |
 
-- 本地调试不要用线上密钥：写 `.dev.vars`（已在 `.gitignore`），调试完删除；`AI_MOCK=1` 可完全不调模型。
-- 前端与 Worker 版本要一致，`/health` 返回 `2.1.1`。
-- 也可以不重新构建：装好后在控制端或屏端的「高级：服务器地址」里填自建 Worker；注入只是把默认值改成它。
-- 纯单机（同一浏览器双标签页）不需要部署 Worker。
-- 完整部署与回滚说明见 [README](../../README.md)。
+- 一个域名同时提供前端、API 与 WebSocket，不再需要 `VITE_API_BASE`；Caddy 自动申请并续期证书。
+- AI 密钥只写在服务器 `.env`（已被 `.gitignore` 忽略）；本地调试也可以 `AI_MOCK=1` 完全不调模型。
+- 前后端版本要一致，`/health` 返回 `2.1.1`。
+- 纯单机（同一浏览器双标签页）不需要部署服务器。
+- 域名解析、备案、端口、证书、备份、升级与排障见 [国内服务器部署指南](./server-deploy.md)。
 
-### 4.5 线上部署状态（2026-12-15 已上线）
+### 4.5 部署状态
 
-| 项 | 值 |
+| 项 | 状态 |
 |---|---|
-| Worker | `https://third-screen.chadbi1978.workers.dev` |
-| Worker Version ID | `c03b8b39-7b3e-4e8d-bf13-32b60e58dae8`（100% 流量，2026-12-15 11:59 CST） |
-| Durable Objects | `Room` / `Registry`，`migrations v1`（`new_sqlite_classes`）随部署应用 |
-| Worker 变量 | `AI_BASE_URL=https://api-cn.wegoo.site/v1`、`AI_MODEL=deepseek-v4.1-flash`、`ENVIRONMENT=production` |
-| Worker secret | `AI_API_KEY`（`secret_text`，`wrangler secret list` 只显示名字，不显示值） |
-| Pages 项目 | `third-screen`，生产分支 `main` |
-| Pages 部署 ID | `249ba59d-8939-4385-886a-7365f3c258e6`（Production，`https://249ba59d.third-screen.pages.dev`） |
-| Pages 正式域名 | `https://third-screen.pages.dev`（`/`、`/display`、`/control` 同一份静态资源，路由由前端判定） |
-| 前端注入 | `VITE_API_BASE=https://third-screen.chadbi1978.workers.dev`，已烘焙进 `dist` |
-
-真实模型（`deepseek-v4.1-flash`）已可用：40 条回归 35/40（87.5%），P95 2387 ms；本机端到端「建空间 → 6 位码加入 → 造屏 → 上屏」分别为 498 / 909 / 2371 / 58 ms。逐条结果见 [tests/prompts/RESULTS.md](../../tests/prompts/RESULTS.md)。
-
-#### `/health` 的观测口径
-
-- 期望返回 `{"status":"ok","version":"2.1.1",...}`。
-- **沙箱/受限网络里 `curl` 可能拿到 HTTP `000`**（例如 `TLS connect error: ... unexpected eof while reading`）。这是执行环境到 `*.workers.dev` 的 TLS 被断开，**不等于线上故障**；判断线上是否正常，看 `wrangler deployments list` 的 Version ID 与 Cloudflare 控制台日志，或换一台普通网络的设备访问 `/health`。
-- 同理，Pages 的 `*.pages.dev` 在受限网络里也可能不可达，不代表部署失败，以 `wrangler pages deployment list` 的状态为准。
+| 单机服务端（HTTP + WS + SQLite + 静态托管） | 已实现，单测与真实 HTTP/WS 集成测试通过 |
+| Docker Compose（app + Caddy） | 配置已入库；CI 已加镜像构建与 `/health` 冒烟，本机无 Docker 未实测；真实域名证书需部署后确认 |
+| 本机同源链路 | 已验证：Node 服务直接托管 `dist`，浏览器建空间 → 6 位码加入 → 改屏上屏 |
+| 真实域名 / 证书 / Android WebView 证书链 | **未在真机验证**，部署后请按指南第 9 节自查 |
 
 ---
 
@@ -306,7 +282,7 @@ VITE_API_BASE=https://third-screen.<subdomain>.workers.dev pnpm build:android:de
 - 控制端按最长边 1600px、JPEG 质量 0.8 压缩，单张上限 2 MB。
 - 按 64 KB 分块，每块带序号与整体 SHA-256；缺块按序号补发（最多 3 轮），校验不过则重试，仍不过就明确失败。
 - 屏端按内容哈希去重，重复发送不重复占空间；设置里有「空间共享照片」清理入口。
-- 照片不进房间快照、不进 Worker、不进导出，`private` 边界不变。
+- 照片不进房间快照、不进服务器、不进导出，`private` 边界不变。
 - 无直连（跨 NAT、企业网、部分移动网络）时只给可读提示与重试，不静默排队到云端。
 - 真机与弱网下的表现**待真机验证**。
 
@@ -378,9 +354,9 @@ v2.1.1 共 10 个模板，按四组展示：
 
 ### 8.1 前置条件
 
-- 必须先创建**云端空间**；AI 走 Worker，不在本地跑模型。
+- 必须先创建**云端空间**；AI 走你部署的服务器，不在本地跑模型。
 - 需要网络。离线时不能生成，但可以直接套模板。
-- 站点构建时必须注入 `VITE_API_BASE` 指向 Worker；线上 Worker 当前健康检查无法确认（见 4.3）。
+- 服务器需在 `.env` 配好 `AI_BASE_URL` / `AI_MODEL` / `AI_API_KEY`；未配置时接口返回 `ai_unconfigured`（见 4.3）。
 
 ### 8.2 操作
 
@@ -458,11 +434,11 @@ v2.1.1 共 10 个模板，按四组展示：
 |            | 单机                          | 局域网 P2P                   | 云端                            |
 | ---------- | ----------------------------- | ---------------------------- | ------------------------------- |
 | 需要什么   | 同一浏览器/同一来源           | 同一 WiFi、同一空间、已配对  | 有网、已配对                    |
-| 数据怎么走 | `BroadcastChannel` + 本机存储 | WebRTC 直连                  | Worker + Durable Object         |
+| 数据怎么走 | `BroadcastChannel` + 本机存储 | WebRTC 直连                  | 自建 Node 服务 + SQLite         |
 | 断网时     | 照常                          | 已建链可继续；未建链可能不行 | 保留最后一帧，恢复后补齐        |
 | AI 造屏    | 不可用                        | 不可用（AI 仍需云端）        | 可用                            |
 | 照片上屏   | 不可用                        | 可用（单张 ≤ 2 MB）          | **不可用**（照片不走云端）      |
-| 天气       | 不可用（除非已有缓存）        | 取决于能否访问 Worker        | 可用，30 分钟缓存、6 小时 stale |
+| 天气       | 不可用（除非已有缓存）        | 取决于能否访问服务器         | 可用，30 分钟缓存、6 小时 stale |
 | 适合       | 试玩、单机展示                | 同一屋檐下、低延迟           | 跨网络、远程                    |
 
 补充：
@@ -471,7 +447,7 @@ v2.1.1 共 10 个模板，按四组展示：
 - `ScreenDoc`（屏的结构与主题）在编辑器「应用」后同步；内容没变不会重发。
 - 照片、记事本、语音、照片墙选择**不跨设备自动同步**；照片只能由控制端单张 P2P 发送（第 5 节）。
 - 断网时屏端保留最后一帧，恢复联网后继续接收新内容；不会因为同步失败而白屏。
-- 云端口径以你部署的 Worker 为准；自建时前后端版本要一致，`/health` 应返回 `2.1.1`。线上 Worker 当前无法确认（HTTP 000）。
+- 云端口径以你部署的服务器为准；前后端版本要一致，`/health` 应返回 `2.1.1`。
 
 ---
 
@@ -511,12 +487,12 @@ v2.1.1 共 10 个模板，按四组展示：
 
 ### Q2. 控制端一直「连接中 / 连不上」？
 
-1. **先检查服务器地址**：在「云端空间」或屏端「加入空间」页展开「高级：服务器地址」，确认当前地址就是你的 Worker；浏览器直接打开 `<地址>/health`，应返回 `status: ok` 与版本号。地址填错、Worker 没部署或版本不匹配，都会表现为「连接中 / 连不上」。
-2. 确认 Worker 可用：`curl https://<你的-worker>/health` 应返回 `version: 2.1.1`。线上 Worker 当前返回 HTTP 000，无法确认；先按 4.4 自建或确认部署，详见 4.3。
-3. 确认 Web 构建时注入了 `VITE_API_BASE`；没注入时 `/api/...` 会打到站点自己的域名，Pages 上通常 404。现在也可以直接在「高级：服务器地址」里填自建 Worker，不必重新构建。
+1. **先检查服务器地址**：Web 端默认同源；如果手动填过，浏览器直接打开 `<地址>/health`，应返回 `status: ok` 与版本号。地址填错、容器没起来或版本不匹配，都会表现为「连接中 / 连不上」。
+2. 确认服务器可用：`curl https://<你的域名>/health` 应返回 `version: 2.1.1`；`docker compose ps` 应显示 `healthy`。
+3. 确认前端与 API 同源：用本仓库 Docker 部署时天然同源；单独托管 `dist` 时要在构建期注入 `VITE_API_BASE`，或让用户填服务器地址。
 4. 确认两端在**同一个空间**：屏端链接里的 `space` 与控制端当前空间一致。
 5. 确认配对码没超过 10 分钟；换过码后旧码立即失效。
-6. 自建部署检查 Worker 的 secret / 变量是否配齐，前后端版本要一致。
+6. 自建部署检查 `.env` 是否填齐，前后端版本要一致。
 7. 同一 WiFi 下 P2P 失败会自动回退云端；如果路由器开了 AP 隔离，关掉再试。
 8. 如果你用的是 APK：打开 `···` →「空间连接」，确认显示「已加入空间」且连接不是「令牌已失效」；失效就点「重新加入」用新码再配一次。刚换过服务器地址时，旧令牌在新服务器上一定无效，需要重新配对。
 
@@ -556,7 +532,7 @@ v2.1.1 共 10 个模板，按四组展示：
 
 ### Q8. 天气不更新？
 
-- 天气走 Worker 代理，需要网络；离线或 Worker 故障时只保留缓存/空态。
+- 天气走服务器代理，需要网络；离线或服务器故障时只保留缓存/空态。
 - 缓存 30 分钟，超过 6 小时视为 stale；不是实时刷新。
 - 天气只认内置城市 id，不读定位，也不会猜城市；没选城市就是空态。
 
@@ -570,7 +546,7 @@ v2.1.1 共 10 个模板，按四组展示：
 
 ### Q10. 加入空间失败怎么办？
 
-先按第 4.3 节顺序查：Worker `/health` → Web 的 `VITE_API_BASE` → APK 打包时注入的 Worker 地址 → 配对码有效期 → 是否同一空间。线上 Worker 当前 HTTP 000，自建部署步骤见 4.4。
+先按第 4.3 节顺序查：服务器 `/health` → 前端是否同源或注入了正确的 `VITE_API_BASE` → APK 的服务器地址 → 配对码有效期 → 是否同一空间。自建部署步骤见 4.4。
 
 ---
 
@@ -588,13 +564,13 @@ v2.1.1 共 10 个模板，按四组展示：
 | 照片上屏（弱网 / 跨 NAT）          | **待真机验证**           | 单测覆盖分块、校验与补发；真机弱网与跨网络失败路径未实测                              |
 | Release 签名包                     | **未提供**               | 附件为 debug 签名，只适合侧载试用                                                     |
 | 两个 ABI APK                       | **字节相同**             | SHA-256 一致，最可能是壳里没有 ABI 原生库；未在分 ABI 真机验证                        |
-| 线上 Worker                        | **无法确认**             | 本次检查 `/health` 返回 HTTP 000；线上版本与可用性未确认                               |
+| 自建服务器                        | **本地已验证（非 Docker）** | 本机 Node 服务直接托管 `dist` 的同源链路已跑通；镜像与真实域名待部署后确认              |
 | 真实模型生成质量                   | **未验证**               | 回归集 26 条全在 `AI_MOCK=1` 下跑 mock；真实供应商质量与时延无基线                    |
 | 1.5–3 米可读性                     | **设计目标，未实测**     | 正文 ≥28px、对比度 ≥4.5:1 是约束，不是实测结论                                        |
 | 5 人 60 秒出屏                     | **未验证**               | 产品成功标准之一，尚未做用户实测                                                      |
 | 导出完整性                         | **已知限制**             | 不含 `ScreenDoc`、相册引用、记事本正文、语音与 `private`                              |
 | 多屏 / 多空间                      | **未做**                 | 一个空间驱动一块屏；多块屏联动不在 v2.1.1                                             |
-| 自建域名与证书                     | **真机未验证**           | 只在单测与本地 mock 验证 HTTPS 校验、`/health` 探测；自签名与反向代理未上真机           |
+| 自建域名与证书                     | **未在真机验证**         | Caddy 自动 HTTPS 已写入部署文件；真实域名签发、Android WebView 证书链未实测             |
 | 自定义地址形态                     | **已知限制**             | 只支持整机 origin；不支持路径前缀，局域网 HTTP 只放行 `localhost` / `127.0.0.1` / `::1`  |
 
 ---
@@ -602,6 +578,7 @@ v2.1.1 共 10 个模板，按四组展示：
 ## 15. 相关文档
 
 - [交付说明](./handover.md)：v2.1.1 交付状态、交付物清单、需要你确认的材料与 v2.2 建议
+- [国内服务器部署指南](./server-deploy.md)：域名、证书、端口、备份、升级与排障
 - [README](../../README.md)：项目入口与开发命令
 - [PRODUCT](../PRODUCT.md)：定位、场景、能力目录与体验原则
 - [ROADMAP](../ROADMAP.md)：里程碑、验收标准与性能预算
