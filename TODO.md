@@ -22,7 +22,7 @@
 
 ## 全局（跨里程碑）
 
-- [x] CI：lint + typecheck + test + e2e（2026-12-15 补 GitHub Actions 基线；E2E 走定时 + 手动，不进 PR 主流程）
+- [x] CI：lint + typecheck + test + e2e（2026-12-15 补 GitHub Actions 基线；2026-12-15 起 E2E 进 PR 必过，2 shard 并行 + 浏览器缓存 + 失败上传报告与 trace，见 D096）
 - [x] 性能采样脚本与门槛值入库（#11：`pnpm test:perf` + `pnpm check:budget`；命令名尚未统一为 `pnpm perf`）
 - [x] 核心场景「照片上屏」（D084）：控制端在相册 / 照片墙配置里显式发送，压缩到最长边 1600px / JPEG 0.8 / ≤2 MB，按 64 KB 分块经 P2P DataChannel 直传（带 id / 序号 / 总大小 / SHA-256），屏端重组校验后存本机 IndexedDB 并按内容哈希去重；缺块补发 3 轮、进度与取消、屏端清理入口与轻提示齐备；照片不经云端
 - [ ] 照片上屏真机双设备实测（Android 8 旧机 + 桌面，同 WiFi 直连；含 2 MB 上限、弱信号补发与长稳）
