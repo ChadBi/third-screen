@@ -71,3 +71,6 @@ harmony/entry/src/main/resources/rawfile/web/
 
 # Gradle wrapper 的 jar 必须入库：部分机器的全局 gitignore 会忽略 *.jar
 !android/gradle/wrapper/gradle-wrapper.jar
+
+# 临时脚本（端到端 / 调试脚手架），不进仓库
+scripts/.tmp-*
