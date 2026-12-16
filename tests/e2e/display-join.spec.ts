@@ -83,8 +83,13 @@ test('App 显示端输入配对码加入空间，控制端改屏能实时到达�
   await display.getByRole('button', { name: '加入空间' }).click()
   await expect(display.locator('[data-role="main"]')).toBeVisible({ timeout: 15_000 })
 
-  const session = await display.evaluate((key) => localStorage.getItem(key), SESSION_KEY)
-  expect(session).toContain(space.spaceId)
+  // 加入成功后屏端会整页重载；直接 evaluate 可能撞上导航（Execution context destroyed），
+  // 用 poll 等令牌落盘，读的不再是即将被换掉的上下文。
+  await expect
+    .poll(() => display.evaluate((key) => localStorage.getItem(key), SESSION_KEY), {
+      timeout: 10_000,
+    })
+    .toContain(space.spaceId)
 
   // 控制端建好同一空间的会话，并通过编辑器加组件、应用
   const control = await context.newPage()

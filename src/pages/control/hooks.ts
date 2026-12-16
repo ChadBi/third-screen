@@ -1,7 +1,26 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useDocStore } from '../../stores/docStore'
 import { useEditorStore } from '../../stores/editorStore'
 import { useSpaceStore } from '../../stores/spaceStore'
+
+const DESKTOP_QUERY = '(min-width: 1024px)'
+
+/** ≥1024 判定：组件配置要在桌面上变成抽屉，画布保持可见（走查 P1-7）。 */
+export function useDesktopLayout(): boolean {
+  const [desktop, setDesktop] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(DESKTOP_QUERY).matches,
+  )
+
+  useEffect(() => {
+    const query = window.matchMedia(DESKTOP_QUERY)
+    const update = () => setDesktop(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+
+  return desktop
+}
 
 /** 进入画布/组件页：确保有文档并把编辑器基准对齐到最新文档。 */
 export function useScreenDraft(): {
