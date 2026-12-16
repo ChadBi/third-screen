@@ -58,9 +58,9 @@
 | `.github/workflows/e2e.yml` | 所有 PR、push 到 `develop` / `main`、定时（UTC 18:00，北京时间次日 02:00）与手动 | 全量 `pnpm test:e2e` 拆 2 shard 并行（D096），自动拉起 Vite 与 Node 服务（`AI_MOCK=1`）；浏览器二进制与系统库分开安装，apt 源抖动按退避重试 |
 | `.github/workflows/release.yml` | 推送 `v*` 标签或手动重跑 | 校验标签与 `package.json` 版本一致 → 构建 web 并检查预算、打 `web-dist.zip` → 构建双 ABI debug APK 并核对 `versionCode` / `versionName` → 生成 `SHA256SUMS.txt` → 创建 / 更新 GitHub Release |
 
-最近一次记录（GitHub Actions，UTC）：`v2.2.1` 的 Release 记录在发布后回填；此前 `v2.2.0` 的 Release `success`（2026-12-15T16:32Z，run `49590075920`，tag `v2.2.0`，合并提交 `8b70a00`），`develop` 的 CI `success`（run `49590025808`）与 E2E `success`（run `49590025993`）；`v2.1.1` 的 Release `success`（2026-12-14T22:02Z，run `49403562009`）。
+最近一次记录（GitHub Actions，UTC）：`v2.2.1` 的 Release `success`（2026-12-16T03:54Z，run `49713872993`，tag `v2.2.1`，合并提交 `40c3daa`；首次 run `49710783181` 在 Android 打包阶段连续三次被 Maven Central 429 限流而失败，重推同一 tag 后成功），`develop` 的 CI `success`（run `49710751983`）与 E2E `success`（run `49710751748`），`main` 的 CI `success`（run `49714105272`）与 E2E `success`（run `49714105283`）；`v2.2.0` 的 Release `success`（2026-12-15T16:32Z，run `49590075920`，合并提交 `8b70a00`）。
 
-包体实测（生产构建 + `pnpm check:budget`，gzip）：首屏 JS **69.34 KB**（门禁 ≤ 170 KB）、首次加载合计 **77.56 KB**（≤ 280 KB）、共享 chunk 133.46 KB（≤ 140 KB）、CSS 7.56 KB（≤ 24 KB）；debug APK 单 ABI 以 v2.2.0 的 4,291,317 字节（约 4.09 MB，≤ 12 MB）为量级参考，v2.2.1 的实际大小见 Release 附件。
+包体实测（生产构建 + `pnpm check:budget`，gzip）：首屏 JS **69.34 KB**（门禁 ≤ 170 KB）、首次加载合计 **77.56 KB**（≤ 280 KB）、共享 chunk 133.46 KB（≤ 140 KB）、CSS 7.56 KB（≤ 24 KB）；debug APK 单 ABI **4,306,181 字节（约 4.11 MB）**（≤ 12 MB）。
 
 ---
 
@@ -143,12 +143,18 @@ Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.2.1
 
 | 文件 | 大小 | 用途 |
 |---|---|---|
-| `third-screen-2.2.1-arm64-v8a-debug.apk` | 见 Release 附件列表 | 主流 64 位 Android 显示端（首选） |
-| `third-screen-2.2.1-armeabi-v7a-debug.apk` | 见 Release 附件列表 | 旧 32 位设备兜底 |
-| `web-dist.zip` | 见 Release 附件列表 | 生产构建产物 `dist/`，可部署到任意静态托管 |
-| `SHA256SUMS.txt` | 见 Release 附件列表 | 以上文件的 SHA-256 |
+| `third-screen-2.2.1-arm64-v8a-debug.apk` | 4,306,181 字节（约 4.11 MB） | 主流 64 位 Android 显示端（首选） |
+| `third-screen-2.2.1-armeabi-v7a-debug.apk` | 4,306,181 字节（约 4.11 MB） | 旧 32 位设备兜底 |
+| `web-dist.zip` | 263,446 字节（约 257.3 KB） | 生产构建产物 `dist/`，可部署到任意静态托管 |
+| `SHA256SUMS.txt` | 291 字节 | 以上文件的 SHA-256 |
 
-v2.2.1 的校验和取自 Release 附件 `SHA256SUMS.txt`（发布后回填；v2.2.0 为 `de39e4fd…` / `f82ff843…`，包体 4,303,905 字节、`web-dist.zip` 261,453 字节，可作量级参考）。
+封版时的校验和（取自 Release 附件 `SHA256SUMS.txt`）：
+
+```
+6267992b91791d22e89c6f71a79741c5850b92d38cc1dac92895859e5b6876a4  web-dist.zip
+15ac52dabc43c9a1a550b026d0de05e0c5e576b956ed1df23c0c09469c57961f  third-screen-2.2.1-arm64-v8a-debug.apk
+15ac52dabc43c9a1a550b026d0de05e0c5e576b956ed1df23c0c09469c57961f  third-screen-2.2.1-armeabi-v7a-debug.apk
+```
 
 两个 APK 的哈希仍相同（壳内没有 ABI 相关原生库），原因与说明见 2.1；不是上传错误。
 
