@@ -4,7 +4,7 @@
 
 闲置的旧手机 / 旧平板，说一句话就能变成此刻需要的屏：相册、时钟、信息板、待办、日历、记事本、聊天墙、语音便签、画板……用途不预设，场景不限定。核心是 **一句话造屏** 与 **可组合的组件平台**，而不是某一类固定看板。
 
-**当前状态**：v2.2.0 已发布（2026-12-16），包含两件事：后端从 Cloudflare Workers 切换为**国内服务器单机全栈**（Node 22 + HTTP + WebSocket + SQLite，同源托管前端与 API，Docker 只发布 `8787`），以及控制端按 **IA v2** 重写（一级固定「空间 / 模板 / 造屏 / 设置」四个入口，21 条路由分层）；全量 E2E 已进 PR 门禁。协议保持兼容，Cloudflare 版已移入 `legacy/cloudflare/` 仅作参考。平台化技术方案见 [docs/ARCHITECTURE-V2.md](docs/ARCHITECTURE-V2.md)，控制端 IA 见 [docs/design/control-ia-v2.md](docs/design/control-ia-v2.md)，里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)，部署步骤见 [docs/guides/server-deploy.md](docs/guides/server-deploy.md)，本版发布说明见 [docs/releases/v2.2.0.md](docs/releases/v2.2.0.md)。
+**当前状态**：v2.2.1 已发布（2026-12-16），是 v2.2.0 的补丁版：只修控制端 IA v2 的走查问题（1 个 P0「本机空间重置前必须确认」+ 9 个 P1 交互与可访问性修复），不新增组件、不改协议；架构与部署沿用 v2.2.0 的**国内服务器单机全栈**（Node 22 + HTTP + WebSocket + SQLite，同源托管前端与 API，Docker 只发布 `8787`）与控制端 **IA v2**（一级固定「空间 / 模板 / 造屏 / 设置」四个入口，21 条路由分层）；全量 E2E 在 PR 门禁内。平台化技术方案见 [docs/ARCHITECTURE-V2.md](docs/ARCHITECTURE-V2.md)，控制端 IA 见 [docs/design/control-ia-v2.md](docs/design/control-ia-v2.md)，里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)，部署步骤见 [docs/guides/server-deploy.md](docs/guides/server-deploy.md)，本版发布说明见 [docs/releases/v2.2.1.md](docs/releases/v2.2.1.md)。
 
 ---
 
@@ -23,7 +23,8 @@
 | [docs/TESTING.md](docs/TESTING.md) | 测试分层、设备矩阵、40 条 AI mock DSL v2 prompt 回归集 |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | 关键决策与理由 |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | 版本变更记录 |
-| [docs/releases/v2.2.0.md](docs/releases/v2.2.0.md)                           | v2.2.0 发布说明（国内后端 + 控制端 IA v2 + E2E 进 CI）                    |
+| [docs/releases/v2.2.1.md](docs/releases/v2.2.1.md) | v2.2.1 发布说明（控制端 IA v2 走查修复：P0 + 9 个 P1） |
+| [docs/releases/v2.2.0.md](docs/releases/v2.2.0.md) | v2.2.0 发布说明（国内后端 + 控制端 IA v2 + E2E 进 CI） |
 | [docs/RELEASE.md](docs/RELEASE.md) | v1.1 交付快照、部署、回滚与已知问题（v2.0.0 见 docs/releases） |
 | [TODO.md](TODO.md) | 里程碑执行清单与验收标准 |
 | [AGENTS.md](AGENTS.md) | Git 工作流、代码红线、协作约束 |
@@ -51,7 +52,7 @@ pnpm build
 pnpm build:server # 服务端打包成 server/dist/index.js
 ```
 
-当前可运行版本为 v2.2.0：14 个组件（时钟、相册、信息板、待办、日历、记事本、日程、天气、计时、聊天墙、画板、语音便签、照片墙、每日一句）、受约束布局引擎、一句话造屏 DSL v2、10 个场景模板、可视化编辑器、跨端同步（单机 / 局域网 / 云端）、App 加入空间与照片上屏、夜间守护、自定义服务器地址、PWA、Android 显示端壳与鸿蒙 Web 壳。AI 需要 Node 服务与云端空间，不启动服务时仍可完整体验单机双标签页模式。发布说明与安装步骤见 [docs/releases/v2.2.0.md](docs/releases/v2.2.0.md)，交付与回滚见 [docs/RELEASE.md](docs/RELEASE.md)。
+当前可运行版本为 v2.2.1：14 个组件（时钟、相册、信息板、待办、日历、记事本、日程、天气、计时、聊天墙、画板、语音便签、照片墙、每日一句）、受约束布局引擎、一句话造屏 DSL v2、10 个场景模板、可视化编辑器、跨端同步（单机 / 局域网 / 云端）、App 加入空间与照片上屏、夜间守护、自定义服务器地址、PWA、Android 显示端壳与鸿蒙 Web 壳。AI 需要 Node 服务与云端空间，不启动服务时仍可完整体验单机双标签页模式。发布说明与安装步骤见 [docs/releases/v2.2.1.md](docs/releases/v2.2.1.md)，交付与回滚见 [docs/RELEASE.md](docs/RELEASE.md)。
 
 ### AI 配置
 

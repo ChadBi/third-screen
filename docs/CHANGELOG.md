@@ -2,9 +2,9 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
-## [Unreleased]
+## [2.2.1] - 2026-12-16
 
-> 控制端 IA v2 走查修复（D097）：1 个 P0（本机空间会被静默重建）与 9 个 P1（模板分组溢出、预览无边界、假拖柄、置灰无原因、原生 select、键盘遮挡、桌面配置整页、应用按钮过小、AI 生成无进度）。
+> 补丁版：只收控制端 IA v2 走查修复（D097）——1 个 P0（本机空间会被静默重建）与 9 个 P1（模板分组溢出、预览无边界、假拖柄、置灰无原因、原生 select、键盘遮挡、桌面配置整页、应用按钮过小、AI 生成无进度）；不新增组件、不改协议。发布说明见 `docs/releases/v2.2.1.md`。版本口径：`2.2.1`，Android / 鸿蒙 `versionCode 20201` / `versionName 2.2.1`，服务端 `/health` 同步为 `2.2.1`。
 
 ### Fixed
 
@@ -23,6 +23,17 @@
 
 - 新增 `scripts/capture-control-ui.mjs`：一条命令重跑控制端 7 个页面 × 2 个视口的 14 张截图到 `docs/reports/control-ui-v2/`。
 - 新增 `tests/unit/local-space.test.ts`（4 条）与 `tests/e2e/control-ui-walkthrough.spec.ts`（13 条），覆盖上述 P0/P1 的全部断言。
+
+### Docs
+
+- 新增 `docs/releases/v2.2.1.md`；README、`docs/RELEASE.md`、`AGENTS.md`、上手引导与交付说明的版本号、APK 名与 `/health` 口径同步到 `2.2.1` / `20201`。
+
+### Notes
+
+- 测试（封版前本机复跑，2026-12-16）：`pnpm lint` 0 error（25 条既有 warning）、`pnpm typecheck` 通过、前端单测 49 个文件 522 条通过、E2E 20 个文件 88 条通过。
+- 包体（gzip）：首屏 JS 69.34 KB、首次加载 77.56 KB、共享 chunk 133.46 KB、CSS 7.56 KB（预算 170 / 280 / 140 / 24）；共享 chunk 比 v2.2.0 的 131.60 KB 增 1.86 KB，仍在门禁内。
+- 已知限制与 v2.2.0 一致，另记两条 v2 既有遗留：组件行无真实拖拽排序、块配置移到不支持的分区仍报「配置不合法」。
+- 数据库结构无变更，`third-screen-data` 卷与已建空间不受影响。
 
 ## [2.2.0] - 2026-12-16
 

@@ -1,13 +1,13 @@
-# 第三块屏 · 上手引导（v2.2.0）
+# 第三块屏 · 上手引导（v2.2.1）
 
-> 适用版本：v2.2.0（2026-12-16）；部署形态为国内服务器单机 `8787`
+> 适用版本：v2.2.1（2026-12-16，v2.2.0 的补丁版）；部署形态为国内服务器单机 `8787`
 > 读者：第一次把闲置旧手机变成一块屏的人
 > 写法约定：只写当前代码与发布说明能确认的行为；没在真机上验证过的，明确标「待真机验证」；没实现的，直接写「当前不支持」。
 > 交付状态、需要你确认的材料与后续建议见 [交付说明](./handover.md)。
 >
 > **部署方式已更新（v2.2）**：不再使用 Cloudflare Workers / Pages，改为国内服务器上的单机 Node 服务，同源托管前端、API 与 WebSocket。当前线上代码在 `/opt/third-screen`，用 `docker-compose.phase1.yml` 启动，**只发布 `8787`，Caddy 未启用**，所以现在是 `http://<服务器 IP>:8787`、没有 HTTPS。本文中「云端 / 服务器」均指这台自建服务器；完整步骤见 [国内服务器部署指南](./server-deploy.md)。
 >
-> 版本口径：`package.json`、Android / 鸿蒙与 `/health` 均为 `2.2.0`。
+> 版本口径：`package.json`、Android / 鸿蒙与 `/health` 均为 `2.2.1`。
 
 ---
 
@@ -40,13 +40,13 @@
 
 ### 1.2 下载哪个包
 
-打开 [v2.2.0 Release](https://github.com/ChadBi/third-screen/releases/tag/v2.2.0)，下载 APK：
+打开 [v2.2.1 Release](https://github.com/ChadBi/third-screen/releases/tag/v2.2.1)，下载 APK：
 
-| 文件                                       | 适用设备                                 | 大小（v2.2.0） |
-| ------------------------------------------ | ---------------------------------------- | -------------- |
-| `third-screen-2.2.0-arm64-v8a-debug.apk`   | 大多数 2016 年后的 64 位设备，优先装这个 | 4,303,905 字节 |
-| `third-screen-2.2.0-armeabi-v7a-debug.apk` | 老旧 32 位设备兜底                       | 4,303,905 字节 |
-| `SHA256SUMS.txt`                           | 校验下载是否完整                         | 291 字节       |
+| 文件                                       | 适用设备                                 | 大小（v2.2.1）                                     |
+| ------------------------------------------ | ---------------------------------------- | -------------------------------------------------- |
+| `third-screen-2.2.1-arm64-v8a-debug.apk`   | 大多数 2016 年后的 64 位设备，优先装这个 | 以 Release 的 `SHA256SUMS.txt` 同目录附件大小为准   |
+| `third-screen-2.2.1-armeabi-v7a-debug.apk` | 老旧 32 位设备兜底                       | 与 `arm64-v8a` 包字节相同                           |
+| `SHA256SUMS.txt`                           | 校验下载是否完整                         | 两个 APK 与 `web-dist.zip` 的 SHA-256               |
 
 不确定 ABI 时：先装 `arm64-v8a`；如果提示「解析包错误 / 应用未安装」，再换 `armeabi-v7a`。有 adb 的话可以先看：
 
@@ -61,14 +61,14 @@ adb shell getprop ro.product.cpu.abi
 Linux / macOS：
 
 ```bash
-sha256sum third-screen-2.2.0-arm64-v8a-debug.apk
+sha256sum third-screen-2.2.1-arm64-v8a-debug.apk
 grep arm64-v8a SHA256SUMS.txt
 ```
 
 两行哈希一致即可。Windows 可用：
 
 ```powershell
-certutil -hashfile third-screen-2.2.0-arm64-v8a-debug.apk SHA256
+certutil -hashfile third-screen-2.2.1-arm64-v8a-debug.apk SHA256
 ```
 
 ### 1.4 侧载安装
@@ -208,7 +208,7 @@ App 第一次启动会停在选择页，两种用法二选一：
    curl -s http://<服务器 IP>:8787/health
    ```
 
-   正常应返回类似 `{"status":"ok","version":"2.2.0","time":"..."}`。返回 502、超时、404 或一段 HTML，说明容器没起来、端口没放行或地址不对，按 [部署指南第 10 节](./server-deploy.md) 排查。
+   正常应返回类似 `{"status":"ok","version":"2.2.1","time":"..."}`。返回 502、超时、404 或一段 HTML，说明容器没起来、端口没放行或地址不对，按 [部署指南第 10 节](./server-deploy.md) 排查。
 3. **Web 站点是否与 API 同源**：用本仓库的 Docker 部署时前端由同一个 Node 服务托管，`/api/...` 自然同源。若你把 `dist` 单独放到别的静态托管，需要在该站点构建时注入 `VITE_API_BASE=http://<服务器 IP>:8787`，或让用户填服务器地址。
 4. **APK 指向哪里**：App 默认没有内置服务器地址；当前线上是 HTTP，App 的地址校验不接受，所以 APK 暂时无法直连（见 [部署指南第 8 节](./server-deploy.md)）。等启用 HTTPS 后，在「高级：服务器地址」填域名，或在打包时注入 `VITE_API_BASE=https://<域名>`；服务端要在 `CORS_ORIGINS` 放行 `https://localhost`。
 5. **配对码是否过期**：超过 10 分钟或被「换一个配对码」作废，回控制端重新取码。
@@ -235,7 +235,7 @@ cp .env.example .env
 $EDITOR .env
 
 docker compose -f docker-compose.phase1.yml up -d --build
-curl http://127.0.0.1:8787/health      # 应返回 {"status":"ok","version":"2.2.0"}
+curl http://127.0.0.1:8787/health      # 应返回 {"status":"ok","version":"2.2.1"}
 ```
 
 同机已有 `fitness-class`、`moment` 时：
@@ -248,7 +248,7 @@ curl http://127.0.0.1:8787/health      # 应返回 {"status":"ok","version":"2.2
 
 | 检查 | 期望 |
 | ---------------------------------- | ------------------------------------------- |
-| `GET http://127.0.0.1:8787/health` | `{"status":"ok","version":"2.2.0",...}`     |
+| `GET http://127.0.0.1:8787/health` | `{"status":"ok","version":"2.2.1",...}`     |
 | `GET http://<公网 IP>:8787/health` | 同上；打不开先查阿里云安全组 |
 | `GET /` | 控制端页面 |
 | `GET /display` | 屏端页面（首次是「单机 / 加入空间」二选一） |
@@ -257,7 +257,7 @@ curl http://127.0.0.1:8787/health      # 应返回 {"status":"ok","version":"2.2
 
 - 一个端口同时提供前端、API 与 WebSocket，不需要 `VITE_API_BASE`；当前没有 HTTPS，浏览器 PWA 安装 / Wake Lock 会受限。
 - AI 密钥只写在服务器 `.env`（已被 `.gitignore` 忽略）；本地调试也可以 `AI_MOCK=1` 完全不调模型。
-- 前后端版本要一致，`/health` 返回 `2.2.0`。
+- 前后端版本要一致，`/health` 返回 `2.2.1`。
 - 纯单机（同一浏览器双标签页）不需要部署服务器。
 - 备份用容器内 `node:sqlite` 在线 backup，回滚用 `git checkout <上一个标签>` 后重新 `up -d --build`；完整命令、隔离与排障见 [国内服务器部署指南](./server-deploy.md)。
 
@@ -462,7 +462,7 @@ curl http://127.0.0.1:8787/health      # 应返回 {"status":"ok","version":"2.2
 - `ScreenDoc`（屏的结构与主题）在编辑器「应用」后同步；内容没变不会重发。
 - 照片、记事本、语音、照片墙选择**不跨设备自动同步**；照片只能由控制端单张 P2P 发送（第 5 节）。
 - 断网时屏端保留最后一帧，恢复联网后继续接收新内容；不会因为同步失败而白屏。
-- 云端口径以你部署的服务器为准；前后端版本要一致，`/health` 应返回 `2.2.0`。
+- 云端口径以你部署的服务器为准；前后端版本要一致，`/health` 应返回 `2.2.1`。
 
 ---
 
@@ -503,7 +503,7 @@ curl http://127.0.0.1:8787/health      # 应返回 {"status":"ok","version":"2.2
 ### Q2. 控制端一直「连接中 / 连不上」？
 
 1. **先检查服务器地址**：Web 端默认同源；如果手动填过，浏览器直接打开 `<地址>/health`，应返回 `status: ok` 与版本号。地址填错、容器没起来或版本不匹配，都会表现为「连接中 / 连不上」。
-2. 确认服务器可用：`curl http://<服务器 IP>:8787/health` 应返回 `version: 2.2.0`；`docker compose -f docker-compose.phase1.yml ps` 应显示 `healthy`。
+2. 确认服务器可用：`curl http://<服务器 IP>:8787/health` 应返回 `version: 2.2.1`；`docker compose -f docker-compose.phase1.yml ps` 应显示 `healthy`。
 3. 确认前端与 API 同源：用本仓库 Docker 部署时天然同源；单独托管 `dist` 时要在构建期注入 `VITE_API_BASE`，或让用户填服务器地址。
 4. 确认阿里云安全组已放行 `8787/tcp`；服务器本机 `curl 127.0.0.1:8787/health` 正常、公网打不开，通常就是安全组或端口没放行。
 5. 确认两端在**同一个空间**：屏端链接里的 `space` 与控制端当前空间一致。
@@ -556,7 +556,8 @@ curl http://127.0.0.1:8787/health      # 应返回 {"status":"ok","version":"2.2
 
 - 浏览器 PWA：同站点升级，IndexedDB 与 localStorage 路径不变，数据保留；升级前建议先截图或导出（导出不完整，见第 12 节）。
 - APK：同包名、同签名、`versionCode` 递增才能覆盖安装；debug 包签名可能因机器不同而不一致，覆盖失败只能卸载重装，**会丢 App 本机数据**。
-- 从 v2.1.1 升到 v2.2.0：浏览器直接刷新；debug 包可直接覆盖安装（`versionCode 20101 → 20200`）；后端默认改为同源，本机保存的自定义服务器地址仍保留，连不上时进「设置 → 服务器地址」改回或恢复默认。
+- 从 v2.2.0 升到 v2.2.1：浏览器直接刷新即可；debug 包可直接覆盖安装（`versionCode 20200 → 20201`），本机空间、令牌与自定义服务器地址都保留。
+- 从 v2.1.1 升到 v2.2.x：后端默认改为同源，本机保存的自定义服务器地址仍保留，连不上时进「设置 → 服务器地址」改回或恢复默认。
 - 从 v2.1.0 升到 v2.1.1：浏览器直接刷新；debug 包可直接覆盖安装（`versionCode 20100 → 20101`）；本机保存的自定义服务器地址保留，连不上时进「高级：服务器地址」点「恢复默认」。
 - 从 v2.0.0 升到 v2.1.0：浏览器直接刷新；debug 包可直接覆盖安装；夜间守护默认开启（22:00–07:00、压暗 60%），不需要可在设置里关掉。
 - 回滚代码不会回滚已写入的数据；清空操作不可恢复。
@@ -586,7 +587,7 @@ curl http://127.0.0.1:8787/health      # 应返回 {"status":"ok","version":"2.2
 | 1.5–3 米可读性                     | **设计目标，未实测**     | 正文 ≥28px、对比度 ≥4.5:1 是约束，不是实测结论                                        |
 | 5 人 60 秒出屏                     | **未验证**               | 产品成功标准之一，尚未做用户实测                                                      |
 | 导出完整性                         | **已知限制**             | 不含 `ScreenDoc`、相册引用、记事本正文、语音与 `private`                              |
-| 多屏 / 多空间                      | **未做**                     | 一个空间驱动一块屏；多块屏联动不在 v2.2.0                                                       |
+| 多屏 / 多空间                      | **未做**                     | 一个空间驱动一块屏；多块屏联动不在 v2.2.1                                                       |
 | HTTPS / Caddy / 证书               | **未启用**               | 线上只开 8787、Caddy 未启动；没有 HTTPS，PWA 安装、Wake Lock 与 APK 直连都受限        |
 | 自定义地址形态                     | **已知限制**             | 只支持整机 origin；不支持路径前缀，HTTP 只放行 `localhost` / `127.0.0.1` / `::1`      |
 
@@ -596,7 +597,8 @@ curl http://127.0.0.1:8787/health      # 应返回 {"status":"ok","version":"2.2
 
 - [交付说明](./handover.md)：当前版本状态、交付物清单、需要你确认的材料与后续建议
 - [国内服务器部署指南](./server-deploy.md)：`/opt/third-screen`、8787、安全组、隔离、备份、回滚与排障
-- [v2.2.0 发布说明](../releases/v2.2.0.md)：国内后端、控制端 IA v2、性能数字与已知限制
+- [v2.2.1 发布说明](../releases/v2.2.1.md)：控制端走查修复（P0 + 9 个 P1）、性能数字与已知限制
+- [v2.2.0 发布说明](../releases/v2.2.0.md)：国内后端、控制端 IA v2 与 E2E 进 CI
 - [控制端 IA v2](../design/control-ia-v2.md)：一级四个入口、21 条路由与页面清单
 - [README](../../README.md)：项目入口与开发命令
 - [PRODUCT](../PRODUCT.md)：定位、场景、能力目录与体验原则
