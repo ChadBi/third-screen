@@ -1,16 +1,18 @@
-# 第三块屏 · 交付说明（v2.2.0 基线）
+# 第三块屏 · 交付说明（v2.2.1 基线）
 
-> 版本：`2.2.0` · 日期：2026-12-16 · 基线：`develop` 上 `release/2.2.0` 的合并提交（发布标签 `v2.2.0`）
+> 版本：`2.2.1` · 日期：2026-12-16 · 基线：`develop` 上 `release/2.2.1` 的合并提交（发布标签 `v2.2.1`）
 > 读者：拿到这一版准备开始用、或准备继续投入的人
 > 写法约定：只写代码、Release 附件与实际检查能核对的事实；**没验证过的写「未验证」，没实现的写「未做」**，不把计划当结果。
 
-> **v2.2.0 已发布（2026-12-16，tag `v2.2.0`）**
+> **v2.2.1 已发布（2026-12-16，tag `v2.2.1`）**：v2.2.0 的补丁版，只收控制端 IA v2 走查修复（1 个 P0「本机空间重置前必须确认」+ 9 个 P1 交互与可访问性修复），不新增组件、不改协议，部署形态与数据卷不变。详见 [docs/releases/v2.2.1.md](../releases/v2.2.1.md)。
+>
+> 下列部署与控制端两条沿用 v2.2.0 交付口径；包体为本版封版前实测，比 v2.2.0 只有共享 chunk 增加：
 >
 > 1. **部署**：后端已从 Cloudflare Workers + Durable Objects 改为**国内服务器单机全栈**：Node 22 同时托管前端 `dist`、API 与 WebSocket，SQLite（WAL）持久化，协议保持兼容。线上代码在 `/opt/third-screen`，用 `docker-compose.phase1.yml` 启动，**只发布 8787，Caddy 未启用**（当前是 HTTP，无域名/证书）。`worker/` 与 `wrangler.jsonc` 已移到 `legacy/cloudflare/`，仅作历史参考、不参与构建。完整步骤见 [国内服务器部署指南](./server-deploy.md)。
 > 2. **控制端**：按 IA v2（D090–D094）重写，一级固定「空间 / 模板 / 造屏 / 设置」，19 个控制端页面 + 404 + `/display` 共 21 条路由；v1「今天」与「投票」已删除。见 [控制端 IA v2](../design/control-ia-v2.md) 与 [交接单](../design/control-ia-v2-handoff.md)。
-> 3. **包体**：首屏 JS 69.34 KB、首次加载 77.38 KB、共享 chunk 131.60 KB、CSS 7.52 KB（gzip，`pnpm check:budget` 封版前实测）。
+> 3. **包体**：首屏 JS 69.34 KB、首次加载 77.56 KB、共享 chunk 133.46 KB、CSS 7.56 KB（gzip，`pnpm check:budget` 封版前实测）。
 >
-> `package.json` 与服务端 `/health` 均为 `2.2.0`，Android / 鸿蒙 `versionCode 20200`；发布说明见 [docs/releases/v2.2.0.md](../releases/v2.2.0.md)。
+> `package.json` 与服务端 `/health` 均为 `2.2.1`，Android / 鸿蒙 `versionCode 20201`；发布说明见 [docs/releases/v2.2.1.md](../releases/v2.2.1.md)，v2.2.0 的主干变更见 [docs/releases/v2.2.0.md](../releases/v2.2.0.md)。
 > 本文第 7 节保留 v2.1.1 的 Cloudflare 部署与真实模型验证记录，属于历史快照，**不再代表当前部署方式**。
 
 ---
@@ -36,15 +38,15 @@
 
 ### 1.2 代码与测试规模
 
-以下为 `develop@b8f5cde` 的静态统计（本机重跑过 `pnpm lint` / `typecheck` / `test`，结果见下）：
+以下为 v2.2.1 封版前 `release/2.2.1` 的静态统计（本机重跑过 `pnpm lint` / `typecheck` / `test`，结果见下）：
 
 | 项 | 数量 |
 |---|---|
-| 前端源码 `src/` | 197 个文件，26,232 行（`.ts` / `.tsx` / `.css`） |
+| 前端源码 `src/` | 206 个文件，29,825 行（`.ts` / `.tsx` / `.css`） |
 | 服务端 `server/`（v2.2） | Node 单机全栈：HTTP + WebSocket + SQLite + 静态托管；`legacy/cloudflare/worker/` 保留旧 Worker 8 个文件作参考 |
-| 测试代码 `tests/` | 72 个文件，10,346 行 |
-| 单元 / 集成测试 | 46 个 Vitest 文件，495 条用例（全部通过） |
-| E2E | 18 个 Playwright spec，60 条用例 |
+| 测试代码 `tests/` | 83 个文件，13,100 行 |
+| 单元 / 集成测试 | 49 个 Vitest 文件，522 条用例（全部通过） |
+| E2E | 20 个 Playwright spec，88 条用例（PR 上两 shard 全量必过） |
 | 性能脚本 | 2 个（`m1-perf`、`m4-memory`） |
 | AI prompt 回归集 | 26 条（全部在 `AI_MOCK=1` 下跑 mock），距 40 条门禁还差 14 条 |
 
@@ -56,9 +58,9 @@
 | `.github/workflows/e2e.yml` | 所有 PR、push 到 `develop` / `main`、定时（UTC 18:00，北京时间次日 02:00）与手动 | 全量 `pnpm test:e2e` 拆 2 shard 并行（D096），自动拉起 Vite 与 Node 服务（`AI_MOCK=1`）；浏览器二进制与系统库分开安装，apt 源抖动按退避重试 |
 | `.github/workflows/release.yml` | 推送 `v*` 标签或手动重跑 | 校验标签与 `package.json` 版本一致 → 构建 web 并检查预算、打 `web-dist.zip` → 构建双 ABI debug APK 并核对 `versionCode` / `versionName` → 生成 `SHA256SUMS.txt` → 创建 / 更新 GitHub Release |
 
-最近一次记录（GitHub Actions，UTC）：`v2.2.0` 的 Release `success`（2026-12-15T16:32Z，run `49590075920`，tag `v2.2.0`，合并提交 `8b70a00`），`develop` 的 CI `success`（run `49590025808`）与 E2E `success`（run `49590025993`）；`v2.1.1` 的 Release `success`（2026-12-14T22:02Z，run `49403562009`）。
+最近一次记录（GitHub Actions，UTC）：`v2.2.1` 的 Release 记录在发布后回填；此前 `v2.2.0` 的 Release `success`（2026-12-15T16:32Z，run `49590075920`，tag `v2.2.0`，合并提交 `8b70a00`），`develop` 的 CI `success`（run `49590025808`）与 E2E `success`（run `49590025993`）；`v2.1.1` 的 Release `success`（2026-12-14T22:02Z，run `49403562009`）。
 
-包体实测（生产构建 + `pnpm check:budget`，gzip）：首屏 JS **69.29 KB**（门禁 ≤ 170 KB）、首次加载合计 **76.48 KB**（≤ 280 KB）、CSS 6.67 KB；debug APK 单 ABI **4,291,317 字节（约 4.09 MB）**（≤ 12 MB）。
+包体实测（生产构建 + `pnpm check:budget`，gzip）：首屏 JS **69.34 KB**（门禁 ≤ 170 KB）、首次加载合计 **77.56 KB**（≤ 280 KB）、共享 chunk 133.46 KB（≤ 140 KB）、CSS 7.56 KB（≤ 24 KB）；debug APK 单 ABI 以 v2.2.0 的 4,291,317 字节（约 4.09 MB，≤ 12 MB）为量级参考，v2.2.1 的实际大小见 Release 附件。
 
 ---
 
@@ -66,8 +68,8 @@
 
 ### 2.1 装哪个 APK
 
-1. 打开 [v2.2.0 Release](https://github.com/ChadBi/third-screen/releases/tag/v2.2.0)，下载 `third-screen-2.2.0-arm64-v8a-debug.apk`。2016 年后的设备基本都是 64 位，先装这个。
-2. 装不上（提示「解析包错误 / 应用未安装」）再换 `third-screen-2.2.0-armeabi-v7a-debug.apk`。两个包字节完全相同（SHA-256 一致），最可能的原因是当前壳里没有 ABI 相关原生库；这一点没有在分 ABI 的真机上验证过，等引入原生库后需要复核。
+1. 打开 [v2.2.1 Release](https://github.com/ChadBi/third-screen/releases/tag/v2.2.1)，下载 `third-screen-2.2.1-arm64-v8a-debug.apk`。2016 年后的设备基本都是 64 位，先装这个。
+2. 装不上（提示「解析包错误 / 应用未安装」）再换 `third-screen-2.2.1-armeabi-v7a-debug.apk`。两个包字节完全相同（SHA-256 一致），最可能的原因是当前壳里没有 ABI 相关原生库；这一点没有在分 ABI 的真机上验证过，等引入原生库后需要复核。
 3. 校验完整性（建议）：
 
 ```bash
@@ -87,7 +89,7 @@ sha256sum -c SHA256SUMS.txt
 > **加入失败先检查服务器部署，不要先怀疑屏端。**
 >
 > 1. **服务器地址**：Web 端默认同源，不用填；如果手动设置过，确认「设置 → 服务器地址」指向 `http://<服务器 IP>:8787`（App 需 HTTPS，见第 3 条）。
-> 2. **健康检查**：`curl -s http://<服务器 IP>:8787/health` 应返回 `{"status":"ok","version":"2.2.0",...}`；`docker compose -f docker-compose.phase1.yml ps` 应显示 `healthy`。
+> 2. **健康检查**：`curl -s http://<服务器 IP>:8787/health` 应返回 `{"status":"ok","version":"2.2.1",...}`；`docker compose -f docker-compose.phase1.yml ps` 应显示 `healthy`。
 > 3. **APK**：当前线上只有 HTTP 8787，App 的地址校验只接受 HTTPS（回环除外），所以 APK 暂时不能直连；等启用 HTTPS 后再填域名，服务端 `CORS_ORIGINS` 需放行 `https://localhost`。
 > 4. **配对码**：确认没超过 10 分钟，控制端也没有换过空间。
 >
@@ -97,7 +99,7 @@ sha256sum -c SHA256SUMS.txt
 > cd /opt/third-screen
 > git pull
 > docker compose -f docker-compose.phase1.yml up -d --build
-> curl http://127.0.0.1:8787/health    # 应返回 version 2.2.0
+> curl http://127.0.0.1:8787/health    # 应返回 version 2.2.1
 > ```
 >
 > AI 造屏另需在 `.env` 配 `AI_BASE_URL` / `AI_MODEL` / `AI_API_KEY`；Web 同源不需要 `CORS_ORIGINS`，无反向代理时 `TRUST_PROXY=0`。完整说明见 [国内服务器部署指南](./server-deploy.md) 与 [上手指南 4.3 / 4.4](./quick-start.md)。
@@ -131,28 +133,22 @@ sha256sum -c SHA256SUMS.txt
 
 ### 2.6 更完整的上手路径
 
-安装、配对、加入空间、照片上屏、夜间守护、模板、一句话造屏、编辑器、离线与常见问题都在 [上手指南](./quick-start.md)。该文已同步到 v2.2.0，本文只做交付视角的摘要。
+安装、配对、加入空间、照片上屏、夜间守护、模板、一句话造屏、编辑器、离线与常见问题都在 [上手指南](./quick-start.md)。该文已同步到 v2.2.1，本文只做交付视角的摘要。
 
 ---
 
 ## 3. 交付物清单
 
-Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.2.0
+Release 地址：https://github.com/ChadBi/third-screen/releases/tag/v2.2.1
 
 | 文件 | 大小 | 用途 |
 |---|---|---|
-| `third-screen-2.2.0-arm64-v8a-debug.apk` | 4,303,905 字节（约 4.10 MB） | 主流 64 位 Android 显示端（首选） |
-| `third-screen-2.2.0-armeabi-v7a-debug.apk` | 4,303,905 字节（约 4.10 MB） | 旧 32 位设备兜底 |
-| `web-dist.zip` | 261,453 字节（约 255 KB） | 生产构建产物 `dist/`，可部署到任意静态托管 |
-| `SHA256SUMS.txt` | 291 字节 | 以上文件的 SHA-256 |
+| `third-screen-2.2.1-arm64-v8a-debug.apk` | 见 Release 附件列表 | 主流 64 位 Android 显示端（首选） |
+| `third-screen-2.2.1-armeabi-v7a-debug.apk` | 见 Release 附件列表 | 旧 32 位设备兜底 |
+| `web-dist.zip` | 见 Release 附件列表 | 生产构建产物 `dist/`，可部署到任意静态托管 |
+| `SHA256SUMS.txt` | 见 Release 附件列表 | 以上文件的 SHA-256 |
 
-封版时的校验和（取自 Release 附件 `SHA256SUMS.txt`）：
-
-```
-de39e4fd3b353375aac2803be987abf12bbcf14f8601c4fa1c7b00931c51adfe  web-dist.zip
-f82ff843468aaceda9ae92ec165d576e2aa331c16fc2f8d27f159fed85ddf51e  third-screen-2.2.0-arm64-v8a-debug.apk
-f82ff843468aaceda9ae92ec165d576e2aa331c16fc2f8d27f159fed85ddf51e  third-screen-2.2.0-armeabi-v7a-debug.apk
-```
+v2.2.1 的校验和取自 Release 附件 `SHA256SUMS.txt`（发布后回填；v2.2.0 为 `de39e4fd…` / `f82ff843…`，包体 4,303,905 字节、`web-dist.zip` 261,453 字节，可作量级参考）。
 
 两个 APK 的哈希仍相同（壳内没有 ABI 相关原生库），原因与说明见 2.1；不是上传错误。
 
@@ -243,7 +239,7 @@ f82ff843468aaceda9ae92ec165d576e2aa331c16fc2f8d27f159fed85ddf51e  third-screen-2
 
 ## 8. v2.2 阶段交付（#35 / #37）
 
-> 本节记录 v2.2.0 交付的两条主干变更，已随 `v2.2.0` 标签封版。
+> 本节记录 v2.2.0 交付的两条主干变更，已随 `v2.2.0` 标签封版；v2.2.1 只在其上修控制端走查问题，见 [docs/releases/v2.2.1.md](../releases/v2.2.1.md)。
 
 ### 8.1 国内服务器后端（#35）
 

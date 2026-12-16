@@ -4,7 +4,7 @@ import { openMessages, sendMessage } from './m1-fixtures'
 test('控制端设置显示版本与传输方式', async ({ page }) => {
   await page.goto('/settings')
 
-  await expect(page.getByRole('main').getByText('v2.2.0 · 单机', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText('v2.2.1 · 单机', { exact: true })).toBeVisible()
 })
 
 test('可导出空间数据且不包含 private 留言', async ({ page }) => {

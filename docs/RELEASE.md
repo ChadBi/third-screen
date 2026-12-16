@@ -1,7 +1,7 @@
 # 第三块屏 · v1.1 交付与回滚
 
 > 状态：v1.1.0 · 2026-12-09（历史快照）
-> v2.2.0（2026-12-16）、v2.1.1（2026-12-15）、v2.1.0（2026-12-15）与 v2.0.0（2026-12-15）的交付内容、安装步骤与已知限制分别见 `docs/releases/v2.2.0.md`、`docs/releases/v2.1.1.md`、`docs/releases/v2.1.0.md` 与 `docs/releases/v2.0.0.md`。
+> v2.2.1（2026-12-16）、v2.2.0（2026-12-16）、v2.1.1（2026-12-15）、v2.1.0（2026-12-15）与 v2.0.0（2026-12-15）的交付内容、安装步骤与已知限制分别见 `docs/releases/v2.2.1.md`、`docs/releases/v2.2.0.md`、`docs/releases/v2.1.1.md`、`docs/releases/v2.1.0.md` 与 `docs/releases/v2.0.0.md`。
 > **v2.2 起部署与回滚已改为国内服务器单机全栈**：代码在 `/opt/third-screen`，用 `docker-compose.phase1.yml` 启动，只发布 `8787`，Caddy 未启用；旧的 Cloudflare Worker / Pages 流程只作历史记录，见 [国内服务器部署指南](./guides/server-deploy.md)。
 > 本文是封版快照与应急手册；产品范围以 `docs/PRODUCT.md` 为准。
 
