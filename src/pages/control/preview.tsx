@@ -52,7 +52,11 @@ export function PreviewFrame({
     <div
       ref={ref}
       aria-label={label}
-      className={cx('overflow-hidden rounded-xl bg-[var(--surface-2)]', className)}
+      // 1px 边框：9:16 比例框在深色底上原本没有边界，桌面上分不清预览到哪（走查 P1-2）。
+      className={cx(
+        'overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-2)]',
+        className,
+      )}
       style={{ aspectRatio: '9 / 16' }}
     >
       <DisplayShell

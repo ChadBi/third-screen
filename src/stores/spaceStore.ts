@@ -13,7 +13,13 @@ import type {
 import type { ScreenDoc } from '../core/spec/types'
 import { buildSceneDoc, sceneById } from '../core/dsl/scenes'
 import { formatIssues } from '../core/spec/validate'
-import { MAX_EVENTS, createPresetMode, mergeRoomSnapshot, normalizeMode, reduceRoom } from '../core/room'
+import {
+  MAX_EVENTS,
+  createPresetMode,
+  mergeRoomSnapshot,
+  normalizeMode,
+  reduceRoom,
+} from '../core/room'
 import type { RoomSnapshot } from '../core/room'
 import { safeValidateScreenSpec, safeValidateSpaceEvent } from '../core/schema'
 import { buildTodaySpec } from '../core/today'
@@ -39,12 +45,14 @@ import type { Intent } from '../ai/types'
 import type { CloudSession, LinkProbe, PairingInfo } from '../transport/api'
 import { getApiBaseUrl, writeApiBaseOverride } from '../transport/api-base'
 import { describeSessionSwitch } from '../core/api-base'
+import { parseLocalSpaceDoc, parseLocalSpaceSnapshot } from '../core/localSpace'
+import type { ExistingLocalSpace } from '../core/localSpace'
 import { LocalTransport } from '../transport/local'
 import { NegotiatedTransport } from '../transport/negotiator'
 import type { Transport, TransportKind, TransportStatus } from '../transport/types'
 import { probeCapabilities } from '../platform/capabilities'
 import { isDisplayRoute } from '../platform/route'
-import { useDocStore } from './docStore'
+import { useDocStore, localDocKey } from './docStore'
 import {
   flushPendingOps,
   initSync,
@@ -105,6 +113,8 @@ interface SpaceStore {
   removeMember: (memberId: string) => void
   updateRules: (rules: RuleSet) => void
   compilePrompt: (prompt: string) => Promise<void>
+  /** 用户在生成中取消：中止请求，保留上一版屏（走查 P1-9）。 */
+  cancelCompile: () => void
   applyAiCandidate: () => void
   applySceneTemplate: (id: string) => void
   clearSpaceData: () => void
@@ -120,6 +130,8 @@ interface SpaceStore {
 }
 
 let transport: Transport | null = null
+/** 当前 AI 生成的取消句柄；生成结束或取消后置空。 */
+let aiAbort: AbortController | null = null
 
 function createId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -190,6 +202,21 @@ function persistPrivateEvents(spaceId: string, events: SpaceEvent[]): void {
 function clearLocalSpace(spaceId: string): void {
   localStorage.removeItem(storageKey(spaceId))
   localStorage.removeItem(privateStorageKey(spaceId))
+}
+
+/**
+ * 已有本机空间信息（走查 P0）。
+ * `createLocalSpace()` 会重建 DEFAULT_SPACE_ID 并清空文档，所以新建/加入入口
+ * 必须先问一次；这里只读 localStorage，不改 store。
+ */
+export function readExistingLocalSpace(): ExistingLocalSpace | null {
+  try {
+    const fromSnapshot = parseLocalSpaceSnapshot(localStorage.getItem(storageKey(DEFAULT_SPACE_ID)))
+    if (fromSnapshot) return fromSnapshot
+    return parseLocalSpaceDoc(localStorage.getItem(localDocKey(DEFAULT_SPACE_ID)))
+  } catch {
+    return null
+  }
 }
 
 function errorMessage(error: unknown): string {
@@ -600,12 +627,17 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
     }
     if (aiBusy) return
 
+    aiAbort?.abort()
+    aiAbort = new AbortController()
+    const signal = aiAbort.signal
+
     set({ aiBusy: true, aiError: null, aiIssues: [], aiNotice: null, aiCandidate: null })
     try {
       const docStore = useDocStore.getState()
       if (!docStore.doc) docStore.ensureDoc()
       const currentDoc = useDocStore.getState().doc ?? undefined
-      const result = await compilePromptRequest(cloud, trimmed, currentDoc)
+      const result = await compilePromptRequest(cloud, trimmed, currentDoc, signal)
+      if (signal.aborted) return
 
       if (result.intent === 'action') {
         set({
@@ -632,14 +664,26 @@ export const useSpaceStore = create<SpaceStore>((set, get) => ({
         aiNotice: result.cached ? '命中 10 分钟内缓存' : null,
       })
     } catch (error) {
+      // 取消不是失败：不弹错误，也不清掉用户输入。
+      if (signal.aborted) return
       const issues =
         error instanceof AiCompileError
-          ? error.issues.map((item) => `${item.layer} · ${item.path.join('.') || '(root)'}: ${item.message}`)
+          ? error.issues.map(
+              (item) => `${item.layer} · ${item.path.join('.') || '(root)'}: ${item.message}`,
+            )
           : []
       set({ aiError: errorMessage(error), aiIssues: issues, aiCandidate: null })
     } finally {
+      if (aiAbort?.signal === signal) aiAbort = null
       set({ aiBusy: false })
     }
+  },
+
+  cancelCompile: () => {
+    if (!aiAbort) return
+    aiAbort.abort()
+    aiAbort = null
+    set({ aiBusy: false, aiError: null, aiIssues: [], aiNotice: '已取消生成，屏端保持上一版' })
   },
 
   applyAiCandidate: () => {

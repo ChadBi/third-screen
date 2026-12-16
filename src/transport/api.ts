@@ -17,11 +17,7 @@ export interface PairingInfo {
 }
 
 export type SpaceApiFailure =
-  | 'offline'
-  | 'invalid_code'
-  | 'unauthorized'
-  | 'server'
-  | 'invalid_response'
+  'offline' | 'invalid_code' | 'unauthorized' | 'server' | 'invalid_response'
 
 /** 加入空间的可分类失败，界面据此给出不同文案与重试方式。 */
 export class SpaceApiError extends Error {
@@ -86,7 +82,11 @@ export function resolveCloudSession(): CloudSession | null {
       url.searchParams.delete('space')
       url.searchParams.delete('token')
       const search = url.searchParams.toString()
-      window.history.replaceState(null, '', `${url.pathname}${search ? `?${search}` : ''}${url.hash}`)
+      window.history.replaceState(
+        null,
+        '',
+        `${url.pathname}${search ? `?${search}` : ''}${url.hash}`,
+      )
       return session
     }
   } catch {
@@ -96,7 +96,12 @@ export function resolveCloudSession(): CloudSession | null {
   return loadCloudSession()
 }
 
-async function postJson(path: string, body: unknown, token?: string): Promise<Response> {
+async function postJson(
+  path: string,
+  body: unknown,
+  token?: string,
+  signal?: AbortSignal,
+): Promise<Response> {
   const headers: Record<string, string> = { 'content-type': 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`
 
@@ -105,8 +110,11 @@ async function postJson(path: string, body: unknown, token?: string): Promise<Re
       method: 'POST',
       headers,
       body: JSON.stringify(body),
+      signal,
     })
-  } catch {
+  } catch (error) {
+    // 用户主动取消要原样抛出，不能当成“连不上云端”。
+    if (signal?.aborted) throw error
     throw new SpaceApiError('无法连接云端，请检查网络', 'offline')
   }
 }
@@ -186,8 +194,8 @@ function readIssues(value: unknown): AiIssue[] {
     if (!isRecord(item) || typeof item.message !== 'string') return []
     const layer = typeof item.layer === 'string' ? item.layer : 'issue'
     const path = Array.isArray(item.path)
-      ? item.path.filter((part): part is string | number =>
-          typeof part === 'string' || typeof part === 'number',
+      ? item.path.filter(
+          (part): part is string | number => typeof part === 'string' || typeof part === 'number',
         )
       : []
     return [{ layer, path, message: item.message }]
@@ -206,7 +214,11 @@ async function aiFailureFrom(response: Response): Promise<AiCompileError> {
     isRecord(payload) && typeof payload.message === 'string'
       ? payload.message
       : aiFailure(response.status).message
-  return new AiCompileError(message, response.status, isRecord(payload) ? readIssues(payload.issues) : [])
+  return new AiCompileError(
+    message,
+    response.status,
+    isRecord(payload) ? readIssues(payload.issues) : [],
+  )
 }
 
 function aiFailure(status: number): Error {
@@ -228,11 +240,13 @@ export async function compilePromptRequest(
   session: CloudSession,
   prompt: string,
   currentDoc?: ScreenDoc,
+  signal?: AbortSignal,
 ): Promise<AiCompileResult> {
   const response = await postJson(
     '/api/ai/compile',
     { spaceId: session.spaceId, prompt, currentDoc },
     session.token,
+    signal,
   )
   if (!response.ok) throw await aiFailureFrom(response)
 
@@ -251,7 +265,11 @@ export async function compilePromptRequest(
 
   const validated = validateDoc(payload.doc, { origin: 'ai' })
   if (!validated.ok) {
-    throw new AiCompileError(`模型返回的屏不合法：${formatIssues(validated.issues)}`, 422, validated.issues)
+    throw new AiCompileError(
+      `模型返回的屏不合法：${formatIssues(validated.issues)}`,
+      422,
+      validated.issues,
+    )
   }
 
   return {

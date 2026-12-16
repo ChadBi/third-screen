@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { navigate } from '../../app/router'
 import { SCENE_TEMPLATES } from '../../core/dsl/scenes'
+import { describeLocalSpaceReset } from '../../core/localSpace'
+import type { ExistingLocalSpace } from '../../core/localSpace'
 import { DEFAULT_SPACE_ID } from '../../data/seed'
-import { useSpaceStore } from '../../stores/spaceStore'
+import { readExistingLocalSpace, useSpaceStore } from '../../stores/spaceStore'
 import { useConnectionSummary } from './hooks'
 import { TemplateIcon } from './template-icon'
 import {
@@ -21,11 +23,66 @@ import {
   RowGroup,
   SecondaryButton,
   SectionTitle,
+  Sheet,
   Skeleton,
   TextButton,
   TextInput,
   cx,
 } from './ui'
+
+/**
+ * 走查 P0：`createLocalSpace()` 会重建 DEFAULT_SPACE_ID 并清空文档。
+ * 「新建空间」第 3 步与「加入空间」的「重置本机空间」共用这一份探测 + 确认，
+ * 避免同一个破坏性动作在两个入口有两套说法。
+ */
+function useLocalSpaceReset(): {
+  request: (options?: { name?: string; sceneId?: string }) => void
+  dialog: ReactNode
+} {
+  const createLocalSpace = useSpaceStore((state) => state.createLocalSpace)
+  const [confirming, setConfirming] = useState<ExistingLocalSpace | null>(null)
+  const pending = useRef<{ name?: string; sceneId?: string } | undefined>(undefined)
+
+  const create = (options?: { name?: string; sceneId?: string }) => {
+    createLocalSpace({ name: options?.name, sceneId: options?.sceneId })
+    navigate(`/s/${DEFAULT_SPACE_ID}`)
+  }
+
+  const request = (options?: { name?: string; sceneId?: string }) => {
+    const existing = readExistingLocalSpace()
+    if (!existing) {
+      create(options)
+      return
+    }
+    pending.current = options
+    setConfirming(existing)
+  }
+
+  const dialog = (
+    <Sheet open={confirming !== null} title="重置本机空间？" onClose={() => setConfirming(null)}>
+      <p role="alert" className="text-sm leading-5 text-[var(--muted)]">
+        {confirming ? describeLocalSpaceReset(confirming) : ''}
+      </p>
+      <div className="mt-4 flex gap-2">
+        <PrimaryButton
+          className="flex-1 bg-[var(--danger)] text-[var(--bg)]"
+          onClick={() => {
+            const options = pending.current
+            setConfirming(null)
+            create(options)
+          }}
+        >
+          重置并继续
+        </PrimaryButton>
+        <SecondaryButton className="flex-1" onClick={() => setConfirming(null)}>
+          取消
+        </SecondaryButton>
+      </div>
+    </Sheet>
+  )
+
+  return { request, dialog }
+}
 
 export function SpaceListPage() {
   const ready = useSpaceStore((state) => state.ready)
@@ -83,7 +140,9 @@ export function SpaceListPage() {
               <span
                 aria-hidden="true"
                 className="size-1.5 rounded-full"
-                style={{ background: cloud && label === '在线' ? 'var(--success)' : 'var(--muted)' }}
+                style={{
+                  background: cloud && label === '在线' ? 'var(--success)' : 'var(--muted)',
+                }}
               />
               {space.screens.length} 块屏 · {hereCount}/{space.members.length} 人在 · {label}
             </span>
@@ -130,10 +189,10 @@ export function SpaceListPage() {
 const PURPOSES = SCENE_TEMPLATES.slice(0, 6)
 
 export function NewSpacePage() {
-  const createLocalSpace = useSpaceStore((state) => state.createLocalSpace)
   const createCloudSpace = useSpaceStore((state) => state.createCloudSpace)
   const cloudBusy = useSpaceStore((state) => state.cloudBusy)
   const cloudError = useSpaceStore((state) => state.cloudError)
+  const local = useLocalSpaceReset()
 
   const [step, setStep] = useState(0)
   const [name, setName] = useState('我的空间')
@@ -141,8 +200,7 @@ export function NewSpacePage() {
   const [mode, setMode] = useState<'local' | 'cloud'>('local')
 
   const finishLocal = () => {
-    createLocalSpace({ name, sceneId: sceneId ?? undefined })
-    navigate(`/s/${DEFAULT_SPACE_ID}`)
+    local.request({ name, sceneId: sceneId ?? undefined })
   }
 
   const finishCloud = () => {
@@ -182,12 +240,16 @@ export function NewSpacePage() {
                     onClick={() => setSceneId(template.id)}
                     className={cx(
                       'flex min-h-[104px] flex-col items-start gap-2 rounded-2xl p-3 text-left',
-                      active ? 'bg-[var(--surface-2)] ring-2 ring-[var(--accent)]' : 'bg-[var(--surface)]',
+                      active
+                        ? 'bg-[var(--surface-2)] ring-2 ring-[var(--accent)]'
+                        : 'bg-[var(--surface)]',
                     )}
                   >
                     <TemplateIcon name={template.icon} />
                     <span className="text-base text-[var(--text)]">{template.name}</span>
-                    <span className="text-xs leading-4 text-[var(--muted)]">{template.description}</span>
+                    <span className="text-xs leading-4 text-[var(--muted)]">
+                      {template.description}
+                    </span>
                   </button>
                 )
               })}
@@ -208,12 +270,14 @@ export function NewSpacePage() {
                 onClick={() => setMode('local')}
                 className={cx(
                   'w-full rounded-2xl p-4 text-left',
-                  mode === 'local' ? 'bg-[var(--surface-2)] ring-2 ring-[var(--accent)]' : 'bg-[var(--surface)]',
+                  mode === 'local'
+                    ? 'bg-[var(--surface-2)] ring-2 ring-[var(--accent)]'
+                    : 'bg-[var(--surface)]',
                 )}
               >
-                <span className="block text-base">先在这台手机上用</span>
+                <span className="block text-base">重置本机空间</span>
                 <span className="mt-1 block text-xs leading-4 text-[var(--muted)]">
-                  本机空间，不需要网络；之后可以升级成云端空间。
+                  只在这台手机上用，不需要网络；这台手机只有一个本机空间，已有内容会先确认再清空。
                 </span>
               </button>
               <button
@@ -222,7 +286,9 @@ export function NewSpacePage() {
                 onClick={() => setMode('cloud')}
                 className={cx(
                   'w-full rounded-2xl p-4 text-left',
-                  mode === 'cloud' ? 'bg-[var(--surface-2)] ring-2 ring-[var(--accent)]' : 'bg-[var(--surface)]',
+                  mode === 'cloud'
+                    ? 'bg-[var(--surface-2)] ring-2 ring-[var(--accent)]'
+                    : 'bg-[var(--surface)]',
                 )}
               >
                 <span className="block text-base">创建云端空间，让旧手机当屏</span>
@@ -270,13 +336,14 @@ export function NewSpacePage() {
           </div>
         ) : null}
       </div>
+      {local.dialog}
     </Content>
   )
 }
 
 export function JoinSpacePage() {
   const joinCloudSpace = useSpaceStore((state) => state.joinCloudSpace)
-  const createLocalSpace = useSpaceStore((state) => state.createLocalSpace)
+  const local = useLocalSpaceReset()
   const busy = useSpaceStore((state) => state.cloudBusy)
   const error = useSpaceStore((state) => state.cloudError)
 
@@ -337,15 +404,11 @@ export function JoinSpacePage() {
       </div>
 
       <div className="mt-2">
-        <TextButton
-          onClick={() => {
-            createLocalSpace()
-            navigate(`/s/${DEFAULT_SPACE_ID}`)
-          }}
-        >
-          改用单机模式
-        </TextButton>
+        <TextButton onClick={() => local.request()}>重置本机空间</TextButton>
       </div>
+      <p className="text-xs leading-4 text-[var(--muted)]">
+        这台手机只有一个本机空间，已有内容会先确认再清空。
+      </p>
 
       <div className="mt-8">
         <Fold title="找不到配对码？" subtitle="在控制端空间设置里能看到">
@@ -354,18 +417,14 @@ export function JoinSpacePage() {
           </p>
         </Fold>
       </div>
+
+      {local.dialog}
     </Content>
   )
 }
 
 /** 空间路由守卫：没有空间、空间 id 对不上、令牌失效都给可返回的错误页。 */
-export function SpaceGuard({
-  spaceId,
-  children,
-}: {
-  spaceId: string
-  children: ReactNode
-}) {
+export function SpaceGuard({ spaceId, children }: { spaceId: string; children: ReactNode }) {
   const ready = useSpaceStore((state) => state.ready)
   const space = useSpaceStore((state) => state.space)
   const apiBaseLink = useSpaceStore((state) => state.apiBaseLink)
@@ -410,7 +469,10 @@ export function SpaceGuard({
         <ErrorState
           title={apiBaseLink === 'missing' ? '空间已不存在' : '登录已失效'}
           description="屏端会保留最后一帧。重新获取配对码并加入后即可继续。"
-          primary={{ label: '去连接与配对', onClick: () => navigate(`/s/${spaceId}/settings/connection`) }}
+          primary={{
+            label: '去连接与配对',
+            onClick: () => navigate(`/s/${spaceId}/settings/connection`),
+          }}
           secondary={{ label: '回到空间列表', onClick: () => navigate('/') }}
         />
       </Content>

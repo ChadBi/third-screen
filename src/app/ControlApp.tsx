@@ -7,12 +7,14 @@ import { ControlNavContext } from './control-nav'
 import { useDocStore } from '../stores/docStore'
 import { useEditorStore } from '../stores/editorStore'
 import { useSpaceStore } from '../stores/spaceStore'
-import { useConnectionSummary, useDraftDirty } from '../pages/control/hooks'
+import { useConnectionSummary, useDesktopLayout, useDraftDirty } from '../pages/control/hooks'
+import { AiPage, TemplatesPage } from '../pages/control/content'
 import {
-  AiPage,
-  TemplatesPage,
-} from '../pages/control/content'
-import { BlockConfigPage, BlockDataPage, ScreenCanvasPage, WidgetLibraryPage } from '../pages/control/screen'
+  BlockConfigPage,
+  BlockDataPage,
+  ScreenCanvasPage,
+  WidgetLibraryPage,
+} from '../pages/control/screen'
 import { MessagesPage, MembersPage, PhotosPage, SpaceDetailPage } from '../pages/control/space'
 import {
   AboutPage,
@@ -35,7 +37,11 @@ import {
 } from '../pages/control/ui'
 import type { IconName } from '../pages/control/ui'
 
-const TABS: Array<{ id: 'spaces' | 'templates' | 'ai' | 'settings'; label: string; icon: IconName }> = [
+const TABS: Array<{
+  id: 'spaces' | 'templates' | 'ai' | 'settings'
+  label: string
+  icon: IconName
+}> = [
   { id: 'spaces', label: '空间', icon: 'spaces' },
   { id: 'templates', label: '模板', icon: 'templates' },
   { id: 'ai', label: '造屏', icon: 'ai' },
@@ -82,9 +88,7 @@ export function ControlApp() {
         />
 
         <div className="lg:pl-60">
-          <main className={cx('pb-8 lg:pb-12', tab ? 'pb-24' : '')}>
-            {renderRoute(route)}
-          </main>
+          <main className={cx('pb-8 lg:pb-12', tab ? 'pb-24' : '')}>{renderRoute(route)}</main>
         </div>
 
         {tab ? <BottomNav route={route} spaceId={spaceId} onNavigate={guard.requestLeave} /> : null}
@@ -154,7 +158,7 @@ function renderRoute(route: Route): ReactNode {
     case 'block':
       return (
         <SpaceGuard spaceId={route.spaceId}>
-          <BlockConfigPage spaceId={route.spaceId} blockId={route.blockId} />
+          <BlockRoute spaceId={route.spaceId} blockId={route.blockId} />
         </SpaceGuard>
       )
     case 'block-data':
@@ -224,6 +228,16 @@ function renderRoute(route: Route): ReactNode {
         </Content>
       )
   }
+}
+
+/** 组件配置：桌面进右侧抽屉（画布可见），移动端仍是整页表单（走查 P1-7）。 */
+function BlockRoute({ spaceId, blockId }: { spaceId: string; blockId: string }) {
+  const desktop = useDesktopLayout()
+  return desktop ? (
+    <ScreenCanvasPage spaceId={spaceId} drawerBlockId={blockId} />
+  ) : (
+    <BlockConfigPage spaceId={spaceId} blockId={blockId} />
+  )
 }
 
 function Sidebar({

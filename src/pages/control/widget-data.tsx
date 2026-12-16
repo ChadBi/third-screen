@@ -16,6 +16,7 @@ import { useNotebook } from '../../data/client/notebooks'
 import { usePhotoWallSelection } from '../../data/client/photoWall'
 import { useTodos } from '../../data/client/todos'
 import { PhotoSendPanel } from '../PhotoSendPanel'
+import { Icon, Segmented, Sheet } from './ui'
 
 type FieldKind = 'text' | 'number' | 'toggle' | 'select' | 'textarea'
 
@@ -259,7 +260,10 @@ export const FIELDS: Record<string, FieldDef[]> = {
       key: 'cityId',
       label: '城市（内置表，不使用定位）',
       kind: 'select',
-      options: [{ value: '', label: '未选择' }, ...CITIES.map((city) => ({ value: city.id, label: city.name }))],
+      options: [
+        { value: '', label: '未选择' },
+        ...CITIES.map((city) => ({ value: city.id, label: city.name })),
+      ],
     },
     {
       key: 'days',
@@ -435,8 +439,9 @@ export function Field({
   onChange: (value: string | number | boolean) => void
 }) {
   const label = <span className="text-xs text-[var(--muted)]">{field.label}</span>
+  // 走查 P1-5：输入统一 16px，避免移动端聚焦时被浏览器放大。
   const inputClass =
-    'mt-1 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-2 text-sm text-[var(--text)] outline-none focus:border-[var(--accent)]'
+    'mt-1 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-base text-[var(--text)] outline-none focus:border-[var(--accent)]'
 
   if (field.kind === 'toggle') {
     return (
@@ -453,24 +458,23 @@ export function Field({
   }
 
   if (field.kind === 'select') {
-    return (
-      <label className="block">
-        {label}
-        <select
-          value={String(value ?? '')}
-          onChange={(event) =>
-            onChange(field.numeric ? Number(event.target.value) : event.target.value)
-          }
-          className={inputClass}
-        >
-          {field.options?.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
-    )
+    const options = field.options ?? []
+    const current = String(value ?? '')
+    const emit = (next: string) => onChange(field.numeric ? Number(next) : next)
+
+    // 2–5 项用分段控件；更多项用一行当前值 + 底部 sheet，不再用原生 select。
+    if (options.length <= 5) {
+      return (
+        <div>
+          {label}
+          <div className="mt-1">
+            <Segmented label={field.label} value={current} options={options} onChange={emit} />
+          </div>
+        </div>
+      )
+    }
+
+    return <ChoiceField field={field} value={current} onChange={emit} />
   }
 
   if (field.kind === 'number') {
@@ -521,6 +525,61 @@ export function Field({
         className={inputClass}
       />
     </label>
+  )
+}
+
+/**
+ * 选项多于 5 项时不再用原生 select（走查 P1-5）：
+ * 一行显示当前值，点开底部 sheet 选，行高 48 便于手指点。
+ */
+function ChoiceField({
+  field,
+  value,
+  onChange,
+}: {
+  field: FieldDef
+  value: string
+  onChange: (value: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const options = field.options ?? []
+  const current = options.find((option) => option.value === value)
+
+  return (
+    <div>
+      <span className="text-xs text-[var(--muted)]">{field.label}</span>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+        className="mt-1 flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 text-left text-base text-[var(--text)]"
+      >
+        <span className="truncate">{current?.label ?? '未选择'}</span>
+        <Icon name="chevron" size={16} className="shrink-0 text-[var(--muted)]" />
+      </button>
+      <Sheet open={open} title={field.label} onClose={() => setOpen(false)}>
+        <ul className="divide-y divide-[var(--border)]">
+          {options.map((option) => (
+            <li key={option.value}>
+              <button
+                type="button"
+                aria-pressed={option.value === value}
+                onClick={() => {
+                  onChange(option.value)
+                  setOpen(false)
+                }}
+                className="flex min-h-12 w-full items-center justify-between gap-2 px-1 text-left text-base text-[var(--text)]"
+              >
+                <span className="truncate">{option.label}</span>
+                {option.value === value ? (
+                  <Icon name="check" size={18} className="shrink-0 text-[var(--accent)]" />
+                ) : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
+    </div>
   )
 }
 
@@ -809,8 +868,7 @@ function CalendarDataEditor() {
   const startMin = start ? (timeToMinutes(start) ?? undefined) : undefined
   const endMin = end ? (timeToMinutes(end) ?? undefined) : undefined
   const oneSided = (start === '') !== (end === '')
-  const invalidRange =
-    startMin !== undefined && endMin !== undefined && endMin <= startMin
+  const invalidRange = startMin !== undefined && endMin !== undefined && endMin <= startMin
   const timeError = oneSided
     ? '开始与结束时间需要同时填写'
     : invalidRange

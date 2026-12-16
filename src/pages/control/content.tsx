@@ -24,6 +24,14 @@ const EXAMPLES = [
   '把今天要做的事放上去，做成待办清单',
 ]
 
+/** 走查 P1-1：390 宽放不下 5 字标签，改用 4 字并等分，四组一屏可见。 */
+const GROUP_LABELS: Record<string, string> = {
+  time: '时间日程',
+  people: '家人留言',
+  focus: '待办专注',
+  create: '照片创作',
+}
+
 function TemplatePreview({ sceneId }: { sceneId: string }) {
   const doc = useMemo(() => {
     const result = buildSceneDoc(sceneId)
@@ -66,25 +74,23 @@ export function TemplatesPage({ spaceId }: { spaceId: string }) {
     <Content>
       <PageHeader title="模板库" back={`/s/${spaceId}`} />
 
-      <div className="-mx-4 mb-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-        <div className="flex gap-2">
-          {SCENE_TEMPLATE_GROUPS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setGroup(item.id)}
-              aria-pressed={group === item.id}
-              className={cx(
-                'min-h-11 shrink-0 rounded-full px-4 text-sm',
-                group === item.id
-                  ? 'bg-[var(--surface-2)] font-medium text-[var(--text)]'
-                  : 'text-[var(--muted)]',
-              )}
-            >
-              {item.name}
-            </button>
-          ))}
-        </div>
+      <div className="mb-4 flex gap-2">
+        {SCENE_TEMPLATE_GROUPS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setGroup(item.id)}
+            aria-pressed={group === item.id}
+            className={cx(
+              'min-h-11 min-w-0 flex-1 rounded-full px-2 text-sm',
+              group === item.id
+                ? 'bg-[var(--surface-2)] font-medium text-[var(--text)]'
+                : 'text-[var(--muted)]',
+            )}
+          >
+            {GROUP_LABELS[item.id] ?? item.name}
+          </button>
+        ))}
       </div>
 
       {notice ? (
@@ -167,21 +173,28 @@ export function AiPage({ spaceId }: { spaceId: string }) {
   const notice = useSpaceStore((state) => state.aiNotice)
   const candidate = useSpaceStore((state) => state.aiCandidate)
   const compilePrompt = useSpaceStore((state) => state.compilePrompt)
+  const cancelCompile = useSpaceStore((state) => state.cancelCompile)
   const applyAiCandidate = useSpaceStore((state) => state.applyAiCandidate)
 
   const [prompt, setPrompt] = useState('')
-  const [slow, setSlow] = useState(false)
+  // 生成中改输入要能看出来：本次结果对应的仍是点「生成预览」时的那句话（走查 P1-9）。
+  const [submitted, setSubmitted] = useState('')
+  const [elapsed, setElapsed] = useState(0)
 
   useEffect(() => {
     if (!busy) return
-    const timer = setTimeout(() => setSlow(true), 5_000)
-    return () => clearTimeout(timer)
+    const timer = setInterval(() => setElapsed((value) => value + 1), 1_000)
+    return () => clearInterval(timer)
   }, [busy])
 
   if (!space) return null
 
+  const slow = busy && elapsed >= 5
+  const edited = busy && prompt.trim() !== submitted
+
   const submit = () => {
-    setSlow(false)
+    setSubmitted(prompt.trim())
+    setElapsed(0)
     void compilePrompt(prompt)
   }
 
@@ -231,12 +244,34 @@ export function AiPage({ spaceId }: { spaceId: string }) {
             onClick={submit}
             disabled={!prompt.trim() || busy || !cloud}
           >
-            {busy ? (slow ? '模型仍在生成…' : '正在生成…') : '生成预览'}
+            {busy ? '正在生成…' : '生成预览'}
           </PrimaryButton>
         </div>
         <p className="mt-2 text-xs leading-4 text-[var(--muted)]">
           AI 需要联网；离线时用模板一样能造屏。
         </p>
+
+        {busy ? (
+          <div role="status" className="mt-3 rounded-xl bg-[var(--surface-2)] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex min-w-0 items-center gap-2 text-sm text-[var(--text)]">
+                <Icon name="ai" size={16} className="shrink-0" />
+                正在生成预览 · 已等 {elapsed} 秒
+              </span>
+              <SecondaryButton onClick={cancelCompile}>取消</SecondaryButton>
+            </div>
+            <p className="mt-1 text-xs leading-4 text-[var(--muted)]">
+              {slow
+                ? '比平时慢：请求已经发出，正在等模型返回（通常 3–8 秒；超过 20 秒建议取消后重试）。'
+                : '通常 3–8 秒，结果先出现在控制端，点「应用这块屏」才上屏。'}
+            </p>
+            {edited ? (
+              <p className="mt-1 text-xs leading-4 text-[var(--warn)]">
+                输入已改动，这次仍在生成「{submitted}」；等它结束再点生成才会用新的一句。
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </Card>
 
       {error ? (
@@ -253,7 +288,10 @@ export function AiPage({ spaceId }: { spaceId: string }) {
               </ul>
             ) : null}
             <div className="mt-3">
-              <SecondaryButton className="w-full" onClick={() => navigate(`/s/${spaceId}/templates`)}>
+              <SecondaryButton
+                className="w-full"
+                onClick={() => navigate(`/s/${spaceId}/templates`)}
+              >
                 去模板库
               </SecondaryButton>
             </div>
@@ -319,13 +357,6 @@ export function AiPage({ spaceId }: { spaceId: string }) {
           </div>
         </div>
       </section>
-
-      {busy ? (
-        <p className="mt-3 flex items-center gap-2 text-xs text-[var(--muted)]">
-          <Icon name="ai" size={16} />
-          {slow ? '模型仍在生成…' : '正在生成预览'}
-        </p>
-      ) : null}
     </Content>
   )
 }

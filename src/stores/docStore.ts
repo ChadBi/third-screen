@@ -4,11 +4,7 @@ import type { ScreenSpec } from '../core/model'
 import type { ValidationIssue } from '../core/spec/validate'
 import { collectBlockRoles, validateDoc } from '../core/spec/validate'
 import { migrateScreenSpec } from '../core/spec/migrate'
-import {
-  appendBlockToMain,
-  removeBlockFromLayout,
-  updateBlockNodeSize,
-} from '../core/layout/edit'
+import { appendBlockToMain, removeBlockFromLayout, updateBlockNodeSize } from '../core/layout/edit'
 import { clampText, mergeDefaults } from '../core/widgets/manifest'
 import { manifestById } from '../core/widgets/manifests'
 import { loadDocRecord, subscribeDocRecords } from '../data/client/docs'
@@ -33,9 +29,12 @@ interface DocStore {
   clearError: () => void
 }
 
-function storageKey(spaceId: string): string {
+/** 屏文档的本机键；走查 P0 的本机空间探测也要读它，所以对外暴露。 */
+export function localDocKey(spaceId: string): string {
   return `${KEY_PREFIX}${spaceId}`
 }
+
+const storageKey = localDocKey
 
 function persist(spaceId: string, doc: ScreenDoc): void {
   try {
